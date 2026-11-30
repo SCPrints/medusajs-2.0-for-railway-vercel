@@ -6225,7 +6225,10 @@ export default function CustomizerTemplate({
                       frameClassName={
                         assemblyLayout
                           ? "mx-auto aspect-4/5 h-full max-h-full w-auto max-w-full rounded-xl"
-                          : undefined
+                          : isAdminProofMode
+                            // As wide as the column, but never taller than the popup, so the whole garment shows.
+                            ? "mx-auto aspect-4/5 w-full max-w-[calc((100vh-11rem)*0.8)] rounded-2xl border border-ui-border-base bg-ui-bg-subtle"
+                            : undefined
                       }
                     />
                   </div>
@@ -6905,7 +6908,9 @@ export default function CustomizerTemplate({
             // finger. Desktop (small:flex-row) restores flex-1 + full height.
             ? "flex min-w-0 flex-col min-h-0 overflow-hidden bg-ui-bg-base p-2 small:p-4 basis-[42dvh] [@media(max-height:520px)]:basis-[40dvh] grow-0 shrink-0 small:basis-0 small:grow small:shrink small:h-full"
             : `order-2 lg:order-0 flex min-w-0 flex-col gap-4 lg:sticky lg:top-24 lg:self-start transition-[grid-column] duration-300 ease-in-out ${
-                isCustomizing ? "lg:col-span-7 lg:max-h-[calc(100vh-6rem)] lg:overflow-y-auto" : "lg:col-span-8"
+                // Proof mode: the side column only holds Save Proof, so the garment gets 9 of 12.
+                isAdminProofMode ? "lg:col-span-9 lg:max-h-[calc(100vh-6rem)] lg:overflow-y-auto"
+                : isCustomizing ? "lg:col-span-7 lg:max-h-[calc(100vh-6rem)] lg:overflow-y-auto" : "lg:col-span-8"
               }`
         }>
           {showSideNudge && (
@@ -6983,7 +6988,7 @@ export default function CustomizerTemplate({
             // canvas. Desktop: fixed-width, full-height side panel as before.
             ? "flex w-full small:w-[400px] lg:w-[420px] flex-col border-t border-ui-border-base bg-ui-bg-subtle overflow-hidden min-h-0 grow shrink basis-0 small:grow-0 small:shrink-0 small:basis-auto small:h-full small:border-t-0 small:border-l"
             : `order-1 lg:order-0 flex min-w-0 flex-col gap-2 self-start lg:sticky lg:top-24 lg:pr-1 lg:max-h-[calc(100vh-6rem)] lg:overflow-y-auto transition-[grid-column] duration-300 ease-in-out ${
-                isCustomizing ? "lg:col-span-5" : "lg:col-span-4"
+                isAdminProofMode ? "lg:col-span-3" : isCustomizing ? "lg:col-span-5" : "lg:col-span-4"
               }`
         }>
           {assemblyLayout && (

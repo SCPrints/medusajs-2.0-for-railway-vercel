@@ -878,11 +878,11 @@ type CustomiserModalProps = {
 
 const CustomiserModal = ({ src, onClose }: CustomiserModalProps) => (
   <div
-    className="fixed inset-0 z-[100] flex items-center justify-center bg-black/60 p-6"
+    className="fixed inset-0 z-[100] flex items-center justify-center bg-black/60 p-3"
     onClick={(e) => { if (e.target === e.currentTarget) onClose() }}
   >
-    <div className="flex flex-col w-full max-w-6xl rounded-xl overflow-hidden shadow-2xl border border-ui-border-base"
-      style={{ height: "90vh" }}
+    <div className="flex flex-col w-full max-w-[1600px] rounded-xl overflow-hidden shadow-2xl border border-ui-border-base"
+      style={{ height: "95vh" }}
     >
       <div className="flex items-center justify-between bg-ui-bg-base px-4 py-2 border-b border-ui-border-base shrink-0">
         <Text size="small" weight="plus">Customise proof position — adjust artwork, then click Save Proof</Text>
