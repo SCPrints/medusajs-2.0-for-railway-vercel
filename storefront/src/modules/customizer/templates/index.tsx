@@ -6227,7 +6227,7 @@ export default function CustomizerTemplate({
                           ? "mx-auto aspect-4/5 h-full max-h-full w-auto max-w-full rounded-xl"
                           : isAdminProofMode
                             // As wide as the column, but never taller than the popup, so the whole garment shows.
-                            ? "mx-auto aspect-4/5 w-full max-w-[calc((100vh-11rem)*0.8)] rounded-2xl border border-ui-border-base bg-ui-bg-subtle"
+                            ? "mx-auto aspect-4/5 w-full max-w-[calc((100vh-15rem)*0.8)] rounded-2xl border border-ui-border-base bg-ui-bg-subtle"
                             : undefined
                       }
                     />
