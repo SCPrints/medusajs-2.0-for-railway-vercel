@@ -1,4 +1,4 @@
-import { computeSidePlacements, formatPlacement } from "../print-placement"
+import { computeSidePlacements, formatPlacement, formatPlacementShort, measuresInMm } from "../print-placement"
 
 // A 1000×1250 (4:5, like every Studio frame) canvas with the A4 print area,
 // built the way the storefront's getPrintArea does.
@@ -26,7 +26,7 @@ describe("computeSidePlacements", () => {
     const [p] = computeSidePlacements(
       design([{ customizerId: "a", left: W / 2, top: H * 0.13 + 40 / mmY + h / 2, width: w, height: h }])
     )
-    expect(p).toEqual({ side: "front", widthMm: 100, heightMm: 50, fromTopMm: 40, offsetXMm: 0 })
+    expect(p).toEqual({ side: "front", widthMm: 100, heightMm: 50, fromTopMm: 40, offsetXMm: 0, sized: true })
     expect(formatPlacement(p)).toBe("100 × 50 mm · 40 mm below top of print zone · centred")
   })
 
@@ -77,5 +77,17 @@ describe("computeSidePlacements", () => {
     const [withCanvas] = computeSidePlacements({ canvas: { width: 800, height: 1000 }, printArea: { x: 0, width: 1 }, sideLayouts: [{ side: "front", objects: [logo] }] })
     expect(withCanvas.offsetXMm).toBe(0)
     expect(withCanvas.widthMm).toBe(Math.round((100 * 380) / (800 * 0.68)))
+  })
+
+  it("gives only the position on caps and bags, where the shirt scale is wrong", () => {
+    const logo = design([{ customizerId: "a", left: W / 2 - 200, top: 300, width: 100, height: 100 }])
+    const [cap] = computeSidePlacements(logo, "AS Colour Access Cap 1130 — Bone")
+    expect(cap.sized).toBe(false)
+    expect(formatPlacement(cap)).toBe("left of centre (as viewed)")
+    expect(formatPlacementShort(cap)).not.toMatch(/mm/)
+    expect(computeSidePlacements(logo, "Carrie Tote Bag")[0].sized).toBe(false)
+    expect(computeSidePlacements(logo, "Staple Tee")[0].sized).toBe(true)
+    expect(measuresInMm("Bucket Hat")).toBe(false)
+    expect(measuresInMm(undefined)).toBe(true)
   })
 })

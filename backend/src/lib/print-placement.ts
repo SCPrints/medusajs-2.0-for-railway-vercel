@@ -13,6 +13,15 @@
  */
 
 import { MOCKUP_SCALE_ORIGIN, mmPerCanvasPx, savedCanvasSize } from "./print-geometry"
+import { inferPrintProfileHandle } from "./print-profile"
+
+// The canvas scale is a shirt's: on these the photo fills the frame at a
+// different size (a cap reads ~1.7x too big), so no millimetres are shown.
+const NOT_SHIRT_SCALE = new Set(["cap-headwear", "beanie", "bag-tote", "socks"])
+
+/** True when the shirt-based canvas scale gives real sizes for this product. */
+export const measuresInMm = (productTitle?: string | null): boolean =>
+  !productTitle || !NOT_SHIRT_SCALE.has(inferPrintProfileHandle({ title: productTitle }))
 
 export type SidePlacement = {
   side: string
@@ -22,6 +31,8 @@ export type SidePlacement = {
   fromTopMm: number
   /** Artwork centre relative to the garment centre line; negative = left. */
   offsetXMm: number
+  /** False for caps, bags etc.: the mm figures are only relative, never print them. */
+  sized: boolean
 }
 
 type Box = { left: number; top: number; right: number; bottom: number }
@@ -45,7 +56,8 @@ function objectBox(o: Record<string, unknown>): Box | null {
   return { left: x0, top: y0, right: x0 + w, bottom: y0 + h }
 }
 
-export function computeSidePlacements(design: unknown): SidePlacement[] {
+export function computeSidePlacements(design: unknown, productTitle?: string | null): SidePlacement[] {
+  const sized = measuresInMm(productTitle)
   const d = (design ?? {}) as {
     canvas?: { width?: unknown; height?: unknown }
     printArea?: { x?: unknown; y?: unknown; width?: unknown; height?: unknown }
@@ -83,6 +95,7 @@ export function computeSidePlacements(design: unknown): SidePlacement[] {
       heightMm: Math.round((box.bottom - box.top) * mmPerPxY),
       fromTopMm: Math.round((box.top - zoneTop) * mmPerPxY),
       offsetXMm: Math.round(((box.left + box.right) / 2 - centreX) * mmPerPxX),
+      sized,
     })
   }
   return out
@@ -92,10 +105,11 @@ const across = (p: SidePlacement): string =>
   Math.abs(p.offsetXMm) < 5
     ? "centred"
     : // As you look at the garment: right of centre = the wearer's left chest.
-      `${Math.abs(p.offsetXMm)} mm ${p.offsetXMm < 0 ? "left" : "right"} of centre (as viewed)`
+      `${p.sized ? `${Math.abs(p.offsetXMm)} mm ` : ""}${p.offsetXMm < 0 ? "left" : "right"} of centre (as viewed)`
 
 /** Staff view: "92 × 110 mm · 35 mm below top of print zone · centred" */
 export function formatPlacement(p: SidePlacement): string {
+  if (!p.sized) return across(p)
   // Sleeves and tags have no meaningful print-zone top.
   const down =
     p.side === "front" || p.side === "back"
@@ -106,5 +120,6 @@ export function formatPlacement(p: SidePlacement): string {
 
 /** Customer proof: "92 × 110 mm · centred" (no internal print-zone jargon). */
 export function formatPlacementShort(p: SidePlacement): string {
+  if (!p.sized) return across(p)
   return `${p.widthMm} × ${p.heightMm} mm · ${across(p)}`
 }

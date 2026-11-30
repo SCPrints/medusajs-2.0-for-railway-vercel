@@ -67,7 +67,7 @@ export async function getDspPack(container: MedusaContainer, rawId: string): Pro
       design: raw,
       notes: notesByTitle.get(it.title) ?? (typeof it.metadata?.description === "string" ? it.metadata.description : null),
     })
-    placements[it.id] = computeSidePlacements(await restoreSideLayouts(raw))
+    placements[it.id] = computeSidePlacements(await restoreSideLayouts(raw), String(it.title ?? it.product_title ?? ""))
   }
 
   const productIds = Array.from(new Set(lines.map((l) => l.productId).filter((id): id is string => Boolean(id))))

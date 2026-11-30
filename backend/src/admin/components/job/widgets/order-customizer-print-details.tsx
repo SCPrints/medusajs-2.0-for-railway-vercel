@@ -6,7 +6,7 @@ import { withWidgetBoundary } from "../../../components/widget-error-boundary"
 
 import { HelpTooltip } from "../../../components/reports/help-tooltip"
 import { SIDE_LABELS } from "../../../../lib/print-profile"
-import { computeSidePlacements, formatPlacement } from "../../../../lib/print-placement"
+import { computeSidePlacements, formatPlacement, measuresInMm } from "../../../../lib/print-placement"
 
 /**
  * Per-order widget that surfaces — for every line item carrying
@@ -148,7 +148,7 @@ function decoratedSidesFromLayouts(design: CustomizerDesign): string[] {
  *   - mismatch: true when both are present but disagree — surfaces the
  *               class of bug we're hunting for in the artwork PDF.
  */
-function summariseSidesForDesign(design: CustomizerDesign) {
+function summariseSidesForDesign(design: CustomizerDesign, productTitle: string) {
   const prints = Array.isArray(design.prints) ? design.prints : []
   const decoratedSides = decoratedSidesFromLayouts(design)
   // Sides that have at least one print spec OR an objects list
@@ -158,7 +158,7 @@ function summariseSidesForDesign(design: CustomizerDesign) {
   ])
 
   const placementBySide = new Map(
-    computeSidePlacements(design).map((p) => [p.side, formatPlacement(p)])
+    computeSidePlacements(design, productTitle).map((p) => [p.side, formatPlacement(p)])
   )
 
   const ordered = SIDE_ORDER.filter((s) => sidesUnion.has(s))
@@ -180,7 +180,8 @@ function summariseSidesForDesign(design: CustomizerDesign) {
           : a
       )
       snapped = best.sizeId
-      approxCm = best.approxCm ?? null
+      // Shirt-scale estimate: wrong on caps, bags etc., so left out there.
+      approxCm = measuresInMm(productTitle) ? best.approxCm ?? null : null
     }
     const global = design.scpPrintSizeId ?? null
     const mismatch =
@@ -259,12 +260,12 @@ const OrderCustomizerPrintDetailsWidget = ({
   const designEntries = Array.from(grouped.entries()).map(([key, groupItems]) => {
     const canonical = groupItems.find((it) => getDesign(it)) ?? groupItems[0]
     const design = getDesign(canonical)!
-    const sideSummaries = summariseSidesForDesign(design)
+    const productTitle = canonical.product_title ?? canonical.title ?? "Product"
+    const sideSummaries = summariseSidesForDesign(design, productTitle)
     const totalQty = groupItems.reduce(
       (acc, it) => acc + (Number(it.quantity) || 0),
       0
     )
-    const productTitle = canonical.product_title ?? canonical.title ?? "Product"
     const variantCount = groupItems.length
     return { key, groupItems, design, sideSummaries, totalQty, productTitle, variantCount }
   })

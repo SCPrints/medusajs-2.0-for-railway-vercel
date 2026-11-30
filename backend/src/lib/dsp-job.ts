@@ -30,7 +30,8 @@ export type DspLine = {
 }
 
 export type DspProduct = { brand: string | null; type: string | null; supacolour: boolean }
-export type DspPlacement = { side: string; widthMm: number; heightMm: number; offsetXMm: number }
+/** sized false (caps, bags): only the proportions and direction are real, not the mm. */
+export type DspPlacement = { side: string; widthMm: number; heightMm: number; offsetXMm: number; sized?: boolean }
 
 export type DspInput = {
   /** Our order number — DSP's "PO No." / "CPO". */
@@ -122,7 +123,7 @@ const titleCase = (s: string) => s.toLowerCase().replace(/\b\w/g, (c) => c.toUpp
  * ponytail: 160 mm / 30 mm thresholds are eyeballed; tune if DSP mislabels.
  */
 export function positionLabel(side: string, placement?: DspPlacement | null): string {
-  if (side === "front" && placement && placement.widthMm <= 160 && Math.abs(placement.offsetXMm) >= 30) {
+  if (side === "front" && placement && placement.sized !== false && placement.widthMm <= 160 && Math.abs(placement.offsetXMm) >= 30) {
     return placement.offsetXMm > 0 ? "Left Chest" : "Right Chest"
   }
   return SIDE_LABELS[side] ?? titleCase(side.replace(/_/g, " "))
@@ -234,7 +235,7 @@ export function buildDspPack(input: DspInput): DspGroupPack[] {
         parseSizeMm(typed) ??
         (typedWidth && placement?.widthMm
           ? { widthMm: typedWidth, heightMm: Math.round((typedWidth * placement.heightMm) / placement.widthMm) } // keep the artwork's proportions
-          : placement
+          : placement && placement.sized !== false
             ? { widthMm: placement.widthMm, heightMm: placement.heightMm }
             : null)
       if (!printSize) warnings.push(`${label}: print size unknown — DSP will size from the artwork.`)

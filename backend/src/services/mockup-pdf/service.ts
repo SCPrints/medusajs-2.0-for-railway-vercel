@@ -2,7 +2,7 @@ import fs from "fs"
 import path from "path"
 import PDFDocument from "pdfkit"
 import sharp from "sharp"
-import { computeSidePlacements, formatPlacementShort } from "../../lib/print-placement"
+import { computeSidePlacements, formatPlacementShort, measuresInMm } from "../../lib/print-placement"
 import { isSizesPendingLine } from "../../lib/sizes-pending"
 
 // Logo ink colour — black (the SC Prints wordmark renders black on the proof).
@@ -437,6 +437,8 @@ function buildPageData(
 
   function bandLabel(side: string): string {
     const sidePrints = prints.filter((p) => p.side === side)
+    // Caps, bags etc.: the measured cm and the band are both on the shirt scale.
+    if (!measuresInMm(productTitle)) return ""
     if (sidePrints.length > 0) {
       // Prefer the MEASURED artwork size (prints[].approxCm) — it matches what
       // the customer sees on the mockup. The size-band maximum misleads:
@@ -469,7 +471,7 @@ function buildPageData(
   // Measured size + horizontal position in mm, when the design's layout is
   // stored inline (archived quote designs fall back to the cm estimate).
   const placementBySide = new Map(
-    computeSidePlacements(rawDesign).map((p) => [p.side, formatPlacementShort(p)])
+    computeSidePlacements(rawDesign, productTitle).map((p) => [p.side, formatPlacementShort(p)])
   )
 
   // A staff override on ANY line item in this product group wins for that side
