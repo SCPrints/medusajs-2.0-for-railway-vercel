@@ -2,6 +2,7 @@ import fs from "fs"
 import path from "path"
 import PDFDocument from "pdfkit"
 import sharp from "sharp"
+import { mergeApprovedProofs } from "../../lib/approved-proof-design"
 import { computeSidePlacements, formatPlacementShort, measuresInMm } from "../../lib/print-placement"
 import { isSizesPendingLine } from "../../lib/sizes-pending"
 
@@ -180,7 +181,7 @@ async function artworkBuffer(url: string): Promise<Buffer | null> {
   const raw = await fetchImageBuffer(url)
   if (!raw) return null
   try {
-    let img = sharp(raw).ensureAlpha()
+    let img = sharp(raw, { density: 300 }).ensureAlpha()
     try {
       img = sharp(await img.trim({ threshold: 1 }).png().toBuffer())
     } catch {
@@ -347,7 +348,9 @@ function buildPageData(
   mockups: Array<{ side: string; buf: Buffer }>,
   dimensionOverrides: Record<string, string> = {},
   proofNotesOverrides: Record<string, string> = {},
-  artwork: Array<{ side: string; buf: Buffer }> = []
+  artwork: Array<{ side: string; buf: Buffer }> = [],
+  /** The design with revised proofs swapped in, for the mm size / position labels. */
+  placementDesign?: Record<string, unknown> | null
 ): PageData {
   const canonical =
     groupItems.find(
@@ -471,7 +474,7 @@ function buildPageData(
   // Measured size + horizontal position in mm, when the design's layout is
   // stored inline (archived quote designs fall back to the cm estimate).
   const placementBySide = new Map(
-    computeSidePlacements(rawDesign, productTitle).map((p) => [p.side, formatPlacementShort(p)])
+    computeSidePlacements(placementDesign ?? rawDesign, productTitle).map((p) => [p.side, formatPlacementShort(p)])
   )
 
   // A staff override on ANY line item in this product group wins for that side
@@ -566,6 +569,25 @@ export async function generateMockupPdf(
           ? (canonical.metadata.customizerDesign as Record<string, unknown>)
           : null
 
+      // Revised proofs carry the artwork + layout staff positioned: they win over the order-time
+      // print files and placement, like the mockups below (order #150: new mockups, old artwork panels).
+      const groupIds = new Set(groupItems.map((it) => it.id))
+      const revised = Array.isArray(order.metadata?.revised_proofs) ? (order.metadata!.revised_proofs as any[]) : []
+      const approved = rawDesign
+        ? mergeApprovedProofs(
+            rawDesign,
+            revised
+              .filter((p) => groupIds.has(p?.line_item_id))
+              .map((p) => ({ ...p, line_item_id: canonical.id })),
+            canonical.id
+          )
+        : null
+      const proofArtBySide = new Map(
+        (approved?.appliedProofs ?? [])
+          .filter((p) => p.artwork_url?.startsWith("http"))
+          .map((p) => [p.side, p.artwork_url as string])
+      )
+
       const artifacts = Array.isArray(rawDesign?.artifacts)
         ? (rawDesign!.artifacts as ArtifactEntry[])
         : []
@@ -638,9 +660,14 @@ export async function generateMockupPdf(
           (images.length === 1 && !Array.isArray(images[0].sides) ? images[0] : undefined)
         return (match?.url as string | undefined) ?? null
       }
-      const artSides = mockups.map((m) => m.side).filter((side) => printBySide.has(side))
+      const artSides = mockups.map((m) => m.side).filter((side) => printBySide.has(side) || proofArtBySide.has(side))
       const artBufs = await Promise.all(
         artSides.map(async (side) => {
+          const proofArt = proofArtBySide.get(side)
+          if (proofArt) {
+            const buf = await artworkBuffer(proofArt)
+            if (buf || !printBySide.has(side)) return buf
+          }
           const print = await artworkBuffer(printBySide.get(side)!)
           const meta = print ? await sharp(print).metadata().catch(() => null) : null
           const tiny = !print || Math.max(meta?.width ?? 0, meta?.height ?? 0) < 600
@@ -652,7 +679,7 @@ export async function generateMockupPdf(
         .map((side, i) => ({ side, buf: artBufs[i] }))
         .filter((a): a is { side: string; buf: Buffer } => a.buf !== null)
 
-      return buildPageData(groupItems, mockups, dimensionOverrides, proofNotesOverrides, artwork)
+      return buildPageData(groupItems, mockups, dimensionOverrides, proofNotesOverrides, artwork, approved?.design)
     })
   )
 
