@@ -130,7 +130,7 @@ const Item = ({ item, type = "full" }: ItemProps) => {
     <Table.Row className="w-full" data-testid="product-row">
       <Table.Cell className={clx("pl-0!", type === "full" ? "p-2 small:p-4 w-14 small:w-24" : "p-4 w-24")}>
         {/* Charge lines use a hidden service product: its page is a 404. */}
-        {handle && !isChargeLine(item) ? (
+        {handle && !isChargeLine(item) && !(item.metadata as Record<string, unknown> | null)?.team_store_id ? (
           <LocalizedClientLink
             href={`/products/${handle}?${[
               item.variant?.id ? `variant=${item.variant.id}` : null,

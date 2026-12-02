@@ -142,9 +142,11 @@ const ItemsTemplate = ({ items }: ItemsTemplateProps) => {
         string,
         unknown
       >
-      const customizerGroupId =
-        ((firstMeta?.customizerDesign as { group_id?: string } | undefined)
-          ?.group_id) ?? null
+      // Team store artwork is the club's approved design: buyers don't edit it.
+      const customizerGroupId = firstMeta?.team_store_id
+        ? null
+        : ((firstMeta?.customizerDesign as { group_id?: string } | undefined)
+            ?.group_id) ?? null
       const firstHandle =
         ((lines[0] as any)?.variant?.product?.handle as string | undefined) ??
         (typeof firstMeta?.product_handle === "string"
