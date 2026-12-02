@@ -5,6 +5,7 @@ import {
   mockupVisibleRect,
   PRINT_SIZE_REF_CM,
   savedCanvasSize,
+  scaleFactorForCm,
 } from "./print-geometry"
 
 describe("getPrintArea", () => {
@@ -55,5 +56,21 @@ describe("mockup zoom", () => {
     const r = mockupVisibleRect(600, 750, 0.68)
     expect(s * r.x + tx).toBeCloseTo(0)
     expect(s * (r.y + r.height) + ty).toBeCloseTo(750)
+  })
+})
+
+describe("scaleFactorForCm", () => {
+  it("scales a 13.2 cm wide logo to exactly 9 cm wide", () => {
+    const f = scaleFactorForCm({ width: 13.2, height: 4.2 }, "width", 9)!
+    expect(13.2 * f).toBeCloseTo(9)
+    expect(4.2 * f).toBeCloseTo(2.864, 2) // shape kept
+  })
+  it("can set the height instead", () => {
+    expect(scaleFactorForCm({ width: 36, height: 16 }, "height", 8)).toBeCloseTo(0.5)
+  })
+  it("refuses unusable sizes", () => {
+    expect(scaleFactorForCm({ width: 0, height: 4 }, "width", 9)).toBeNull()
+    expect(scaleFactorForCm({ width: 10, height: 4 }, "width", 0)).toBeNull()
+    expect(scaleFactorForCm({ width: 10, height: 4 }, "width", NaN)).toBeNull()
   })
 })

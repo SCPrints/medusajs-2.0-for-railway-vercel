@@ -219,7 +219,9 @@ export async function waitForDesignLine(
       async () => {
         const id = await cartId(context)
         if (!id) return ""
-        const cart = await fetchCart(id)
+        // A cart the Studio is still creating can answer 400 for a moment.
+        const cart = await fetchCart(id).catch(() => null)
+        if (!cart) return ""
         line = (cart.items ?? []).find(
           (i: any) => i.metadata?.customizerDesign && !(opts.excludeIds ?? []).includes(i.id)
         )

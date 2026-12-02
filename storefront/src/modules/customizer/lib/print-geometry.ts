@@ -63,6 +63,20 @@ export const canvasPxToApproxCm = (pxWidth: number, pxHeight: number, canvasWidt
   }
 }
 
+/**
+ * Scale factor that makes artwork measuring `current` cm come out at
+ * `targetCm` on one side, shape kept. Null when either size is unusable.
+ */
+export const scaleFactorForCm = (
+  current: { width: number; height: number },
+  dimension: "width" | "height",
+  targetCm: number
+): number | null => {
+  const now = current[dimension]
+  if (!(now > 0) || !(targetCm > 0) || !Number.isFinite(targetCm)) return null
+  return targetCm / now
+}
+
 /** Canvas px per printed inch, on the same scale as production (38 cm = 68% of canvas width). */
 export const canvasPxPerInch = (canvasWidth: number): number =>
   ((canvasWidth * PRINT_AREA_W_RATIO) / PRINT_SIZE_REF_CM.oversize.width) * 2.54

@@ -21,6 +21,7 @@ import {
 } from "@modules/customizer/lib/dpi"
 import { resolvePdpFlyImageSrc } from "@modules/common/components/fly-to-cart-add-button"
 import CanvasStage from "@modules/customizer/components/canvas-stage"
+import PrintSizeInput from "@modules/customizer/components/print-size-input"
 import { applyGrabArea } from "@modules/customizer/lib/grab-area"
 import DesignPreviewPopover from "@modules/customizer/components/design-preview-popover"
 import InputPanel, { ARTWORK_DRAG_TYPE } from "@modules/customizer/components/input-panel"
@@ -84,7 +85,7 @@ import {
   hostUnmappedDataUrls,
   replaceInlineRasterWithHostedUrls,
 } from "@modules/customizer/lib/inline-raster-to-hosted"
-import { rewriteArtworkSrcs, toPublicArtworkUrl } from "@modules/customizer/lib/r2-public-url"
+import { rewriteArtworkSrcs, toPixelSafeObjects, toPublicArtworkUrl } from "@modules/customizer/lib/r2-public-url"
 import { extractCartDesigns, filterByKind } from "@lib/util/cart-decorations"
 import { sanitizeCartAddError } from "@lib/util/sanitize-cart-error"
 import {
@@ -151,6 +152,7 @@ import {
   PRINT_AREA_H_RATIO,
   PRINT_AREA_W_RATIO,
   savedCanvasSize,
+  scaleFactorForCm,
 } from "@modules/customizer/lib/print-geometry"
 import {
   getSourceWidthPx,
@@ -534,6 +536,38 @@ export default function CustomizerTemplate({
     }
   }
 
+  /**
+   * Spot-colour count for any side. Uses the live canvas for the side on
+   * screen when it can be read. Artwork placed from the "Your artwork" tray
+   * (a stored file, not the browser's copy) makes the live canvas unreadable,
+   * which silently left screen sides on the 1-colour placeholder (Fulcrum,
+   * Dec 2026); those, and sides not on screen, are drawn off-screen with
+   * readable image sources instead.
+   */
+  const countSideColours = async (side: GarmentSide): Promise<ScreenColourEstimate | null> => {
+    if (side === currentSideRef.current) {
+      const live = getCurrentSideFullArtworkDataUrl()
+      if (live) return estimateScreenColoursFromDataUrl(live.dataUrl)
+    }
+    const objects = sideLayoutsRef.current[side] ?? []
+    // Same size as the live canvas, so the saved layout lands where it was drawn.
+    const width = Math.round(Number(fabricCanvasRef.current?.getWidth?.() ?? 0))
+    const height = Math.round(Number(fabricCanvasRef.current?.getHeight?.() ?? 0))
+    if (!objects.length || width <= 0 || height <= 0) return null
+    try {
+      const staticCanvas = new (fabric as any).StaticCanvas(null, { width, height })
+      await staticCanvas.loadFromJSON(
+        { version: "7.0.0", objects: toPixelSafeObjects(objects) },
+        fitImageToSource
+      )
+      const dataUrl = staticCanvas.toDataURL({ format: "png", multiplier: 1 }) as string
+      staticCanvas.dispose()
+      return dataUrl ? estimateScreenColoursFromDataUrl(dataUrl) : null
+    } catch {
+      return null
+    }
+  }
+
   useLayoutEffect(() => {
     const host = fabricContainerRef.current
     if (!host) {
@@ -730,6 +764,10 @@ export default function CustomizerTemplate({
   const [sideScreenEstimates, setSideScreenEstimates] = useState<
     Partial<Record<GarmentSide, ScreenColourEstimate>>
   >({})
+  /** Latest live count per side, so a slow older count never overwrites a newer one. */
+  const estimateSeqRef = useRef<Partial<Record<GarmentSide, number>>>({})
+  /** Off-screen sides being counted right now (stops the effect starting the same count twice). */
+  const backgroundCountingRef = useRef<Set<GarmentSide>>(new Set())
   /** Oversize notice for screen sides (artwork bigger than the 40×40cm standard area). */
   const [screenSizeWarning, setScreenSizeWarning] = useState<string | null>(null)
   // showSideNudge: brief banner when switching to an empty side in embedded mode
@@ -1356,8 +1394,7 @@ export default function CustomizerTemplate({
     }
     setScreenSizeWarning(sizeWarn)
 
-    const artwork = getCurrentSideFullArtworkDataUrl()
-    if (!artwork) {
+    if (!fabricCanvasRef.current?.getObjects?.()?.length) {
       setSideScreenEstimates((prev) => {
         if (!(currentSide in prev)) return prev
         const next = { ...prev }
@@ -1366,14 +1403,15 @@ export default function CustomizerTemplate({
       })
       return
     }
-    let cancelled = false
-    void estimateScreenColoursFromDataUrl(artwork.dataUrl).then((est) => {
-      if (cancelled || !est) return
-      setSideScreenEstimates((prev) => ({ ...prev, [currentSide]: est }))
+    // Switching side must not throw this count away (that left a side on the
+    // 1-colour placeholder): only a newer count of the SAME side replaces it.
+    const side = currentSide
+    const seq = (estimateSeqRef.current[side] ?? 0) + 1
+    estimateSeqRef.current[side] = seq
+    void countSideColours(side).then((est) => {
+      if (!est || estimateSeqRef.current[side] !== seq) return
+      setSideScreenEstimates((prev) => ({ ...prev, [side]: est }))
     })
-    return () => {
-      cancelled = true
-    }
     // getCurrentSideFullArtworkDataUrl reads refs; layoutVersion is the change signal.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [layoutVersion, currentSide, sideDecorationMethods, canvasSize.width, canvasSize.height])
@@ -1385,27 +1423,51 @@ export default function CustomizerTemplate({
    * confirmation whenever detection changes.
    */
   useEffect(() => {
-    const est = sideScreenEstimates[currentSide]
-    if (!est) return
-    if (sideDecorationMethods[currentSide] !== "screen") return
     setSideScreenConfigs((prev) => {
-      const cfg = prev[currentSide]
-      if (!cfg) return prev
-      const detectionChanged = cfg.detectedColours !== est.colours
-      const autoColours =
-        cfg.coloursAuto !== false && est.printable ? est.colours : cfg.colours
-      if (!detectionChanged && autoColours === cfg.colours) return prev
-      return {
-        ...prev,
-        [currentSide]: {
-          ...cfg,
-          colours: autoColours,
-          detectedColours: est.colours,
-          ...(detectionChanged ? { mismatchConfirmed: false } : {}),
-        },
+      let next = prev
+      for (const side of Object.keys(sideScreenEstimates) as GarmentSide[]) {
+        const est = sideScreenEstimates[side]
+        const cfg = next[side]
+        if (!est || !cfg || sideDecorationMethods[side] !== "screen") continue
+        const detectionChanged = cfg.detectedColours !== est.colours
+        const autoColours =
+          cfg.coloursAuto !== false && est.printable ? est.colours : cfg.colours
+        if (!detectionChanged && autoColours === cfg.colours) continue
+        next = {
+          ...next,
+          [side]: {
+            ...cfg,
+            colours: autoColours,
+            detectedColours: est.colours,
+            ...(detectionChanged ? { mismatchConfirmed: false } : {}),
+          },
+        }
       }
+      return next
     })
-  }, [sideScreenEstimates, currentSide, sideDecorationMethods])
+  }, [sideScreenEstimates, sideDecorationMethods])
+
+  /**
+   * Count screen sides that aren't on screen. A side switched to screen
+   * starts on a 1-colour placeholder; if the customer never comes back to
+   * it, nothing else counts its artwork, and the job is priced for 1 colour
+   * (Fulcrum, Dec 2026: a 2-colour chest logo saved as 1).
+   */
+  useEffect(() => {
+    for (const side of DESIGN_SIDES) {
+      if (side === currentSide || sideDecorationMethods[side] !== "screen") continue
+      const cfg = sideScreenConfigs[side]
+      if (!cfg || cfg.detectedColours != null || sideScreenEstimates[side]) continue
+      if (backgroundCountingRef.current.has(side)) continue
+      backgroundCountingRef.current.add(side)
+      void countSideColours(side).then((est) => {
+        backgroundCountingRef.current.delete(side)
+        if (est) setSideScreenEstimates((prev) => (prev[side] ? prev : { ...prev, [side]: est }))
+      })
+    }
+    // countSideColours reads refs; layoutVersion is the change signal.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [currentSide, sideDecorationMethods, sideScreenConfigs, sideScreenEstimates, layoutVersion])
   const showPdpLabeledOptionsStep = Boolean(integratedPdpSlots) && pdpHasVariantOptions
   const embedPdpQuantityStepNumber = showPdpLabeledOptionsStep ? 3 : 2
 
@@ -1876,6 +1938,40 @@ export default function CustomizerTemplate({
     } else {
       setSelectedTextSnapshot(null)
     }
+  }
+
+  /** Printed size (cm) of the single selected artwork, or null (none / multi-select). */
+  const selectedPrintCm = useMemo(() => {
+    const active = fabricCanvasRef.current?.getActiveObject?.()
+    if (!active || active.type === "activeselection" || canvasSize.width <= 0) return null
+    const cm = canvasPxToApproxCm(
+      Math.abs(Number(active.width ?? 0) * Number(active.scaleX ?? 1)),
+      Math.abs(Number(active.height ?? 0) * Number(active.scaleY ?? 1)),
+      canvasSize.width,
+      canvasSize.height
+    )
+    return cm.width > 0 && cm.height > 0 ? cm : null
+    // The active object is read from the canvas; these are the change signals.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [selectedLayerId, layoutVersion, canvasSize.width, canvasSize.height])
+
+  /**
+   * Scale the selected artwork so one side prints at exactly `cm`, shape and
+   * centre kept. Runs the same size cap + bounds clamp as a drag-resize.
+   */
+  const resizeSelectedToCm = (dimension: "width" | "height", cm: number) => {
+    const canvas = fabricCanvasRef.current
+    const active = canvas?.getActiveObject?.()
+    if (!canvas || !active || !selectedPrintCm) return
+    const f = scaleFactorForCm(selectedPrintCm, dimension, cm)
+    if (!f) return
+    const centre = active.getCenterPoint()
+    active.set({ scaleX: Number(active.scaleX ?? 1) * f, scaleY: Number(active.scaleY ?? 1) * f })
+    active.setPositionByOrigin(centre, "center", "center")
+    active.setCoords()
+    canvas.fire("object:scaling", { target: active })
+    canvas.fire("object:modified", { target: active })
+    canvas.requestRenderAll()
   }
 
   const updateActiveText = (
@@ -4983,9 +5079,23 @@ export default function CustomizerTemplate({
         if (sideDecorationMethods[side] !== "screen") continue
         const cfg = sideScreenConfigs[side]
         const declared = Math.max(1, cfg?.colours ?? 1)
-        const detected = cfg?.detectedColours ?? 0
+        let detected = cfg?.detectedColours ?? 0
+        const sideLabel = side.replace(/_/g, " ")
+        if (cfg?.detectedColours == null) {
+          // Never counted: count it now rather than price the placeholder.
+          const est = await countSideColours(side)
+          if (est) {
+            setSideScreenEstimates((prev) => ({ ...prev, [side]: est }))
+            detected = est.colours
+            if (detected > declared && cfg?.coloursAuto !== false && est.printable) {
+              setUploadError(
+                `We've counted the ${sideLabel} artwork: about ${detected} colours, not ${declared}. The ink colour count is updated. Check the price, then add again.`
+              )
+              return
+            }
+          }
+        }
         if (detected > declared && cfg?.mismatchConfirmed !== true) {
-          const sideLabel = side.replace(/_/g, " ")
           setUploadError(
             `Your ${sideLabel} artwork looks like ~${detected} colours but ${declared} ${
               declared > 1 ? "are" : "is"
@@ -6145,7 +6255,7 @@ export default function CustomizerTemplate({
                   </p>
                   <div
                     className={[
-                      assemblyLayout ? "relative isolate z-1 flex flex-1 min-h-0 items-center justify-center" : "z-1",
+                      assemblyLayout ? "relative isolate z-1 flex flex-1 min-h-0 items-center justify-center" : "relative z-1",
                       artworkDropActive ? "rounded-xl outline-dashed outline-2 outline-offset-4 outline-(--brand-primary)" : "",
                     ].join(" ")}
                     // Drop a "Your artwork" tile, or a file from the desktop,
@@ -6173,6 +6283,18 @@ export default function CustomizerTemplate({
                       else if (file) void handleUploadFile(file)
                     }}
                   >
+                    {/* Floats over the corner so selecting artwork never resizes the
+                        garment canvas. Hidden on phones: no room, and exact sizing is
+                        desk work. */}
+                    {selectedPrintCm ? (
+                      <div className="absolute left-0 top-0 z-10 hidden rounded-md bg-ui-bg-base/95 px-2.5 py-1.5 shadow-xs ring-1 ring-ui-border-base tablet:block">
+                        <PrintSizeInput
+                          widthCm={selectedPrintCm.width}
+                          heightCm={selectedPrintCm.height}
+                          onResize={resizeSelectedToCm}
+                        />
+                      </div>
+                    ) : null}
                     {/* SC Prints watermark — overlaid ON TOP of the studio area
                         (page background + garment photo together), slightly
                         oversize so it spans past the photo edges uncut. Faint;
