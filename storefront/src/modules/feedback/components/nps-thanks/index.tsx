@@ -68,8 +68,9 @@ const NpsThanks = ({ order, score, sig }: Props) => {
             Mind sharing that on Google?
           </p>
           <p className="mt-1 text-sm text-ui-fg-subtle">
-            A quick Google review helps other local teams and clubs find us — it
-            takes about 30 seconds.
+            A quick Google review helps other local teams and clubs find us. If
+            you can, say what we made and your suburb, like &ldquo;embroidered
+            polos in Bankstown&rdquo;. It takes about 30 seconds.
           </p>
           <a
             href={GOOGLE_REVIEW_URL}

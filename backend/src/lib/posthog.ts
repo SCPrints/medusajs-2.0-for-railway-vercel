@@ -42,6 +42,25 @@ export function captureEvent(
   })
 }
 
+const VISIT_ID = /^[\x21-\x7e]{1,200}$/
+
+/**
+ * The browser's PostHog ids, sent with a form so a server-side event lands on
+ * the same person and visit (and so on the visit's traffic source). Ids come
+ * from the client: keep only short printable strings, else null.
+ */
+export function readVisitIds(
+  raw: unknown
+): { distinct_id: string; session_id: string | null } | null {
+  if (!raw || typeof raw !== "object") return null
+  const { distinct_id, session_id } = raw as Record<string, unknown>
+  if (typeof distinct_id !== "string" || !VISIT_ID.test(distinct_id)) return null
+  return {
+    distinct_id,
+    session_id: typeof session_id === "string" && VISIT_ID.test(session_id) ? session_id : null,
+  }
+}
+
 // Flush on clean shutdown so no events are dropped.
 process.on("SIGTERM", async () => {
   await _client?.shutdown()

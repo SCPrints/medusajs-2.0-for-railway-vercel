@@ -13,7 +13,7 @@ import { fillCustomerBlanks } from "../../lib/customer-fill"
 import { cleanEmail, isValidEmail } from "../../lib/email-validation"
 import { LEAD_RELAY_REJECTED, readLeadRelay } from "../../lib/lead-relay"
 import { findOpenCarts } from "../../lib/open-carts"
-import { getPostHog } from "../../lib/posthog"
+import { getPostHog, readVisitIds } from "../../lib/posthog"
 import { getStorefrontOriginAllowlist } from "../../lib/storefront-origins"
 import { EmailTemplates } from "../../modules/email-notifications/templates"
 
@@ -210,10 +210,12 @@ export async function POST(req: MedusaRequest, res: MedusaResponse) {
 
   console.log("Contact submission received", { submissionId, email, subject })
 
+  const visit = readVisitIds(body.posthog)
   getPostHog()?.capture({
-    distinctId: email,
+    distinctId: visit?.distinct_id ?? email,
     event: "contact form submitted",
     properties: {
+      ...(visit?.session_id ? { $session_id: visit.session_id } : {}),
       submission_id: submissionId,
       job_quote_id: job?.quote_id ?? null,
       subject: subject ?? null,

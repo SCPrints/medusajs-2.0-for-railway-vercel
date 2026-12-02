@@ -67,6 +67,20 @@ export const phCapture = (event: string, properties?: Record<string, any>) => {
   send((posthog) => posthog.capture(event, properties))
 }
 
+/**
+ * This visit's ids, for forms whose event is captured on the server, so the
+ * lead lands on the visitor and their traffic source. Undefined until posthog-js
+ * has loaded or when analytics is off.
+ */
+export const phVisitIds = () => {
+  if (!client) return undefined
+  try {
+    return { distinct_id: client.get_distinct_id(), session_id: client.get_session_id() }
+  } catch {
+    return undefined
+  }
+}
+
 export const phCaptureException = (
   error: unknown,
   properties?: Record<string, any>

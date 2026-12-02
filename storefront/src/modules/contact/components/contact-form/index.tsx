@@ -2,6 +2,7 @@
 
 import { useRef, useState } from "react"
 import { trackLead } from "@lib/analytics"
+import { phVisitIds } from "@lib/posthog"
 
 import { uploadContactAttachment } from "../../lib/upload-attachment"
 import { HONEYPOT_FIELD, HoneypotField } from "@modules/common/components/honeypot-field"
@@ -140,6 +141,7 @@ export default function ContactForm() {
       attachments: attachments
         .filter((a) => a.status === "done" && a.url)
         .map((a) => ({ url: a.url, fileName: a.name, mimeType: a.mimeType, bytes: a.bytes })),
+      posthog: phVisitIds(),
     }
 
     try {

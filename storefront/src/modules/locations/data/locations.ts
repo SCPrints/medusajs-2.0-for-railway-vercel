@@ -57,9 +57,9 @@ export const locations: Location[] = [
     postcode: "2163",
     region: "South West Sydney",
     travel: "our home suburb — walk-ins welcome",
-    title: "Screen Printing & Embroidery Villawood",
+    title: "Screen Printing & Embroidery in Villawood, Sydney",
     description:
-      "Screen printing, DTF and embroidery in Villawood, from 1 garment with no minimum. Walk in to 7 Epic Place, check a sample, collect in person.",
+      "Walk-in print shop at 7 Epic Place, Villawood. Screen printing, DTF and embroidery from 1 garment. See samples, approve a free proof, collect in person.",
     intro:
       "This is our own patch. The studio is at 7 Epic Place, Villawood — a working print shop rather than a shopfront, so you can see the presses running, feel the difference between garment weights and check a print before committing to a full run.",
     serving:
@@ -144,9 +144,9 @@ export const locations: Location[] = [
     postcode: "2170",
     region: "South West Sydney",
     travel: "about 18 minutes from our Villawood studio",
-    title: "Custom Printed Uniforms Prestons",
+    title: "Company Uniforms Prestons, Printed & Embroidered",
     description:
-      "Printed and embroidered uniforms for Prestons businesses. From 1 garment, no minimum, bulk pricing as the run grows. Pickup 18 min away in Villawood.",
+      "Company uniforms for Prestons crews: printed or embroidered polos, tees and hi-vis. Order 1 or 500, artwork kept for re-orders, pickup 18 min away.",
     intro:
       "Prestons sits at the M7 and M5 interchange, and most of what we send out here goes to the businesses built around that: warehousing and distribution along Bernera Road and Yarrunga Street, transport operators and the trades that service them. It's a short run down the Hume from our Villawood studio, so samples and pickup are a quick errand rather than a courier booking.",
     serving:
@@ -202,9 +202,9 @@ export const locations: Location[] = [
     postcode: "2200",
     region: "South West Sydney",
     travel: "about 12 minutes from our Villawood studio",
-    title: "Custom Printed Uniforms & Embroidery Bankstown",
+    title: "Custom Printed Uniforms & Embroidery in Bankstown",
     description:
-      "Custom printed uniforms and embroidery 12 min from Bankstown. From 1 garment, no minimum, free design proof, same-day samples, pickup from Villawood.",
+      "Uniforms printed or embroidered 12 min from Bankstown. Order 1 or 500, free proof before we print, samples the same day, pickup from Villawood.",
     intro:
       "Bankstown is one of our closest markets — a short run across from Villawood — so a printed or embroidered uniform order is usually a pickup rather than a freight job, and a sample can be in your hands the same day you ask for one.",
     serving:
@@ -334,7 +334,7 @@ export const locations: Location[] = [
     intro:
       "We're a working Sydney print studio at 7 Epic Place, Villawood, with screen printing, DTF transfers, embroidery and UV DTF under one roof. Design it online and have it delivered anywhere in Sydney, or come out to the studio, handle the garments and collect in person.",
     serving:
-      "Sydney jobs cover the whole range: a single printed tee for a birthday, twenty embroidered polos for a new café in the Inner West, a few hundred screen-printed shirts for a festival crew, or a staged uniform rollout across several sites. There's no minimum on DTF print or embroidery; screen printing starts at 25 pieces and gets cheaper per shirt as the run grows.",
+      "Sydney jobs cover the whole range: a single printed tee for a birthday, twenty embroidered polos for a new café in the Inner West, a few hundred screen-printed shirts for a festival crew, or a staged uniform rollout across several sites. There's no minimum on DTF print or embroidery; screen printing starts at 25 pieces and gets cheaper per shirt as the run grows. DTF jobs are ready in 3–5 business days and screen printing or embroidery in 7–10, counted from when you approve the proof.",
     useCases: [
       {
         heading: "Business uniforms and workwear",
