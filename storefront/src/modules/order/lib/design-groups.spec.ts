@@ -95,6 +95,7 @@ describe("hasApprovedProof", () => {
     expect(hasApprovedProof([{ line_item_id: "a", design: { objects: [] } }], ["a"])).toBe(true)
     expect(hasApprovedProof([{ line_item_id: "a", design: null }], ["a"])).toBe(false)
     expect(hasApprovedProof([{ line_item_id: "z", design: { objects: [] } }], ["a"])).toBe(false)
+    expect(hasApprovedProof([{ line_item_id: "a", design_url: "https://r2/p.json" }], ["a"])).toBe(true)
     expect(hasApprovedProof(undefined, ["a"])).toBe(false)
   })
 })

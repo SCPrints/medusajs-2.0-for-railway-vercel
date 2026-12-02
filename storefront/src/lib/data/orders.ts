@@ -83,13 +83,37 @@ export const getOrderLineCustomizerMetadata = cache(async function (
     // upload, so a re-order reprints what was approved.
     return mergeApprovedProofs(
       candidate as CustomizerMetadata,
-      (order as { metadata?: Record<string, unknown> })?.metadata?.revised_proofs,
+      await restoreProofDesigns(
+        (order as { metadata?: Record<string, unknown> })?.metadata?.revised_proofs,
+        lineItemId
+      ),
       lineItemId
     ).design
   } catch {
     return null
   }
 })
+
+// Large proof designs live in R2 as `design_url` (backend
+// lib/side-layouts-archive.ts). Re-inline this line's, server-side; a failed
+// fetch just leaves that proof out of the merge.
+async function restoreProofDesigns(proofs: unknown, lineItemId: string): Promise<unknown> {
+  if (!Array.isArray(proofs)) return proofs
+  return Promise.all(
+    proofs.map(async (p) => {
+      const proof = p as { line_item_id?: unknown; design?: unknown; design_url?: unknown } | null
+      if (!proof || proof.design || proof.line_item_id !== lineItemId || typeof proof.design_url !== "string") {
+        return p
+      }
+      try {
+        const resp = await fetch(proof.design_url, { signal: AbortSignal.timeout(15_000) })
+        return resp.ok ? { ...proof, design: await resp.json() } : p
+      } catch {
+        return p
+      }
+    })
+  )
+}
 
 // Hide org-fulfillment orders from the customer's personal order history
 // (Phase 2 Q10). The primary contact on a fulfillment org would otherwise

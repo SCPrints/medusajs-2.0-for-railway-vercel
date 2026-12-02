@@ -3,6 +3,7 @@ import type { IOrderModuleService } from "@medusajs/framework/types"
 import { Modules } from "@medusajs/framework/utils"
 import { z } from "zod"
 import { ulid } from "ulid"
+import { archiveProofDesign } from "../../../../../lib/side-layouts-archive"
 
 const uploadSchema = z.object({
   line_item_id: z.string().min(1),
@@ -56,6 +57,8 @@ export type RevisedProof = {
   uploaded_by?: string | null
   /** Studio canvas objects of the proof (URL-only path from the Studio). */
   design?: RevisedProofDesign | null
+  /** Large designs live in R2 instead of `design` (lib/side-layouts-archive.ts). */
+  design_url?: string
 }
 
 /**
@@ -127,7 +130,7 @@ export async function POST(req: MedusaRequest, res: MedusaResponse) {
       note: parsed.note ?? null,
       uploaded_at: new Date().toISOString(),
       uploaded_by: (req as any).auth_context?.actor_id ?? null,
-      ...(design ? { design } : {}),
+      ...(design ? await archiveProofDesign(req.scope, design, orderId) : {}),
     }
   } else {
     // File upload path

@@ -4,7 +4,7 @@ import type { IOrderModuleService } from "@medusajs/framework/types"
 import { mergeApprovedProofs, type MergeApprovedProofsResult } from "../../lib/approved-proof-design"
 import { listCustomerOrgs, SHARE_ROLES } from "../../lib/customer-org-sharing"
 import type { OrderLineLike } from "../../lib/reorder-lines"
-import { restoreSideLayouts } from "../../lib/side-layouts-archive"
+import { restoreProofDesigns, restoreSideLayouts } from "../../lib/side-layouts-archive"
 
 export type ReorderSourceOrder = {
   id: string
@@ -100,7 +100,7 @@ export async function approvedDesignFor(
   line: OrderLineLike
 ): Promise<MergeApprovedProofsResult<Record<string, any>>> {
   const design = (line.metadata?.customizerDesign ?? {}) as Record<string, any>
-  const proofs = order.metadata.revised_proofs
+  const proofs = await restoreProofDesigns(order.metadata.revised_proofs, [line.id])
   // No approved proof design for this line: keep the design (and any
   // archived layouts) exactly as ordered.
   if (mergeApprovedProofs(design, proofs, line.id).replacedSides.length === 0) {

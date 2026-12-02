@@ -1,5 +1,7 @@
 import {
   archiveLineDesigns,
+  archiveProofDesign,
+  restoreProofDesigns,
   archiveSideLayoutsIfLarge,
   restoreSideLayouts,
 } from "../side-layouts-archive"
@@ -114,5 +116,46 @@ describe("restoreSideLayouts", () => {
     const design = { sideLayouts: [], sideLayouts_archived_url: "https://r2/a.json" }
     const out = await restoreSideLayouts(design)
     expect(out).toBe(design)
+  })
+})
+
+describe("proof designs", () => {
+  const bigDesign = { objects: [{ path: "M".repeat(40 * 1024) }], canvas: { width: 500, height: 625 } }
+  const smallDesign = { objects: [], canvas: { width: 500, height: 625 } }
+  const realFetch = global.fetch
+  afterEach(() => {
+    global.fetch = realFetch
+  })
+
+  it("keeps small designs inline and stores large ones as design_url", async () => {
+    const { scope, createFiles } = mockScope(["https://r2/proof.json"])
+    expect(await archiveProofDesign(scope, smallDesign, "order_1")).toEqual({ design: smallDesign })
+    expect(createFiles).not.toHaveBeenCalled()
+    expect(await archiveProofDesign(scope, bigDesign, "order_1")).toEqual({ design_url: "https://r2/proof.json" })
+  })
+
+  it("keeps a large design inline when the upload fails", async () => {
+    const scope = { resolve: () => ({ createFiles: async () => { throw new Error("r2 down") } }) }
+    expect(await archiveProofDesign(scope, bigDesign, "order_1")).toEqual({ design: bigDesign })
+  })
+
+  it("restores only the asked lines, and leaves a proof alone when the fetch fails", async () => {
+    global.fetch = jest.fn(async (url: string) =>
+      url.includes("broken")
+        ? ({ ok: false } as Response)
+        : ({ ok: true, json: async () => bigDesign } as unknown as Response)
+    ) as unknown as typeof fetch
+    const proofs = [
+      { line_item_id: "a", design_url: "https://r2/a.json" },
+      { line_item_id: "b", design_url: "https://r2/b.json" },
+      { line_item_id: "a", design_url: "https://r2/broken.json" },
+      { line_item_id: "a", design: smallDesign },
+    ]
+    const out = (await restoreProofDesigns(proofs, ["a"])) as any[]
+    expect(out[0].design).toEqual(bigDesign)
+    expect(out[1]).toBe(proofs[1])
+    expect(out[2]).toBe(proofs[2])
+    expect(out[3]).toBe(proofs[3])
+    expect(global.fetch).toHaveBeenCalledTimes(2)
   })
 })

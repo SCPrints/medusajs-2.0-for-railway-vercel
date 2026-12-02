@@ -90,11 +90,16 @@ export function hasApprovedProof(revisedProofs: unknown, lineIds: string[]): boo
   if (!Array.isArray(revisedProofs)) return false
   const ids = new Set(lineIds)
   return revisedProofs.some((p) => {
-    const proof = p as { line_item_id?: unknown; design?: { objects?: unknown } | null }
+    const proof = p as {
+      line_item_id?: unknown
+      design?: { objects?: unknown } | null
+      design_url?: unknown
+    }
     return (
       typeof proof?.line_item_id === "string" &&
       ids.has(proof.line_item_id) &&
-      Array.isArray(proof.design?.objects)
+      // Large designs are stored in R2 as design_url (backend side-layouts-archive).
+      (Array.isArray(proof.design?.objects) || typeof proof.design_url === "string")
     )
   })
 }

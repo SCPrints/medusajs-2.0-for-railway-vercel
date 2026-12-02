@@ -124,3 +124,66 @@ export async function archiveLineDesigns(
     line.customizerDesign = archived
   }
 }
+
+/**
+ * Revised-proof designs (`order.metadata.revised_proofs[].design`) are Studio
+ * canvases too. Inline, three vector proofs made order #150's metadata 1.36 MB:
+ * every load of that order took ~830 ms and the job window's ~20 parallel
+ * loads stalled the whole backend for 10-25 s (2 Dec 2026). So proof designs
+ * over this size go to R2 as `design_url`; readers call `restoreProofDesigns`.
+ */
+const PROOF_DESIGN_INLINE_MAX_BYTES = 32 * 1024
+
+export async function archiveProofDesign<D extends object>(
+  scope: { resolve: (key: string) => unknown },
+  design: D,
+  keyHint: string
+): Promise<{ design: D } | { design_url: string }> {
+  const json = JSON.stringify(design)
+  if (Buffer.byteLength(json, "utf8") <= PROOF_DESIGN_INLINE_MAX_BYTES) return { design }
+  try {
+    const fileModule = scope.resolve(Modules.FILE) as {
+      createFiles: (
+        files: Array<{ filename: string; mimeType: string; content: string }>
+      ) => Promise<Array<{ url?: string }>>
+    }
+    const safeHint = keyHint.replace(/[^a-zA-Z0-9._-]/g, "_")
+    const [uploaded] = await fileModule.createFiles([
+      {
+        filename: `proof-designs/${safeHint}/${ulid()}.json`,
+        mimeType: "application/json",
+        content: Buffer.from(json, "utf8").toString("base64"),
+      },
+    ])
+    if (uploaded?.url) return { design_url: uploaded.url }
+  } catch (err) {
+    console.error(`side-layouts-archive: proof design upload failed for ${keyHint}; keeping inline`, err)
+  }
+  return { design }
+}
+
+/**
+ * Re-inline archived proof designs for the given lines (other proofs are
+ * returned untouched). Soft-fails per proof: a broken fetch leaves that proof
+ * without a design, so the merge falls back to older proofs or the original.
+ */
+export async function restoreProofDesigns(proofs: unknown, lineIds: string[]): Promise<unknown> {
+  if (!Array.isArray(proofs)) return proofs
+  const ids = new Set(lineIds)
+  return Promise.all(
+    proofs.map(async (p) => {
+      const proof = p as { line_item_id?: unknown; design?: unknown; design_url?: unknown } | null
+      if (!proof || proof.design || typeof proof.design_url !== "string" || !ids.has(proof.line_item_id as string)) {
+        return p
+      }
+      try {
+        const resp = await fetch(proof.design_url, { signal: AbortSignal.timeout(15_000) })
+        if (!resp.ok) return p
+        return { ...proof, design: await resp.json() }
+      } catch (err) {
+        console.error(`side-layouts-archive: proof design restore failed for ${proof.design_url}`, err)
+        return p
+      }
+    })
+  )
+}

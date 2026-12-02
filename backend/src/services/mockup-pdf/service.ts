@@ -3,6 +3,7 @@ import path from "path"
 import PDFDocument from "pdfkit"
 import sharp from "sharp"
 import { mergeApprovedProofs } from "../../lib/approved-proof-design"
+import { restoreProofDesigns } from "../../lib/side-layouts-archive"
 import { computeSidePlacements, formatPlacementShort, measuresInMm } from "../../lib/print-placement"
 import { isSizesPendingLine } from "../../lib/sizes-pending"
 
@@ -572,7 +573,7 @@ export async function generateMockupPdf(
       // Revised proofs carry the artwork + layout staff positioned: they win over the order-time
       // print files and placement, like the mockups below (order #150: new mockups, old artwork panels).
       const groupIds = new Set(groupItems.map((it) => it.id))
-      const revised = Array.isArray(order.metadata?.revised_proofs) ? (order.metadata!.revised_proofs as any[]) : []
+      const revised = (await restoreProofDesigns(order.metadata?.revised_proofs ?? [], [...groupIds])) as any[]
       const approved = rawDesign
         ? mergeApprovedProofs(
             rawDesign,
