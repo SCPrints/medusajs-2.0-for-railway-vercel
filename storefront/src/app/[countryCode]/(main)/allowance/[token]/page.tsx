@@ -4,7 +4,7 @@ import { getPublicAllowance } from "@lib/data/org-ops"
 import PickForm from "@modules/allowance/components/pick-form"
 
 export const metadata: Metadata = {
-  title: "Choose your sizes",
+  title: "Choose your gear",
   robots: { index: false, follow: false },
 }
 
@@ -30,7 +30,7 @@ export default async function AllowancePage({ params }: { params: Promise<{ coun
     const nameOf = new Map(
       data.items.map((i) => [
         i.design_id,
-        i.product_title && !i.name.toLowerCase().includes(i.product_title.toLowerCase()) ? `${i.name} (${i.product_title})` : i.name,
+        `${i.product_title && !i.name.toLowerCase().includes(i.product_title.toLowerCase()) ? `${i.name} (${i.product_title})` : i.name}${i.colour ? `, ${i.colour}` : ""}`,
       ])
     )
     const chosen = data.submitted ? data.picks.filter((p) => p.quantity > 0) : []
@@ -38,7 +38,7 @@ export default async function AllowancePage({ params }: { params: Promise<{ coun
       <div className="content-container py-10 small:py-16">
         <div className="mx-auto max-w-xl">
           <p className="text-xs font-semibold uppercase tracking-[0.18em]">{data.allowance.name}</p>
-          <h1 className="mt-2 text-2xl font-semibold text-ui-fg-base">Hi {data.person.name}, choices have closed</h1>
+          <h1 className="mt-2 text-2xl font-semibold text-ui-fg-base">Hi {data.person.name || "there"}, choices have closed</h1>
           {chosen.length ? (
             <>
               <p className="mt-4 text-base text-ui-fg-subtle">You chose:</p>
@@ -46,6 +46,7 @@ export default async function AllowancePage({ params }: { params: Promise<{ coun
                 {chosen.map((p, i) => (
                   <li key={i}>
                     {p.quantity} × {nameOf.get(p.design_id) ?? "Item"}, size {p.size}
+                    {p.print_name ? `, with "${p.print_name}" on it` : ""}
                   </li>
                 ))}
               </ul>
@@ -69,7 +70,7 @@ export default async function AllowancePage({ params }: { params: Promise<{ coun
     <div className="content-container py-10 small:py-16">
       <div className="mx-auto max-w-xl">
         <p className="text-xs font-semibold uppercase tracking-[0.18em]">{data.allowance.name}</p>
-        <h1 className="mt-2 text-2xl font-semibold text-ui-fg-base">Hi {data.person.name}, choose your sizes</h1>
+        <h1 className="mt-2 text-2xl font-semibold text-ui-fg-base">Hi {data.person.name || "there"}, choose your gear</h1>
         <PickForm token={token} data={data} />
       </div>
     </div>

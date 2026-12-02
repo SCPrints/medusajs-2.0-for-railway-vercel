@@ -20,6 +20,7 @@ export const rosterRow = (m: any) => ({
   number: (m.number ?? null) as string | null,
   sizes: (m.sizes ?? {}) as Record<string, string>,
   notes: (m.notes ?? null) as string | null,
+  email: (m.email ?? null) as string | null,
   is_active: m.is_active !== false,
 })
 

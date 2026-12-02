@@ -49,7 +49,7 @@ export async function POST(req: AuthenticatedMedusaRequest, res: MedusaResponse)
   const roster = rows.length
     ? ((await service.listOrganisationRosterMembers({ id: rows.map((r) => r.roster_member_id) } as any, { take: 2000 })) as any[])
     : []
-  const nameOf = new Map(roster.map((r) => [r.id as string, r.name as string]))
+  const nameOf = new Map(roster.map((r) => [r.id as string, (r.name || r.email || "A person") as string]))
   const chosen = rows.filter(
     (r) => r.submitted_at && ((r.picks ?? []) as AllowancePick[]).some((p) => p.quantity > 0) && (!home || r.address)
   )

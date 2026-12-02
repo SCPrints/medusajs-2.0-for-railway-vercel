@@ -12,7 +12,17 @@ const bodySchema = z.object({
   /** YYYY-MM-DD; the allowance stays open all that day (Sydney time, to the nearest hour). */
   closes_on: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullable().optional(),
   unit: z.string().trim().max(120).nullable().optional(),
-  items: z.array(z.object({ design_id: z.string().min(1).max(80), per_person: z.coerce.number().int().min(1).max(20) })).min(1).max(20),
+  items: z
+    .array(
+      z.object({
+        design_id: z.string().min(1).max(80),
+        per_person: z.coerce.number().int().min(1).max(20),
+        /** Ask each person for a name to put on this item (e.g. embroidered on a fleece). */
+        ask_name: z.boolean().optional(),
+      })
+    )
+    .min(1)
+    .max(20),
   /** "ongoing" = new-starter pack: people are added one at a time and each is ordered on their own. */
   kind: z.enum(["batch", "ongoing"]).optional(),
   /** "home" = each person gives a delivery address (gift links). */
@@ -59,7 +69,7 @@ export async function GET(req: AuthenticatedMedusaRequest, res: MedusaResponse) 
 
 /**
  * POST /store/customers/me/organisations/:id/allowances
- *   { name, closes_on?, unit?, items: [{ design_id, per_person }], kind?, delivery? }
+ *   { name, closes_on?, unit?, items: [{ design_id, per_person, ask_name? }], kind?, delivery? }
  *   → 201 { id }
  * Everyone active on the roster (or in `unit`) gets a private link. Designs
  * must be shared with THIS organisation and orderable (404 / 400 otherwise).
@@ -86,8 +96,9 @@ export async function POST(req: AuthenticatedMedusaRequest, res: MedusaResponse)
     { take: 1000, order: { name: "ASC" } }
   )) as any[])
   const kind = kindOf(body)
-  if (people.length === 0 && kind === "batch") {
-    throw new MedusaError(MedusaError.Types.INVALID_DATA, body.unit ? "Nobody in that unit yet." : "Add people to your roster first.")
+  // Everyone-on-the-roster may start empty: people can be pasted in by email afterwards.
+  if (people.length === 0 && kind === "batch" && body.unit) {
+    throw new MedusaError(MedusaError.Types.INVALID_DATA, "Nobody in that unit yet.")
   }
 
   // ponytail: end of the day at +10:00 (no DST handling; an hour out for a few weeks a year)

@@ -16,6 +16,9 @@ const OrganisationAllowancePick = model
     address: model.json().nullable(),
     /** Ongoing allowances: the cart this person's pack went into (double-add guard). */
     cart_id: model.text().nullable(),
+    /** When we emailed this person their link / last reminded them. */
+    emailed_at: model.dateTime().nullable(),
+    reminded_at: model.dateTime().nullable(),
   })
   .indexes([{ on: ["token"], unique: true }, { on: ["allowance_id"] }])
 

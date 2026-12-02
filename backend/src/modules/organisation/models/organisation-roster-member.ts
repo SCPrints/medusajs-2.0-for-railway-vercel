@@ -17,6 +17,8 @@ const OrganisationRosterMember = model
     number: model.text().nullable(),
     sizes: model.json().default({}),
     notes: model.text().nullable(),
+    /** Where their order link is emailed (order links). Lower-case. */
+    email: model.text().nullable(),
     is_active: model.boolean().default(true),
   })
   .indexes([{ on: ["organisation_id"] }])

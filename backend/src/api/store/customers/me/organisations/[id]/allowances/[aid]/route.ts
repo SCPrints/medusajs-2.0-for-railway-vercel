@@ -10,9 +10,10 @@ import { parseBody } from "../../range/_schema"
  * GET /store/customers/me/organisations/:id/allowances/:aid   (owner / purchaser)
  *   → { allowance: { id, name, unit, closes_at, closed, added_to_cart, cart_id, kind, delivery,
  *         items: [{ design_id, per_person, name, thumbnail_url, product_title }] },
- *       people: [{ roster_member_id, name, unit, token, submitted_at, ordered, address,
- *         picks: [{ design_id, size, quantity }] }],
- *       can_add: [{ id, name, unit }] }   (ongoing: active roster people without a link yet)
+ *       people: [{ roster_member_id, name, email, unit, token, emailed_at, reminded_at, submitted_at, ordered, address,
+ *         picks: [{ design_id, size, quantity, print_name? }] }],
+ *       can_add: [{ id, name, unit, email }] }   (active roster people without a link yet)
+ * `name` is "" for someone added by email who hasn't opened their link yet.
  * `token` is the person's private link: /[countryCode]/allowance/<token>. 404 when
  * the allowance belongs to another organisation.
  */
@@ -28,15 +29,13 @@ export async function GET(req: AuthenticatedMedusaRequest, res: MedusaResponse) 
   const byId = new Map(roster.map((r) => [r.id as string, r]))
   const choices = await designChoices(req.scope, membership.organisation_id, a.items.map((i) => i.design_id))
   const linked = new Set(picks.map((p) => p.roster_member_id as string))
-  const canAdd =
-    a.kind === "ongoing"
-      ? ((await service.listOrganisationRosterMembers(
-          { organisation_id: membership.organisation_id, is_active: true } as any,
-          { take: 1000, order: { name: "ASC" } }
-        )) as any[])
-          .filter((r) => !linked.has(r.id))
-          .map((r) => ({ id: r.id, name: r.name, unit: r.unit ?? null }))
-      : []
+  // Anyone active on the roster without a link yet can be given one (late joiners too).
+  const canAdd = ((await service.listOrganisationRosterMembers(
+    { organisation_id: membership.organisation_id, is_active: true } as any,
+    { take: 1000, order: { name: "ASC" } }
+  )) as any[])
+    .filter((r) => !linked.has(r.id))
+    .map((r) => ({ id: r.id, name: r.name || r.email || "No name", unit: r.unit ?? null, email: r.email ?? null }))
   res.json({
     allowance: {
       id: a.id,
@@ -58,15 +57,18 @@ export async function GET(req: AuthenticatedMedusaRequest, res: MedusaResponse) 
     people: picks
       .map((p) => ({
         roster_member_id: p.roster_member_id,
-        name: byId.get(p.roster_member_id)?.name ?? "Removed from roster",
+        name: byId.get(p.roster_member_id)?.name || (byId.has(p.roster_member_id) ? "" : "Removed from roster"),
+        email: byId.get(p.roster_member_id)?.email ?? null,
         unit: byId.get(p.roster_member_id)?.unit ?? null,
         token: p.token,
+        emailed_at: p.emailed_at ?? null,
+        reminded_at: p.reminded_at ?? null,
         submitted_at: p.submitted_at ?? null,
         ordered: !!p.cart_id,
         address: p.address ?? null,
         picks: p.picks ?? [],
       }))
-      .sort((x, y) => String(x.name).localeCompare(String(y.name))),
+      .sort((x, y) => String(x.name || x.email).localeCompare(String(y.name || y.email))),
     can_add: canAdd,
   })
 }

@@ -21,6 +21,8 @@ export type RosterMember = {
   number: string | null
   sizes: Record<string, string>
   notes: string | null
+  /** Where their order link is emailed. */
+  email?: string | null
   is_active: boolean
 }
 
@@ -30,6 +32,7 @@ export type RosterMemberInput = {
   number?: string | null
   sizes?: Record<string, string>
   notes?: string | null
+  email?: string | null
 }
 
 export type OrgRoster = { members: RosterMember[]; garment_groups: GarmentGroup[]; can_edit: boolean }

@@ -383,7 +383,7 @@ const OrganisationsPage = () => {
           <Label htmlFor="tax-exempt">Tax-exempt</Label>
         </div>
         {/* Optional tabs on the customer's organisation page: off until they ask for them. */}
-        {([["allowance", "Show the Uniform allowance tab"], ["brand_kit", "Show the Brand kit tab"]] as const).map(([key, label]) => {
+        {([["allowance", "Show the Order links tab (uniform allowance)"], ["brand_kit", "Show the Brand kit tab"]] as const).map(([key, label]) => {
           const on = selected.metadata?.portal_extras ?? []
           return (
             <div key={key} className="flex items-end gap-x-2">

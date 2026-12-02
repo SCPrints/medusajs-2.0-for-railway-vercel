@@ -70,21 +70,34 @@ export type RosterMemberInput = {
   number: string | null
   sizes: RosterSizes
   notes: string | null
+  /** Where their order link is emailed. Lower-case; null = none. */
+  email: string | null
   is_active: boolean
 }
 
-/** Clean one incoming roster row. null when it has no name. */
+/** A plausible email address, lower-cased, or null. Not a full RFC check: Resend rejects the rest. */
+export function cleanEmail(raw: unknown): string | null {
+  const v = typeof raw === "string" ? raw.trim().toLowerCase() : ""
+  return v.length <= 200 && /^[^\s@<>,;"]+@[^\s@<>,;"]+\.[a-z]{2,}$/.test(v) ? v : null
+}
+
+/**
+ * Clean one incoming roster row. null when it has neither a name nor an email
+ * (someone added by email alone gives their name on their order link).
+ */
 export function cleanRosterMember(raw: unknown): RosterMemberInput | null {
   if (!raw || typeof raw !== "object") return null
   const r = raw as Record<string, unknown>
   const name = text(r.name, 120)
-  if (!name) return null
+  const email = cleanEmail(r.email)
+  if (!name && !email) return null
   return {
-    name,
+    name: name ?? "",
     unit: text(r.unit, 80),
     number: text(r.number, 12),
     sizes: cleanRosterSizes(r.sizes),
     notes: text(r.notes, 300),
+    email,
     is_active: r.is_active !== false,
   }
 }
@@ -201,7 +214,8 @@ export function lineNamesFromMetadata(meta: unknown): string[] {
     if (!name) return []
     const qty = Math.max(1, Math.floor(Number(r.quantity) || 1))
     const no = text(r.player_number, 12)
-    return [`${name}${no ? ` (#${no})` : ""}${qty > 1 ? ` ×${qty}` : ""}`]
+    const onIt = text(r.print_name, 30)
+    return [`${name}${no ? ` (#${no})` : ""}${onIt ? `: "${onIt}"` : ""}${qty > 1 ? ` ×${qty}` : ""}`]
   })
 }
 

@@ -21,11 +21,11 @@ describe("garmentGroupFor", () => {
 })
 
 describe("cleanRosterMember", () => {
-  it("needs a name and keeps only known size slots", () => {
+  it("needs a name (or an email) and keeps only known size slots", () => {
     expect(cleanRosterMember({ name: "  " })).toBeNull()
     expect(
       cleanRosterMember({ name: " Jo  Steele ", unit: "A Coy", number: 7, sizes: { tops: " L ", shoes: "10" } })
-    ).toEqual({ name: "Jo Steele", unit: "A Coy", number: "7", sizes: { tops: "L" }, notes: null, is_active: true })
+    ).toEqual({ name: "Jo Steele", unit: "A Coy", number: "7", sizes: { tops: "L" }, notes: null, email: null, is_active: true })
   })
 })
 

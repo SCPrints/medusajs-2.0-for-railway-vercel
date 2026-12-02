@@ -26,12 +26,13 @@ type Props = {
   onChange?: (members: RosterMember[]) => void
 }
 
-type Draft = { name: string; unit: string; number: string; sizes: Record<string, string> }
+type Draft = { name: string; email: string; unit: string; number: string; sizes: Record<string, string> }
 
-const EMPTY: Draft = { name: "", unit: "", number: "", sizes: {} }
+const EMPTY: Draft = { name: "", email: "", unit: "", number: "", sizes: {} }
 
 const toDraft = (m: RosterMember): Draft => ({
   name: m.name,
+  email: m.email ?? "",
   unit: m.unit ?? "",
   number: m.number ?? "",
   sizes: { ...m.sizes },
@@ -97,7 +98,7 @@ export default function PeopleTab({ orgId, roster, knownSizes, onChange }: Props
     return members.filter(
       (m) =>
         (!unit || m.unit === unit) &&
-        (!q || [m.name, m.unit, m.number].some((v) => (v ?? "").toLowerCase().includes(q)))
+        (!q || [m.name, m.email, m.unit, m.number].some((v) => (v ?? "").toLowerCase().includes(q)))
     )
   }, [members, search, unit])
 
@@ -109,11 +110,11 @@ export default function PeopleTab({ orgId, roster, knownSizes, onChange }: Props
     const typed = drafts[m.id]
     if (!typed) return
     const draft = { ...typed, sizes: tidySizes(typed.sizes) }
-    if (same(draft, toDraft(m)) || !draft.name.trim()) {
+    if (same(draft, toDraft(m)) || (!draft.name.trim() && !draft.email.trim())) {
       setDrafts(({ [m.id]: _drop, ...rest }) => rest)
       return
     }
-    const res = await updateRosterMember(orgId, m.id, { ...draft, notes: m.notes })
+    const res = await updateRosterMember(orgId, m.id, { ...draft, email: draft.email.trim() || null, notes: m.notes })
     if (res.ok && res.member) {
       const saved = res.member
       setMembers(members.map((x) => (x.id === m.id ? saved : x)))
@@ -123,8 +124,8 @@ export default function PeopleTab({ orgId, roster, knownSizes, onChange }: Props
   }
 
   async function addFresh() {
-    if (!fresh.name.trim()) return
-    const res = await addRosterMembers(orgId, [{ ...fresh, sizes: tidySizes(fresh.sizes) }])
+    if (!fresh.name.trim() && !fresh.email.trim()) return
+    const res = await addRosterMembers(orgId, [{ ...fresh, email: fresh.email.trim() || null, sizes: tidySizes(fresh.sizes) }])
     if (res.ok && res.members) {
       setMembers(res.members)
       setFresh({ ...EMPTY, unit: fresh.unit })
@@ -134,7 +135,7 @@ export default function PeopleTab({ orgId, roster, knownSizes, onChange }: Props
   }
 
   async function remove(m: RosterMember) {
-    if (!(await confirmDialog(`Remove ${m.name} from your people?`, "Remove"))) return
+    if (!(await confirmDialog(`Remove ${m.name || m.email} from your people?`, "Remove"))) return
     const res = await deleteRosterMember(orgId, m.id)
     if (res.ok) setMembers(members.filter((x) => x.id !== m.id))
     else setNote({ kind: "err", text: res.error })
@@ -238,6 +239,7 @@ export default function PeopleTab({ orgId, roster, knownSizes, onChange }: Props
           <thead className="bg-ui-bg-subtle text-xs font-semibold uppercase tracking-[0.08em] text-ui-fg-subtle">
             <tr>
               <th className="sticky left-0 z-10 bg-ui-bg-subtle px-2 py-2">Name</th>
+              <th className="px-2 py-2">Email</th>
               <th className="px-2 py-2">Unit / team</th>
               <th className="px-2 py-2">No.</th>
               {groups.map((g) => (
@@ -260,8 +262,20 @@ export default function PeopleTab({ orgId, roster, knownSizes, onChange }: Props
                       onChange={(e) => edit(m, { name: e.target.value })}
                       onBlur={save}
                       aria-label="Name"
+                      placeholder={m.email ? "Not given yet" : ""}
                       disabled={!canEdit}
                       className={`${cellInput} w-40 font-semibold tablet:w-44`}
+                    />
+                  </td>
+                  <td className="px-1 py-0.5">
+                    <input
+                      type="email"
+                      value={d.email}
+                      onChange={(e) => edit(m, { email: e.target.value })}
+                      onBlur={save}
+                      aria-label={`Email for ${m.name || "this person"}`}
+                      disabled={!canEdit}
+                      className={`${cellInput} w-52`}
                     />
                   </td>
                   <td className="px-1 py-0.5">
@@ -336,6 +350,16 @@ export default function PeopleTab({ orgId, roster, knownSizes, onChange }: Props
                 </td>
                 <td className="px-1 py-0.5">
                   <input
+                    type="email"
+                    value={fresh.email}
+                    onChange={(e) => setFresh({ ...fresh, email: e.target.value })}
+                    placeholder="Email (for order links)"
+                    aria-label="New person's email"
+                    className={`${cellInput} w-52 border-ui-border-base bg-white`}
+                  />
+                </td>
+                <td className="px-1 py-0.5">
+                  <input
                     value={fresh.unit}
                     onChange={(e) => setFresh({ ...fresh, unit: e.target.value })}
                     placeholder="Unit / team"
@@ -369,7 +393,7 @@ export default function PeopleTab({ orgId, roster, knownSizes, onChange }: Props
                   <button
                     type="button"
                     onClick={() => void addFresh()}
-                    disabled={!fresh.name.trim()}
+                    disabled={!fresh.name.trim() && !fresh.email.trim()}
                     className="inline-flex min-h-11 items-center justify-center rounded-full bg-ink px-4 text-sm font-semibold text-white disabled:opacity-40"
                   >
                     Add

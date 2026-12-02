@@ -28,7 +28,7 @@ async function loadRow(req: AuthenticatedMedusaRequest) {
 export async function POST(req: AuthenticatedMedusaRequest, res: MedusaResponse) {
   const { service, row } = await loadRow(req)
   const clean = cleanRosterMember(req.body)
-  if (!clean) throw new MedusaError(MedusaError.Types.INVALID_DATA, "A name is required.")
+  if (!clean) throw new MedusaError(MedusaError.Types.INVALID_DATA, "Add a name or an email address.")
   const updated = await service.updateOrganisationRosterMembers({ id: row.id, ...clean } as any)
   res.json({ member: rosterRow(updated) })
 }

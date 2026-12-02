@@ -7,27 +7,37 @@
  */
 export const ALLOWANCE_MAX_ITEMS = 20
 export const ALLOWANCE_MAX_PER_PERSON = 20
+/** A name to put on a garment (e.g. embroidered on a fleece). */
+export const PRINT_NAME_MAX = 30
 
-export type AllowanceItem = { design_id: string; per_person: number }
-export type AllowancePick = { design_id: string; size: string; quantity: number }
-/** One cart line's worth of picks, with who chose it. */
+/** `ask_name`: each garment of this item asks "Name to put on it". */
+export type AllowanceItem = { design_id: string; per_person: number; ask_name?: boolean }
+export type AllowancePick = { design_id: string; size: string; quantity: number; print_name?: string }
+/** One cart line's worth of picks, with who chose it (and the name to put on theirs). */
 export type AllowanceRangeItem = {
   design_id: string
   variant_id: string
   quantity: number
-  people: Array<{ name: string; quantity: number }>
+  people: Array<{ name: string; quantity: number; print_name?: string }>
 }
+
+/** Trim, squash spaces, cap. "" when blank. */
+export const cleanPrintName = (v: unknown): string =>
+  typeof v === "string" ? v.replace(/\s+/g, " ").trim().slice(0, PRINT_NAME_MAX) : ""
 
 /** Drop junk, merge a design listed twice, cap sizes. */
 export function cleanAllowanceItems(raw: unknown): AllowanceItem[] {
-  const byDesign = new Map<string, number>()
+  const byDesign = new Map<string, AllowanceItem>()
   for (const i of Array.isArray(raw) ? raw : []) {
     const id = typeof i?.design_id === "string" ? i.design_id.trim().slice(0, 80) : ""
     const n = Math.floor(Number(i?.per_person))
     if (!id || !Number.isFinite(n) || n < 1) continue
-    byDesign.set(id, Math.min(ALLOWANCE_MAX_PER_PERSON, (byDesign.get(id) ?? 0) + n))
+    const prev = byDesign.get(id)
+    const per_person = Math.min(ALLOWANCE_MAX_PER_PERSON, (prev?.per_person ?? 0) + n)
+    const ask_name = prev?.ask_name === true || i?.ask_name === true
+    byDesign.set(id, { design_id: id, per_person, ...(ask_name ? { ask_name: true } : {}) })
   }
-  return Array.from(byDesign, ([design_id, per_person]) => ({ design_id, per_person })).slice(0, ALLOWANCE_MAX_ITEMS)
+  return Array.from(byDesign.values()).slice(0, ALLOWANCE_MAX_ITEMS)
 }
 
 /** Closed by staff, by the date, or because it is already in a cart. */
@@ -72,9 +82,16 @@ export function validatePicks(
     const total = (perDesign.get(p.design_id) ?? 0) + quantity
     if (total > item.per_person) return { ok: false, error: `You can choose up to ${item.per_person} of each item.` }
     perDesign.set(p.design_id, total)
-    const key = `${p.design_id}:${size}`
+    // A name only where the item asks for one; same size + same name merges.
+    const print_name = item.ask_name ? cleanPrintName(p.print_name) : ""
+    const key = `${p.design_id}:${size}:${print_name}`
     const prev = merged.get(key)
-    merged.set(key, { design_id: p.design_id, size, quantity: (prev?.quantity ?? 0) + quantity })
+    merged.set(key, {
+      design_id: p.design_id,
+      size,
+      quantity: (prev?.quantity ?? 0) + quantity,
+      ...(print_name ? { print_name } : {}),
+    })
   }
   return { ok: true, picks: Array.from(merged.values()) }
 }
@@ -100,10 +117,11 @@ export function picksToRangeItems(
       const key = `${p.design_id}:${variant_id}`
       const row = totals.get(key) ?? { design_id: p.design_id, variant_id, quantity: 0, people: [] }
       row.quantity += p.quantity
-      // Who the line is for: names (e.g. on fleeces) must reach production.
-      const same = row.people.find((x) => x.name === person.name)
+      // Who the line is for, and the name to put on it (e.g. on fleeces): both must reach production.
+      const print_name = cleanPrintName(p.print_name)
+      const same = row.people.find((x) => x.name === person.name && (x.print_name ?? "") === print_name)
       if (same) same.quantity += p.quantity
-      else row.people.push({ name: person.name, quantity: p.quantity })
+      else row.people.push({ name: person.name, quantity: p.quantity, ...(print_name ? { print_name } : {}) })
       totals.set(key, row)
     }
   }

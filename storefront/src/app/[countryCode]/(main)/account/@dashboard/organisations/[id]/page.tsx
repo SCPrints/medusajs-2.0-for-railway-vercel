@@ -112,7 +112,7 @@ export default async function OrgDetailPage({ params }: PageProps) {
           { key: "overview", label: "Overview" },
           { key: "range", label: "Our range", badge: range.items.length },
           { key: "people", label: "People", badge: roster.members.length },
-          { key: "allowance", label: "Uniform allowance", gated: role === "viewer" || !extras.includes("allowance") },
+          { key: "allowance", label: "Order links", gated: role === "viewer" || !extras.includes("allowance") },
           // Staff-added artwork for the stock order form. Most organisations
           // never have any (their designs live in Our range), so hide it empty.
           { key: "designs", label: "Approved artwork", badge: designs.length, gated: designs.length === 0 },

@@ -38,7 +38,7 @@ export type AllowanceSummary = {
   closed: boolean
   kind: "batch" | "ongoing"
   delivery: "bulk" | "home"
-  items: Array<{ design_id: string; per_person: number }>
+  items: Array<{ design_id: string; per_person: number; ask_name?: boolean }>
   people: number
   picked: number
   added_to_cart: boolean
@@ -55,20 +55,24 @@ export type AllowanceDetail = {
     cart_id: string | null
     kind: "batch" | "ongoing"
     delivery: "bulk" | "home"
-    items: Array<{ design_id: string; per_person: number; name: string; thumbnail_url: string | null; product_title: string | null }>
+    items: Array<{ design_id: string; per_person: number; ask_name?: boolean; name: string; thumbnail_url: string | null; product_title: string | null }>
   }
   people: Array<{
     roster_member_id: string
+    /** "" for someone added by email who hasn't opened their link yet. */
     name: string
+    email: string | null
     unit: string | null
     token: string
+    emailed_at: string | null
+    reminded_at: string | null
     submitted_at: string | null
     ordered: boolean
     address: HomeAddress | null
-    picks: Array<{ design_id: string; size: string; quantity: number }>
+    picks: Array<{ design_id: string; size: string; quantity: number; print_name?: string }>
   }>
-  /** Ongoing packs: roster people who don't have a link yet. */
-  can_add: Array<{ id: string; name: string; unit: string | null }>
+  /** Roster people who don't have a link yet. */
+  can_add: Array<{ id: string; name: string; unit: string | null; email: string | null }>
 }
 
 export type HomeAddress = {
@@ -96,7 +100,7 @@ export async function createAllowance(
     name: string
     closes_on: string | null
     unit: string | null
-    items: Array<{ design_id: string; per_person: number }>
+    items: Array<{ design_id: string; per_person: number; ask_name?: boolean }>
     kind: "batch" | "ongoing"
     delivery: "bulk" | "home"
   }
@@ -122,7 +126,7 @@ export async function setAllowanceClosed(orgId: string, id: string, closed: bool
   }
 }
 
-/** New-starter pack: give one more roster person their link. */
+/** Give one more roster person their link (late joiners, new starters). */
 export async function addAllowancePerson(orgId: string, id: string, rosterMemberId: string): Promise<Result<{ token: string }>> {
   const headers = await getAuthHeaders()
   if (!("authorization" in headers)) return { ok: false, error: "Please sign in." }
@@ -135,6 +139,50 @@ export async function addAllowancePerson(orgId: string, id: string, rosterMember
     return { ok: true, token: res.token }
   } catch (err) {
     return { ok: false, error: message(err, "Couldn't add them.") }
+  }
+}
+
+/** Paste email addresses: each gets a link (new ones join the roster by email alone). */
+export async function addAllowanceEmails(
+  orgId: string,
+  id: string,
+  emails: string[]
+): Promise<Result<{ added: number; already: number; invalid: string[]; roster_member_ids: string[] }>> {
+  const headers = await getAuthHeaders()
+  if (!("authorization" in headers)) return { ok: false, error: "Please sign in." }
+  try {
+    const res = (await sdk.client.fetch(`${base(orgId)}/allowances/${encodeURIComponent(id)}/people`, {
+      method: "POST",
+      headers,
+      body: { emails },
+    })) as { added: Array<{ roster_member_id: string }>; already: number; invalid: string[] }
+    return { ok: true, added: res.added.length, already: res.already, invalid: res.invalid, roster_member_ids: res.added.map((a) => a.roster_member_id) }
+  } catch (err) {
+    return { ok: false, error: message(err, "Couldn't add those addresses.") }
+  }
+}
+
+/**
+ * Email links: "links" = everyone not emailed yet (or just `rosterMemberIds`,
+ * to send again); "reminders" = everyone who hasn't chosen.
+ */
+export async function sendAllowanceEmails(
+  orgId: string,
+  id: string,
+  kind: "links" | "reminders",
+  rosterMemberIds?: string[]
+): Promise<Result<{ sent: string[]; no_email: string[]; failed: string[] }>> {
+  const headers = await getAuthHeaders()
+  if (!("authorization" in headers)) return { ok: false, error: "Please sign in." }
+  try {
+    const res = (await sdk.client.fetch(`${base(orgId)}/allowances/${encodeURIComponent(id)}/send`, {
+      method: "POST",
+      headers,
+      body: { kind, ...(rosterMemberIds ? { roster_member_ids: rosterMemberIds } : {}) },
+    })) as { sent: string[]; no_email: string[]; failed: string[] }
+    return { ok: true, ...res }
+  } catch (err) {
+    return { ok: false, error: message(err, "Couldn't send the emails just now.") }
   }
 }
 
@@ -176,18 +224,23 @@ export async function addAllowanceToCart(
 
 export type PublicAllowance = {
   allowance: { name: string; closes_at: string | null; delivery: "bulk" | "home" }
-  person: { name: string }
+  /** `needs_name`: added by email alone; they give their name before choosing. */
+  person: { name: string; needs_name?: boolean }
   address: HomeAddress | null
   items: Array<{
     design_id: string
     name: string
     thumbnail_url: string | null
     product_title: string | null
+    /** Garment colour the design is on; same-named designs are one choice with a colour picker. */
+    colour?: string | null
+    /** Ask for a name to put on each one (e.g. embroidered). */
+    ask_name?: boolean
     per_person: number
     sizes: string[]
     suggested_size: string | null
   }>
-  picks: Array<{ design_id: string; size: string; quantity: number }>
+  picks: Array<{ design_id: string; size: string; quantity: number; print_name?: string }>
   submitted: boolean
   /** Ordered or closed: show what they chose, read-only. */
   closed?: boolean
@@ -203,13 +256,14 @@ export async function getPublicAllowance(token: string): Promise<PublicAllowance
 
 export async function submitPublicAllowance(
   token: string,
-  picks: Array<{ design_id: string; size: string; quantity: number }>,
-  address?: HomeAddress | null
+  picks: Array<{ design_id: string; size: string; quantity: number; print_name?: string }>,
+  address?: HomeAddress | null,
+  name?: string
 ): Promise<Result> {
   try {
     await sdk.client.fetch(`/store/allowance/${encodeURIComponent(token)}`, {
       method: "POST",
-      body: { picks, ...(address ? { address } : {}) },
+      body: { picks, ...(address ? { address } : {}), ...(name ? { name } : {}) },
     })
     return { ok: true }
   } catch (err) {

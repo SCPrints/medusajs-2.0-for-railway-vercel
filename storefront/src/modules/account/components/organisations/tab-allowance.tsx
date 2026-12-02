@@ -4,11 +4,13 @@ import { useCallback, useEffect, useState } from "react"
 import { useParams, useRouter } from "next/navigation"
 
 import {
+  addAllowanceEmails,
   addAllowancePerson,
   addAllowanceToCart,
   createAllowance,
   getAllowance,
   listAllowances,
+  sendAllowanceEmails,
   setAllowanceClosed,
   type AllowanceDetail,
   type AllowanceSummary,
@@ -23,10 +25,11 @@ const day = (iso: string | null) => (iso ? new Date(iso).toLocaleDateString("en-
 const csvCell = (v: string) => `"${v.replace(/"/g, '""')}"`
 
 /**
- * Uniform allowance: each person on the roster gets their own link to pick
- * sizes for the items you choose. Nothing is emailed from here: copy the
- * links or download the list and send them yourself. No prices are shown to
- * the people picking; you pay by adding it all to one organisation cart.
+ * Order links (built on the uniform allowance): each person gets their own
+ * link to choose items, colours, sizes and, where asked, the name to put on
+ * each garment. We email the links (and reminders) or you copy them. No
+ * prices are shown to the people choosing; you pay by adding it all to one
+ * organisation cart, so it's one order and one invoice.
  * Two extras: "new-starter pack" (stays open; give each new person a link and
  * order their pack on its own) and home delivery (each person gives their
  * address; one postage line covers every parcel — gift links).
@@ -48,6 +51,8 @@ export default function AllowanceTab({ orgId, range, roster }: { orgId: string; 
   const [closesOn, setClosesOn] = useState("")
   const [unit, setUnit] = useState("")
   const [qty, setQty] = useState<Record<string, number>>({})
+  const [askName, setAskName] = useState<Record<string, boolean>>({})
+  const [pasted, setPasted] = useState("")
   const [kind, setKind] = useState<"batch" | "ongoing">("batch")
   const [delivery, setDelivery] = useState<"bulk" | "home">("bulk")
   const [newPerson, setNewPerson] = useState("")
@@ -64,7 +69,9 @@ export default function AllowanceTab({ orgId, range, roster }: { orgId: string; 
   const ready = range.items.filter((i) => i.ready)
 
   const create = async () => {
-    const items = Object.entries(qty).filter(([, n]) => n > 0).map(([design_id, per_person]) => ({ design_id, per_person }))
+    const items = Object.entries(qty)
+      .filter(([, n]) => n > 0)
+      .map(([design_id, per_person]) => ({ design_id, per_person, ...(askName[design_id] ? { ask_name: true } : {}) }))
     if (!name.trim()) return setError("Give it a name.")
     if (!items.length) return setError("Choose at least one item.")
     setBusy(true)
@@ -82,6 +89,7 @@ export default function AllowanceTab({ orgId, range, roster }: { orgId: string; 
     setCreating(false)
     setName("")
     setQty({})
+    setAskName({})
     setOpenId(res.id)
   }
 
@@ -89,7 +97,7 @@ export default function AllowanceTab({ orgId, range, roster }: { orgId: string; 
 
   const downloadCsv = () => {
     if (!detail) return
-    const rows = [["Name", "Unit", "Link"], ...detail.people.map((p) => [p.name, p.unit ?? "", linkFor(p.token)])]
+    const rows = [["Name", "Email", "Unit", "Link"], ...detail.people.map((p) => [p.name, p.email ?? "", p.unit ?? "", linkFor(p.token)])]
     const blob = new Blob([rows.map((r) => r.map(csvCell).join(",")).join("\n")], { type: "text/csv" })
     const a = document.createElement("a")
     a.href = URL.createObjectURL(blob)
@@ -124,7 +132,7 @@ export default function AllowanceTab({ orgId, range, roster }: { orgId: string; 
   }
 
   if (!range.can_order) {
-    return <p className="rounded-2xl border border-dashed border-ui-border-base bg-white p-8 text-center text-sm text-ui-fg-subtle">Owners and purchasers set up uniform allowances.</p>
+    return <p className="rounded-2xl border border-dashed border-ui-border-base bg-white p-8 text-center text-sm text-ui-fg-subtle">Owners and purchasers set up order links.</p>
   }
 
   const givePersonLink = async () => {
@@ -134,10 +142,64 @@ export default function AllowanceTab({ orgId, range, roster }: { orgId: string; 
     const res = await addAllowancePerson(orgId, detail.allowance.id, newPerson)
     setBusy(false)
     if (!res.ok) return setError(res.error)
-    const who = detail.can_add.find((p) => p.id === newPerson)?.name ?? "them"
-    await navigator.clipboard?.writeText(linkFor(res.token)).catch(() => undefined)
-    setNote(`Link for ${who} created and copied. Send it to them.`)
+    const who = detail.can_add.find((p) => p.id === newPerson)
+    if (who?.email) {
+      const sent = await sendAllowanceEmails(orgId, detail.allowance.id, "links", [newPerson])
+      setNote(sent.ok && sent.sent.length ? `Link emailed to ${who.name}.` : `Link for ${who?.name ?? "them"} created, but the email didn't send. Copy it from the list.`)
+    } else {
+      await navigator.clipboard?.writeText(linkFor(res.token)).catch(() => undefined)
+      setNote(`Link for ${who?.name ?? "them"} created and copied. They have no email on People, so send it to them yourself.`)
+    }
     setNewPerson("")
+    void reload()
+  }
+
+  /** "links" = everyone not emailed yet; "reminders" = everyone who hasn't chosen. */
+  const email = async (kind: "links" | "reminders", ids?: string[]) => {
+    if (!detail) return
+    setBusy(true)
+    setError(null)
+    setNote(kind === "links" ? "Sending… (about a second per person)" : "Sending reminders…")
+    const res = await sendAllowanceEmails(orgId, detail.allowance.id, kind, ids)
+    setBusy(false)
+    if (!res.ok) return setError(res.error)
+    setNote(
+      [
+        res.sent.length ? `${kind === "links" ? "Emailed" : "Reminded"} ${res.sent.length} ${res.sent.length === 1 ? "person" : "people"}.` : "Nobody to email.",
+        res.no_email.length ? `No email address for: ${res.no_email.join(", ")} (copy their link instead).` : "",
+        res.failed.length ? `Couldn't send to: ${res.failed.join(", ")}.` : "",
+      ].filter(Boolean).join(" ")
+    )
+    void reload()
+  }
+
+  const addPasted = async () => {
+    if (!detail) return
+    const emails = pasted.split(/[\s,;]+/).map((e) => e.trim()).filter(Boolean)
+    if (!emails.length) return setError("Paste at least one email address.")
+    setBusy(true)
+    setError(null)
+    const res = await addAllowanceEmails(orgId, detail.allowance.id, emails)
+    if (!res.ok) {
+      setBusy(false)
+      return setError(res.error)
+    }
+    let sentNote = ""
+    if (res.roster_member_ids.length) {
+      setNote(`Added ${res.added}. Emailing their links… (about a second per person)`)
+      const sent = await sendAllowanceEmails(orgId, detail.allowance.id, "links", res.roster_member_ids)
+      sentNote = sent.ok ? `Emailed ${sent.sent.length}.${sent.failed.length ? ` Couldn't send to: ${sent.failed.join(", ")}.` : ""}` : sent.error
+    }
+    setBusy(false)
+    setPasted("")
+    setNote(
+      [
+        `Added ${res.added} ${res.added === 1 ? "person" : "people"}.`,
+        sentNote,
+        res.already ? `${res.already} already had a link.` : "",
+        res.invalid.length ? `Not email addresses: ${res.invalid.join(", ")}.` : "",
+      ].filter(Boolean).join(" ")
+    )
     void reload()
   }
 
@@ -145,7 +207,7 @@ export default function AllowanceTab({ orgId, range, roster }: { orgId: string; 
   if (openId && !detail) {
     return (
       <div className="flex flex-col gap-4">
-        <button type="button" onClick={() => setOpenId(null)} className="min-h-11 self-start text-sm font-medium text-ui-fg-interactive hover:underline">← All allowances</button>
+        <button type="button" onClick={() => setOpenId(null)} className="min-h-11 self-start text-sm font-medium text-ui-fg-interactive hover:underline">← All order links</button>
         <p role="status" className="text-sm text-ui-fg-subtle">Loading…</p>
       </div>
     )
@@ -158,11 +220,11 @@ export default function AllowanceTab({ orgId, range, roster }: { orgId: string; 
     const picked = detail.people.filter((p) => p.submitted_at && p.picks.length && (!home || p.address))
     return (
       <div className="flex flex-col gap-4">
-        <button type="button" onClick={() => { setOpenId(null); setDetail(null) }} className="min-h-11 self-start text-sm font-medium text-ui-fg-interactive hover:underline">← All allowances</button>
+        <button type="button" onClick={() => { setOpenId(null); setDetail(null) }} className="min-h-11 self-start text-sm font-medium text-ui-fg-interactive hover:underline">← All order links</button>
         <div>
           <h2 className="text-lg font-semibold text-ui-fg-base">{a.name}</h2>
           <p className="text-sm text-ui-fg-subtle">
-            {a.items.map((i) => `${i.per_person} × ${i.name}`).join(" · ")}
+            {a.items.map((i) => `up to ${i.per_person} × ${i.name}${i.ask_name ? " (with a name)" : ""}`).join(" · ")}
             {a.closes_at ? ` · closes ${day(a.closes_at)}` : ""}
             {a.closed ? " · closed" : ""}
           </p>
@@ -180,18 +242,37 @@ export default function AllowanceTab({ orgId, range, roster }: { orgId: string; 
             .
           </p>
         </div>
-        {ongoing && !a.closed ? (
+        {!a.closed && !a.added_to_cart ? (
+          <div className="flex flex-col gap-2 rounded-2xl border border-ui-border-base bg-white p-3">
+            <label className="flex flex-col gap-1 text-sm font-medium text-ui-fg-base">Add people by email
+              <textarea className={`${field} min-h-20 py-2`} value={pasted} onChange={(e) => setPasted(e.target.value)} placeholder="Paste email addresses, one per line or separated by commas" />
+            </label>
+            <button type="button" onClick={addPasted} disabled={busy || !pasted.trim()} className={`${secondary} self-start`}>Add and email their links</button>
+            <p className="text-xs text-ui-fg-subtle">Each address gets its own link, so you&apos;ll see exactly who ordered what. They give their name when they open it.</p>
+          </div>
+        ) : null}
+        {!a.closed && !a.added_to_cart ? (
           <div className="flex flex-wrap items-end gap-2 rounded-2xl border border-ui-border-base bg-white p-3">
-            <label className="flex min-w-56 flex-1 flex-col gap-1 text-sm font-medium text-ui-fg-base">Give a new starter their link
+            <label className="flex min-w-56 flex-1 flex-col gap-1 text-sm font-medium text-ui-fg-base">{ongoing ? "Give a new starter their link" : "Give someone from People their link"}
               <select className={field} value={newPerson} onChange={(e) => setNewPerson(e.target.value)}>
                 <option value="">{detail.can_add.length ? "Choose someone on your roster" : "Add them to your roster (People) first"}</option>
                 {detail.can_add.map((p) => <option key={p.id} value={p.id}>{p.name}{p.unit ? ` · ${p.unit}` : ""}</option>)}
               </select>
             </label>
-            <button type="button" onClick={givePersonLink} disabled={busy || !newPerson} className={secondary}>Create and copy link</button>
+            <button type="button" onClick={givePersonLink} disabled={busy || !newPerson} className={secondary}>Create link</button>
           </div>
         ) : null}
         <div className="flex flex-wrap gap-2">
+          {!a.closed && !a.added_to_cart ? (
+            <>
+              <button type="button" onClick={() => email("links")} disabled={busy || !detail.people.some((p) => !p.emailed_at && p.email && !p.ordered)} className={primary}>
+                Email links ({detail.people.filter((p) => !p.emailed_at && p.email && !p.ordered).length} not sent)
+              </button>
+              <button type="button" onClick={() => email("reminders")} disabled={busy || !detail.people.some((p) => !p.submitted_at && p.email && !p.ordered)} className={secondary}>
+                Remind who hasn&apos;t chosen ({detail.people.filter((p) => !p.submitted_at && p.email && !p.ordered).length})
+              </button>
+            </>
+          ) : null}
           <button type="button" onClick={downloadCsv} className={secondary}>Download names and links (CSV)</button>
           {!a.added_to_cart ? (
             <button type="button" onClick={async () => { await setAllowanceClosed(orgId, a.id, !a.closed); void reload() }} className={secondary}>
@@ -207,7 +288,7 @@ export default function AllowanceTab({ orgId, range, roster }: { orgId: string; 
         <p className="text-xs text-ui-fg-subtle">
           {ongoing
             ? "Each pack is ordered on its own. The pack stays open for the next new starter."
-            : "People who haven't chosen are left out of the cart. Adding to the cart closes the allowance."}
+            : "People who haven't chosen are left out of the cart. Adding to the cart closes the order link."}
           {home ? " Postage is worked out for each address and added as one line." : ""}
         </p>
         {error ? <p role="alert" className="text-sm text-red-600">{error}</p> : null}
@@ -217,11 +298,16 @@ export default function AllowanceTab({ orgId, range, roster }: { orgId: string; 
           {detail.people.map((p) => (
             <li key={p.roster_member_id} className="flex flex-wrap items-center justify-between gap-2 p-3">
               <div>
-                <p className="text-sm font-semibold text-ui-fg-base">{p.name}{p.unit ? <span className="font-normal text-ui-fg-subtle"> · {p.unit}</span> : null}</p>
+                <p className="text-sm font-semibold text-ui-fg-base">{p.name || p.email}{p.unit ? <span className="font-normal text-ui-fg-subtle"> · {p.unit}</span> : null}</p>
                 <p className="text-xs text-ui-fg-subtle">
                   {p.submitted_at
-                    ? p.picks.length ? p.picks.map((k) => `${k.quantity} × ${a.items.find((i) => i.design_id === k.design_id)?.name ?? "item"} (${k.size})`).join(", ") : "Chose nothing"
+                    ? p.picks.length ? p.picks.map((k) => `${k.quantity} × ${a.items.find((i) => i.design_id === k.design_id)?.name ?? "item"} (${k.size})${k.print_name ? ` "${k.print_name}"` : ""}`).join(", ") : "Chose nothing"
                     : "Hasn't chosen yet"}
+                </p>
+                <p className="text-xs text-ui-fg-subtle">
+                  {p.email
+                    ? `${p.name ? `${p.email} · ` : ""}${p.reminded_at ? `Reminded ${day(p.reminded_at)}` : p.emailed_at ? `Emailed ${day(p.emailed_at)}` : "Not emailed yet"}`
+                    : "No email: copy their link"}
                 </p>
                 {home ? (
                   <p className="text-xs text-ui-fg-subtle">
@@ -234,9 +320,16 @@ export default function AllowanceTab({ orgId, range, roster }: { orgId: string; 
                 <button type="button" onClick={() => addToCart(p.roster_member_id)} disabled={busy} className={secondary}>Add their pack to cart</button>
               ) : null}
               {!a.closed && !p.ordered ? (
-                <button type="button" onClick={async () => { await navigator.clipboard?.writeText(linkFor(p.token)); setNote(`Link for ${p.name} copied.`) }} className="min-h-11 px-2 text-sm font-medium text-ui-fg-interactive hover:underline">
-                  Copy link
-                </button>
+                <span className="flex flex-wrap gap-1">
+                  {p.email && p.emailed_at ? (
+                    <button type="button" onClick={() => email("links", [p.roster_member_id])} disabled={busy} className="min-h-11 px-2 text-sm font-medium text-ui-fg-interactive hover:underline">
+                      Email again
+                    </button>
+                  ) : null}
+                  <button type="button" onClick={async () => { await navigator.clipboard?.writeText(linkFor(p.token)); setNote(`Link for ${p.name || p.email} copied.`) }} className="min-h-11 px-2 text-sm font-medium text-ui-fg-interactive hover:underline">
+                    Copy link
+                  </button>
+                </span>
               ) : null}
             </li>
           ))}
@@ -282,21 +375,26 @@ export default function AllowanceTab({ orgId, range, roster }: { orgId: string; 
           <p className="text-sm text-ui-fg-subtle">You give each new starter their link from the pack once it&apos;s made. Their pack is ordered on its own.</p>
         )}
         <fieldset>
-          <legend className="text-sm font-medium text-ui-fg-base">How many of each, per person</legend>
+          <legend className="text-sm font-medium text-ui-fg-base">Up to how many of each, per person</legend>
+          <p className="mt-1 text-xs text-ui-fg-subtle">Same design on several colours? Give each colour&apos;s design the same name and people pick the colour from one list.</p>
           {ready.length === 0 ? <p className="mt-2 text-sm text-ui-fg-subtle">Share a finished design with your organisation first (Our range).</p> : null}
           <ul className="mt-2 flex flex-col gap-2">
             {ready.map((i) => (
-              <li key={i.design_id} className="flex items-center justify-between gap-3 rounded-md border border-ui-border-base bg-white p-2">
+              <li key={i.design_id} className="flex flex-wrap items-center justify-between gap-3 rounded-md border border-ui-border-base bg-white p-2">
                 <span className="text-sm text-ui-fg-base">{i.name}<span className="text-ui-fg-subtle"> · {i.product?.title}</span></span>
+                <label className="flex min-h-11 items-center gap-2 text-sm text-ui-fg-base">
+                  <input type="checkbox" className="size-5" checked={!!askName[i.design_id]} onChange={(e) => setAskName({ ...askName, [i.design_id]: e.target.checked })} />
+                  Ask for a name on it
+                </label>
                 <input aria-label={`How many ${i.name} per person`} type="number" min={0} max={20} inputMode="numeric" className="min-h-11 w-20 rounded-md border border-ui-border-base px-2 text-base" value={qty[i.design_id] ?? 0} onChange={(e) => setQty({ ...qty, [i.design_id]: Math.max(0, Math.min(20, Number(e.target.value) || 0)) })} />
               </li>
             ))}
           </ul>
         </fieldset>
         {error ? <p role="alert" className="text-sm text-red-600">{error}</p> : null}
-        <button type="button" onClick={create} disabled={busy} className={primary}>{busy ? "Creating…" : "Create allowance"}</button>
+        <button type="button" onClick={create} disabled={busy} className={primary}>{busy ? "Creating…" : "Create order link"}</button>
         <p className="text-xs text-ui-fg-subtle">
-          Each person gets a private link. We don&apos;t email anyone: you send the links.
+          Everyone on People gets a private link. Next you can add more people by email, then we email everyone their link.
           {delivery === "home" ? " Good for gifts: they choose a size and give their address, you pay once." : ""}
         </p>
       </div>
@@ -306,11 +404,11 @@ export default function AllowanceTab({ orgId, range, roster }: { orgId: string; 
   return (
     <div className="flex flex-col gap-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <p className="max-w-xl text-sm text-ui-fg-subtle">Give people an allowance. They pick their own sizes on a private link, no login and no prices, and you pay. Use it for a team uniform, a gift posted to each person&apos;s home, or a pack for every new starter.</p>
-        <button type="button" onClick={() => setCreating(true)} className={primary}>New allowance</button>
+        <p className="max-w-xl text-sm text-ui-fg-subtle">Send each person their own link by email. They choose their items, colours and sizes, no login and no prices, and it all comes back as one order that you pay. Use it for a team uniform, a gift posted to each person&apos;s home, or a pack for every new starter.</p>
+        <button type="button" onClick={() => setCreating(true)} className={primary}>New order link</button>
       </div>
       {list === null ? <p className="text-sm text-ui-fg-subtle">Loading…</p> : null}
-      {list?.length === 0 ? <p className="rounded-2xl border border-dashed border-ui-border-base bg-white p-8 text-center text-sm text-ui-fg-subtle">No allowances yet.</p> : null}
+      {list?.length === 0 ? <p className="rounded-2xl border border-dashed border-ui-border-base bg-white p-8 text-center text-sm text-ui-fg-subtle">No order links yet.</p> : null}
       <ul className="flex flex-col gap-2">
         {list?.map((a) => (
           <li key={a.id}>
