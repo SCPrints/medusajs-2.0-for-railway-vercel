@@ -1,0 +1,40 @@
+import { sampleBlockReason } from "../sample-line"
+import { namedLineUnits, runQuoteLines, summariseRun } from "../team-store"
+
+describe("namedLineUnits (names on garments)", () => {
+  it("one line of 1 per name, the unnamed rest together; blanks dropped, names cleaned", () => {
+    expect(namedLineUnits(4, ["  J.  SMITH ", "", "K. LEE"], true)).toEqual([
+      { quantity: 1, name: "J. SMITH" },
+      { quantity: 1, name: "K. LEE" },
+      { quantity: 2 },
+    ])
+  })
+  it("ignores names when the item doesn't ask, and never more names than garments", () => {
+    expect(namedLineUnits(2, ["A"], false)).toEqual([{ quantity: 2 }])
+    expect(namedLineUnits(1, ["A", "B"], true)).toEqual([{ quantity: 1, name: "A" }])
+    expect(namedLineUnits(1, ["x".repeat(50)], true)[0].name).toHaveLength(30)
+  })
+})
+
+describe("names reach the production run", () => {
+  const line = (size: string, qty: number, name?: string) => ({
+    quantity: qty,
+    unit_price: 80,
+    title: "Fleece",
+    metadata: { team_store_id: "ts", team_store_item_id: "i1", team_store_size: size, ...(name ? { team_store_name: name } : {}) },
+  })
+  it("lists each size's names on its run line", () => {
+    const s = summariseRun("ts", [
+      { id: "o1", status: "pending", items: [line("M", 1, "K. LEE"), line("M", 1)] },
+      { id: "o2", status: "pending", items: [line("M", 1, "J. SMITH"), line("L", 1)] },
+    ])
+    expect(s.items[0].sizes).toEqual([{ size: "M", quantity: 3, names: ["J. SMITH", "K. LEE"] }, { size: "L", quantity: 1 }])
+    expect(runQuoteLines(s).map((l) => l.description)).toEqual(["Names: J. SMITH, K. LEE", null])
+  })
+})
+
+describe("no samples on team store lines", () => {
+  it("blocks the one-garment sample", () => {
+    expect(sampleBlockReason({ team_store_id: "ts", customizerDesign: {} }, "Tee")).toMatch(/team store/i)
+  })
+})

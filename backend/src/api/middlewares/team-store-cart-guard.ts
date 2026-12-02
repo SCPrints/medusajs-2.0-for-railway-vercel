@@ -38,7 +38,8 @@ export async function refuseAddsToTeamStoreCart(req: MedusaRequest, res: MedusaR
  */
 export async function forceTeamStoreBulkAddress(req: MedusaRequest, _res: MedusaResponse, next: MedusaNextFunction) {
   const bodies = [req.body, (req as { validatedBody?: unknown }).validatedBody].filter(
-    (b): b is { shipping_address?: Record<string, unknown> } => !!b && typeof b === "object" && "shipping_address" in (b as object)
+    (b): b is { shipping_address?: Record<string, unknown>; billing_address?: Record<string, unknown> } =>
+      !!b && typeof b === "object" && "shipping_address" in (b as object)
   )
   if (!isTeamStoresEnabled() || !bodies.length || !req.params?.id) return next()
   try {
@@ -62,6 +63,8 @@ export async function forceTeamStoreBulkAddress(req: MedusaRequest, _res: Medusa
         postal_code: dest.postal_code,
         country_code: dest.country_code ?? "au",
       }
+      // The buyer only gives name, email and phone: bill to the same (club) address.
+      if ("billing_address" in body) body.billing_address = { ...body.shipping_address }
     }
   } catch {
     // Never block checkout on this; staff see the address on the order.

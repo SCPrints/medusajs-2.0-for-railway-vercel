@@ -22,6 +22,10 @@ const TeamStoreItem = model
     unit_cost_estimate: model.bigNumber().nullable(),
     weight: model.number().default(0),
     is_active: model.boolean().default(true),
+    /** Items with the same label show as one card with a colour picker (e.g. "Bowline tee"). */
+    group_label: model.text().nullable(),
+    /** Each garment asks the buyer for a name to put on it (e.g. embroidered on a fleece). */
+    ask_name: model.boolean().default(false),
   })
   .indexes([{ on: ["team_store_id"] }])
 

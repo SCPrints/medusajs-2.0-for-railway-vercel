@@ -76,8 +76,13 @@ const Summary = ({ cart, supacolourShortfalls = [] }: SummaryProps) => {
           <Button className="h-11 w-full">Go to checkout</Button>
         </LocalizedClientLink>
       )}
-      <RequestQuote email={cart.email} />
-      <DownloadQuote email={cart.email} />
+      {/* A team store order is bought at the store's price: no proofs or quotes. */}
+      {cart.metadata?.team_store_id ? null : (
+        <>
+          <RequestQuote email={cart.email} />
+          <DownloadQuote email={cart.email} />
+        </>
+      )}
       <CartEngagement cart={cart} />
     </div>
   )

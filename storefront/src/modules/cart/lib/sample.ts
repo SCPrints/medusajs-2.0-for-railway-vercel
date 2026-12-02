@@ -14,6 +14,8 @@ export function sampleBlockReason(
   metadata: Record<string, any> | null | undefined,
   title: string | null | undefined
 ): string | null {
+  // Team store garments are made together when the store closes, at the store's price.
+  if (metadata?.team_store_id) return "Team store garments are made together when the store closes."
   const design = metadata?.customizerDesign
   if (!isObj(design)) return "No saved design on this line."
   const methods = isObj(design.sideDecorationMethods) ? design.sideDecorationMethods : {}

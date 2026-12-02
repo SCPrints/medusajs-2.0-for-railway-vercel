@@ -717,7 +717,7 @@ export async function addTeamStoreItemsToCart(input: {
   countryCode: string
   teamStoreId: string
   handle: string
-  lines: Array<{ itemId: string; variantId: string; quantity: number }>
+  lines: Array<{ itemId: string; variantId: string; quantity: number; names?: string[] }>
 }): Promise<{ ok: true } | { ok: false; error: string }> {
   const cart = await getOrSetCart(input.countryCode)
   if (!cart?.id) return { ok: false, error: "Error retrieving or creating cart." }
@@ -726,7 +726,12 @@ export async function addTeamStoreItemsToCart(input: {
     await postJsonMedusa(`/store/carts/${cart.id}/team-store-items`, {
       team_store_id: input.teamStoreId,
       ...(password ? { password } : {}),
-      lines: input.lines.map((l) => ({ item_id: l.itemId, variant_id: l.variantId, quantity: l.quantity })),
+      lines: input.lines.map((l) => ({
+        item_id: l.itemId,
+        variant_id: l.variantId,
+        quantity: l.quantity,
+        ...(l.names?.length ? { names: l.names } : {}),
+      })),
     })
     updateTag("cart")
     return { ok: true }

@@ -3,6 +3,7 @@ import { notFound } from "next/navigation"
 
 import { getTeamStore } from "@lib/data/team-stores"
 import ItemCard from "@modules/team-store/components/item-card"
+import { groupStoreItems } from "@modules/team-store/lib/group-items"
 import PasswordGate from "@modules/team-store/components/password-gate"
 import StoreHeader from "@modules/team-store/components/store-header"
 
@@ -30,8 +31,8 @@ export default async function TeamStorePage({ params }: Params) {
       {store.state === "open" ? (
         items.length ? (
           <div className="grid grid-cols-1 gap-4 phone:grid-cols-2 small:grid-cols-3">
-            {items.map((item) => (
-              <ItemCard key={item.id} item={item} storeId={store.id} handle={store.handle} />
+            {groupStoreItems(items).map((group) => (
+              <ItemCard key={group[0].id} items={group} storeId={store.id} handle={store.handle} />
             ))}
           </div>
         ) : (

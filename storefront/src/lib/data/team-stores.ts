@@ -18,6 +18,10 @@ export type TeamStoreItem = {
   thumbnail: string | null
   mockups: string[]
   sizes: Array<{ variant_id: string; size: string }>
+  /** Items with the same label are one card with a colour picker. */
+  group_label?: string | null
+  /** Each garment takes a name to put on it (e.g. embroidered). */
+  ask_name?: boolean
 }
 
 export type TeamStoreView = {

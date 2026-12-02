@@ -218,7 +218,7 @@ export type RunItemSummary = {
   item_id: string
   title: string
   thumbnail: string | null
-  sizes: Array<{ size: string; quantity: number }>
+  sizes: Array<{ size: string; quantity: number; names?: string[] }>
   units: number
   revenue: number
 }
@@ -245,7 +245,7 @@ const round2 = (n: number) => Math.round(n * 100) / 100
  * and lines from other stores are excluded (Risk: refunds after close).
  */
 export function summariseRun(storeId: string, orders: RunOrder[]): RunSummary {
-  const byItem = new Map<string, RunItemSummary & { sizeMap: Map<string, number> }>()
+  const byItem = new Map<string, RunItemSummary & { sizeMap: Map<string, number>; nameMap: Map<string, string[]> }>()
   const summary: RunSummary = { order_ids: [], orders: 0, units: 0, revenue: 0, fundraising: 0, items: [], buyers: [] }
 
   for (const order of orders ?? []) {
@@ -271,10 +271,15 @@ export function summariseRun(storeId: string, orders: RunOrder[]): RunSummary {
           units: 0,
           revenue: 0,
           sizeMap: new Map(),
+          nameMap: new Map(),
         }
         byItem.set(itemId, row)
       }
       row.sizeMap.set(size, (row.sizeMap.get(size) ?? 0) + qty)
+      if (typeof meta.team_store_name === "string" && meta.team_store_name) {
+        const key = `${size}`
+        row.nameMap.set(key, [...(row.nameMap.get(key) ?? []), ...Array(qty).fill(meta.team_store_name)])
+      }
       row.units += qty
       row.revenue += qty * num(line.unit_price)
       units += qty
@@ -294,12 +299,15 @@ export function summariseRun(storeId: string, orders: RunOrder[]): RunSummary {
     })
   }
 
-  summary.items = [...byItem.values()].map(({ sizeMap, ...row }) => {
+  summary.items = [...byItem.values()].map(({ sizeMap, nameMap, ...row }) => {
     const order = sortSizes([...sizeMap.keys()])
     return {
       ...row,
       revenue: round2(row.revenue),
-      sizes: order.map((size) => ({ size, quantity: sizeMap.get(size) ?? 0 })),
+      sizes: order.map((size) => {
+        const names = (nameMap.get(size) ?? []).sort((a, b) => a.localeCompare(b))
+        return { size, quantity: sizeMap.get(size) ?? 0, ...(names.length ? { names } : {}) }
+      }),
     }
   })
   summary.revenue = round2(summary.revenue)
@@ -314,7 +322,8 @@ export function runQuoteLines(summary: RunSummary): Array<Record<string, unknown
     return item.sizes.map((s) => ({
       id: `ts_${item.item_id}_${s.size}`.replace(/[^a-zA-Z0-9_-]/g, "_"),
       title: `${item.title} — ${s.size}`,
-      description: null,
+      // Whose names go on which garments (items that ask for a name).
+      description: s.names?.length ? `Names: ${s.names.join(", ")}` : null,
       quantity: s.quantity,
       unit_price: unit,
       total: round2(unit * s.quantity),
@@ -323,4 +332,28 @@ export function runQuoteLines(summary: RunSummary): Array<Record<string, unknown
       team_store_item_id: item.item_id,
     }))
   })
+}
+
+// ── Names on garments ───────────────────────────────────────────────────────
+
+/** A name to put on one garment (e.g. embroidered on a fleece). */
+export const TEAM_STORE_NAME_MAX = 30
+
+/**
+ * Split a cart line into what goes in the cart: each named garment is its own
+ * line of 1 (so production sees whose name goes on which), the unnamed rest
+ * stays one line. Names only where the item asks for them; blanks dropped;
+ * never more names than garments.
+ */
+export function namedLineUnits(quantity: number, names: unknown, askName: boolean): Array<{ quantity: number; name?: string }> {
+  const qty = Math.max(0, Math.floor(Number(quantity) || 0))
+  const clean = askName && Array.isArray(names)
+    ? names
+        .map((n) => (typeof n === "string" ? n.replace(/\s+/g, " ").trim().slice(0, TEAM_STORE_NAME_MAX) : ""))
+        .filter(Boolean)
+        .slice(0, qty)
+    : []
+  const out: Array<{ quantity: number; name?: string }> = clean.map((name) => ({ quantity: 1, name }))
+  if (qty - clean.length > 0) out.push({ quantity: qty - clean.length })
+  return out
 }

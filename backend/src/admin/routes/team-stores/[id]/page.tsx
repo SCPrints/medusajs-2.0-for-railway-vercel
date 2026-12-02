@@ -14,6 +14,8 @@ type Item = {
   unit_price: number | null
   unit_cost_estimate: number | null
   is_active: boolean
+  group_label: string | null
+  ask_name: boolean
   has_design: boolean
   mockups: string[]
   product: { id: string; title: string; thumbnail: string | null; colours: string[]; sizes: string[] } | null
@@ -263,6 +265,7 @@ function ItemRow({
 }) {
   const [price, setPrice] = useState(item.unit_price == null ? "" : String(item.unit_price))
   const [cost, setCost] = useState(item.unit_cost_estimate == null ? "" : String(item.unit_cost_estimate))
+  const [group, setGroup] = useState(item.group_label ?? "")
   const [suggest, setSuggest] = useState<{ suggested_price: number; garment_cost: number | null; quantity: number } | null>(null)
   const sizes = item.product?.sizes ?? []
   const allowed = new Set(item.allowed_sizes?.sizes ?? sizes)
@@ -301,6 +304,23 @@ function ItemRow({
             <Switch checked={item.is_active} onCheckedChange={(v) => onSave(item, { is_active: v })} />
             On sale
           </label>
+          <label className="flex items-center gap-2 text-sm">
+            <Checkbox checked={item.ask_name} onCheckedChange={(v) => onSave(item, { ask_name: v === true }, "Saved")} />
+            Ask for a name on it
+          </label>
+        </div>
+        <div className="flex items-end gap-2">
+          <div>
+            <Label size="xsmall">Show with (same name = one card, buyer picks the colour)</Label>
+            <Input
+              size="small"
+              value={group}
+              placeholder="e.g. Bowline tee"
+              onChange={(e) => setGroup(e.target.value)}
+              onBlur={() => group.trim() !== (item.group_label ?? "") && onSave(item, { group_label: group.trim() || null }, "Saved")}
+              className="w-56"
+            />
+          </div>
           {editable ? (
             <Button
               size="small"

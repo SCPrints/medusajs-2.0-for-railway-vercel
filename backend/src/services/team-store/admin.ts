@@ -46,6 +46,9 @@ export const itemBodySchema = z.object({
   unit_cost_estimate: z.coerce.number().min(0).max(10000).nullable().optional(),
   weight: z.coerce.number().int().min(0).max(1000).optional(),
   is_active: z.boolean().optional(),
+  /** Same label = one card with a colour picker on the store page. "" clears it. */
+  group_label: z.string().trim().max(80).nullable().optional(),
+  ask_name: z.boolean().optional(),
 })
 
 export function parseBody<T extends z.ZodTypeAny>(schema: T, body: unknown): z.infer<T> {
@@ -122,9 +125,10 @@ export async function itemFields(
   body: Partial<z.infer<typeof itemBodySchema>>
 ): Promise<Record<string, unknown>> {
   const out: Record<string, unknown> = {}
-  for (const k of ["product_handle", "colour", "unit_price", "unit_cost_estimate", "weight", "is_active"] as const) {
+  for (const k of ["product_handle", "colour", "unit_price", "unit_cost_estimate", "weight", "is_active", "ask_name"] as const) {
     if (body[k] !== undefined) out[k] = body[k]
   }
+  if (body.group_label !== undefined) out.group_label = body.group_label || null
   if (body.allowed_sizes !== undefined) out.allowed_sizes = body.allowed_sizes?.length ? { sizes: body.allowed_sizes } : null
   if (body.customizer_design !== undefined) {
     Object.assign(out, await designFields(container, storeId, body.customizer_design))

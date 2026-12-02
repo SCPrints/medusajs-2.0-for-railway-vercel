@@ -15,6 +15,8 @@ import {
   variantSize,
 } from "../../../../../lib/team-store"
 import { printSizeIdForDesign } from "../../../../../lib/group-order-lines"
+import { colourFrontImage } from "../../../../../lib/sizing-kit"
+import { designMockups, namedLineUnits } from "../../../../../lib/team-store"
 import { TEAM_STORE_MODULE } from "../../../../../modules/team-store"
 import { verifyStorePassword } from "../../../../../services/team-store/sign"
 
@@ -27,6 +29,8 @@ const schema = z.object({
         item_id: z.string().min(1),
         variant_id: z.string().min(1),
         quantity: z.coerce.number().int().min(1).max(200),
+        /** Items that ask for a name: one per garment (blank = no name on that one). */
+        names: z.array(z.string().max(60)).max(200).optional(),
       })
     )
     .min(1)
@@ -73,7 +77,7 @@ export async function POST(req: MedusaRequest, res: MedusaResponse) {
     query.graph({
       entity: "variant",
       filters: { id: [...new Set(body.lines.map((l) => l.variant_id))] },
-      fields: ["id", "title", "options.value", "options.option.title", "product.handle"],
+      fields: ["id", "title", "options.value", "options.option.title", "product.handle", "product.images.url"],
     }),
   ])
   const cart = carts?.[0]
@@ -85,7 +89,7 @@ export async function POST(req: MedusaRequest, res: MedusaResponse) {
   const variantById = new Map((variants as any[]).map((v) => [v.id, v]))
   const closesAt = new Date(store.closes_at).toISOString()
   const fundraising = storeFundraising(store)
-  const toAdd = body.lines.map((line) => {
+  const toAdd = body.lines.flatMap((line) => {
     const item = itemById.get(line.item_id)
     if (!item || !item.customizer_design || item.unit_price == null) {
       throw new MedusaError(MedusaError.Types.NOT_ALLOWED, "That item isn't available in this store.")
@@ -93,12 +97,19 @@ export async function POST(req: MedusaRequest, res: MedusaResponse) {
     const variant = variantById.get(line.variant_id)
     const why = variant ? variantItemError(item, variant) : "That size isn't available."
     if (why) throw new MedusaError(MedusaError.Types.NOT_ALLOWED, why)
-    const design = item.customizer_design as Record<string, unknown>
-    return {
+    // The design's own `pricing` is the Studio's price, not the store's: the cart would show it.
+    const { pricing: _stale, ...design } = item.customizer_design as Record<string, unknown>
+    // The design picture first, else this colour's own photo (never the product's default colour).
+    const images = ((variant.product?.images ?? []) as any[]).map((i) => i?.url).filter(Boolean)
+    const thumbnail = designMockups(design)[0] ?? colourFrontImage(images, item.colour)
+    return namedLineUnits(line.quantity, line.names, item.ask_name === true).map((unit) => ({
       variant_id: variant.id,
-      quantity: line.quantity,
+      quantity: unit.quantity,
       unit_price: buyerUnitPrice(item.unit_price, fundraising),
+      ...(thumbnail ? { thumbnail } : {}),
       metadata: {
+        ...(thumbnail ? { colour_thumbnail: true } : {}),
+        ...(unit.name ? { team_store_name: unit.name } : {}),
         customizerDesign: { ...design, variantId: variant.id },
         print_size_id: printSizeIdForDesign(design),
         product_handle: item.product_handle,
@@ -112,7 +123,7 @@ export async function POST(req: MedusaRequest, res: MedusaResponse) {
         // Part of the price raised for the club; paid back after the run.
         ...(fundraising ? { team_store_fundraising: fundraising } : {}),
       },
-    }
+    }))
   })
 
   try {

@@ -125,6 +125,56 @@ const ShippingAddress = ({
     key.replace("shipping_address.", "")
   ) as HttpTypes.StoreCartAddress
 
+  // Team store, delivered to the club: the backend fills the club's address (delivery and billing).
+  const clubDelivery = cart?.metadata?.team_store_delivery === "bulk"
+  if (clubDelivery) {
+    return (
+      <>
+        <input type="hidden" name="shipping_address.country_code" value="au" />
+        <input type="hidden" name="same_as_billing" value="on" />
+        <div className="grid grid-cols-2 gap-4 mb-4">
+          <Input
+            label="First name"
+            name="shipping_address.first_name"
+            autoComplete="given-name"
+            value={formData["shipping_address.first_name"]}
+            onChange={handleChange}
+            required
+            data-testid="shipping-first-name-input"
+          />
+          <Input
+            label="Last name"
+            name="shipping_address.last_name"
+            autoComplete="family-name"
+            value={formData["shipping_address.last_name"]}
+            onChange={handleChange}
+            required
+            data-testid="shipping-last-name-input"
+          />
+          <Input
+            label="Email"
+            name="email"
+            type="email"
+            title="Enter a valid email address."
+            autoComplete="email"
+            value={formData.email}
+            onChange={handleChange}
+            required
+            data-testid="shipping-email-input"
+          />
+          <Input
+            label="Phone"
+            name="shipping_address.phone"
+            autoComplete="tel"
+            value={formData["shipping_address.phone"]}
+            onChange={handleChange}
+            data-testid="shipping-phone-input"
+          />
+        </div>
+      </>
+    )
+  }
+
   return (
     <>
       {customer && orgAddresses.length > 0 && (

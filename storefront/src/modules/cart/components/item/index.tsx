@@ -194,6 +194,11 @@ const Item = ({ item, type = "full" }: ItemProps) => {
         {customizerMetadata && (
           <>
             <Text className="txt-small text-ui-fg-subtle mt-1">Custom design attached</Text>
+            {typeof (item.metadata as Record<string, unknown> | null)?.team_store_name === "string" ? (
+              <Text className="txt-small text-ui-fg-base mt-1" data-testid="team-store-name">
+                Name on it: {String((item.metadata as Record<string, unknown>).team_store_name)}
+              </Text>
+            ) : null}
             {customizerMetadata.printNotes ? (
               <Text
                 className="txt-small text-ui-fg-subtle mt-1 line-clamp-3"

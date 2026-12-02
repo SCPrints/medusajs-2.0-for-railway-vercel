@@ -1,5 +1,6 @@
 import type { MedusaContainer } from "@medusajs/framework/types"
 
+import { colourFrontImage } from "../../lib/sizing-kit"
 import { buyerState, buyerUnitPrice, designMockups, itemVariants, storeFundraising } from "../../lib/team-store"
 import { ORGANISATION_MODULE } from "../../modules/organisation"
 import { TEAM_STORE_MODULE } from "../../modules/team-store"
@@ -57,9 +58,12 @@ export async function publicStoreView(container: MedusaContainer, store: any, op
           product_handle: p.handle,
           colour: i.colour,
           unit_price: buyerUnitPrice(i.unit_price, view.fundraising_per_item),
-          thumbnail: mockups[0] ?? p.thumbnail,
+          // The design first; else this colour's own photo, never another colour's.
+          thumbnail: mockups[0] ?? colourFrontImage(p.images, i.colour) ?? p.thumbnail,
           mockups,
           sizes,
+          group_label: i.group_label ?? null,
+          ask_name: i.ask_name === true,
         },
       ]
     }),
