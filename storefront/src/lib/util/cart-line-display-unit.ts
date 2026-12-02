@@ -52,6 +52,8 @@ export function cartLineUsesExplicitUnitPrice(
   // because it bundles the print surcharge that the variant's
   // `calculated_price` alone doesn't know about. Without this fallback,
   // checkout silently strips the print component from the customer total.
+  // Team store / accepted-quote lines are sold at a locked price: always show it.
+  if (rec.metadata?.team_store_locked_price === true || rec.metadata?.quote_locked_price === true) return true
   const customizerDesign = rec.metadata?.customizerDesign as
     | Record<string, unknown>
     | undefined
