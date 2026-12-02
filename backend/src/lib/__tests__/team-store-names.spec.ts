@@ -38,3 +38,12 @@ describe("no samples on team store lines", () => {
     expect(sampleBlockReason({ team_store_id: "ts", customizerDesign: {} }, "Tee")).toMatch(/team store/i)
   })
 })
+
+describe("sizeSurcharges (bigger sizes cost more)", () => {
+  const { sizeSurcharges } = require("../team-store")
+  it("adds each size's marked-up cost over the cheapest size; standard sizes add nothing", () => {
+    const prices = new Map([["s", 30.5], ["m", 30.5], ["4xl", 34.1], ["5xl", 36.25]])
+    const extra = sizeSurcharges(["s", "m", "4xl", "5xl", "nop"], prices)
+    expect([...extra]).toEqual([["s", 0], ["m", 0], ["4xl", 3.6], ["5xl", 5.75], ["nop", 0]])
+  })
+})

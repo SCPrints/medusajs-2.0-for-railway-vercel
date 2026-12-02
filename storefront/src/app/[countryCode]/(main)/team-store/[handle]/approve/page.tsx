@@ -48,6 +48,14 @@ export default async function ApproveTeamStorePage({ params, searchParams }: Par
               <p className="text-sm text-ui-fg-subtle">{item.colour}</p>
               <p className="text-sm text-ui-fg-subtle">Sizes: {item.sizes.map((s) => s.size).join(", ")}</p>
               <p className="mt-1 font-semibold">{aud(item.unit_price)} each</p>
+              {item.sizes.some((s) => s.price != null && s.price > item.unit_price) ? (
+                <p className="text-sm text-ui-fg-subtle">
+                  {item.sizes
+                    .filter((s) => s.price != null && s.price > item.unit_price)
+                    .map((s) => `${s.size} ${aud(s.price as number)}`)
+                    .join(" · ")}
+                </p>
+              ) : null}
             </div>
           </div>
         ))}

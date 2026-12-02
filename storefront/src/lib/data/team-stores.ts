@@ -17,7 +17,8 @@ export type TeamStoreItem = {
   unit_price: number
   thumbnail: string | null
   mockups: string[]
-  sizes: Array<{ variant_id: string; size: string }>
+  /** `price`: what this size costs (bigger sizes cost more); absent on old responses. */
+  sizes: Array<{ variant_id: string; size: string; price?: number }>
   /** Items with the same label are one card with a colour picker. */
   group_label?: string | null
   /** Each garment takes a name to put on it (e.g. embroidered). */

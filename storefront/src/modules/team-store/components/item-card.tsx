@@ -24,8 +24,12 @@ export default function ItemCard({ items, storeId, handle }: { items: TeamStoreI
   const [busy, setBusy] = useState(false)
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null)
   const itemOfVariant = new Map(items.flatMap((i) => i.sizes.map((s) => [s.variant_id, i] as const)))
+  const priceOf = (variantId: string) => {
+    const owner = itemOfVariant.get(variantId)
+    return owner?.sizes.find((s) => s.variant_id === variantId)?.price ?? owner?.unit_price ?? 0
+  }
   const units = Object.values(qty).reduce((a, b) => a + b, 0)
-  const total = Object.entries(qty).reduce((sum, [v, n]) => sum + n * (itemOfVariant.get(v)?.unit_price ?? 0), 0)
+  const total = Object.entries(qty).reduce((sum, [v, n]) => sum + n * priceOf(v), 0)
   const images = item.mockups.length ? item.mockups : item.thumbnail ? [item.thumbnail] : []
   const title = items.length > 1 && item.group_label ? item.group_label : item.title
 
@@ -98,12 +102,22 @@ export default function ItemCard({ items, storeId, handle }: { items: TeamStoreI
         ) : (
           <p className="text-sm text-ui-fg-subtle">{item.colour}</p>
         )}
-        <p className="mt-1 text-lg font-semibold">{aud(item.unit_price)}</p>
+        <p className="mt-1 text-lg font-semibold">
+          {aud(item.unit_price)}
+          {item.sizes.some((s) => s.price != null && s.price > item.unit_price) ? (
+            <span className="ml-1 text-sm font-normal text-ui-fg-subtle">(bigger sizes shown below)</span>
+          ) : null}
+        </p>
       </div>
       <div className="grid grid-cols-2 gap-2">
         {item.sizes.map((s) => (
           <div key={s.variant_id} className="flex items-center justify-between rounded-md border px-2">
-            <span className="text-sm font-medium">{s.size}</span>
+            <span className="text-sm font-medium">
+              {s.size}
+              {s.price != null && s.price > item.unit_price ? (
+                <span className="block text-xs font-normal text-ui-fg-subtle">{aud(s.price)}</span>
+              ) : null}
+            </span>
             <div className="flex items-center">
               <button className="min-h-11 min-w-11 text-lg" onClick={() => bump(s.variant_id, -1)} aria-label={`One less ${s.size}`}>
                 −

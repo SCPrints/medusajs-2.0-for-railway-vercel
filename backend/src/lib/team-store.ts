@@ -357,3 +357,21 @@ export function namedLineUnits(quantity: number, names: unknown, askName: boolea
   if (qty - clean.length > 0) out.push({ quantity: qty - clean.length })
   return out
 }
+
+// ── Bigger sizes cost more ──────────────────────────────────────────────────
+
+/**
+ * What each size adds to the store price: its shop price (cost through the
+ * usual markup) minus the item's cheapest size. Standard sizes add 0; 4XL+
+ * add whatever their dearer cost marks up to. Sizes with no price add 0.
+ */
+export function sizeSurcharges(variantIds: string[], basePrice: Map<string, number>): Map<string, number> {
+  const priced = variantIds.map((id) => basePrice.get(id)).filter((n): n is number => typeof n === "number" && Number.isFinite(n))
+  const floor = priced.length ? Math.min(...priced) : 0
+  return new Map(
+    variantIds.map((id) => {
+      const p = basePrice.get(id)
+      return [id, typeof p === "number" && Number.isFinite(p) ? Math.max(0, Math.round((p - floor) * 100) / 100) : 0]
+    })
+  )
+}

@@ -16,6 +16,7 @@ type Item = {
   is_active: boolean
   group_label: string | null
   ask_name: boolean
+  dearer_sizes: Array<{ size: string; price: number }>
   has_design: boolean
   mockups: string[]
   product: { id: string; title: string; thumbnail: string | null; colours: string[]; sizes: string[] } | null
@@ -349,6 +350,11 @@ function ItemRow({
             Save
           </Button>
         </div>
+        {item.dearer_sizes?.length ? (
+          <Text size="xsmall" className="text-ui-fg-subtle">
+            Bigger sizes (from their cost): {item.dearer_sizes.map((d) => `${d.size} ${money(d.price)}`).join(" · ")}
+          </Text>
+        ) : null}
         <Text size="xsmall" className="text-ui-fg-muted">
           Margin {price && cost ? `${money(priceN - costN)} (${Math.round(((priceN - costN) / priceN) * 100)}%)` : "—"}
         </Text>

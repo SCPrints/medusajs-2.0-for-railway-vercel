@@ -16,7 +16,8 @@ import {
 } from "../../../../../lib/team-store"
 import { printSizeIdForDesign } from "../../../../../lib/group-order-lines"
 import { colourFrontImage } from "../../../../../lib/sizing-kit"
-import { designMockups, namedLineUnits } from "../../../../../lib/team-store"
+import { designMockups, itemVariants, namedLineUnits, sizeSurcharges } from "../../../../../lib/team-store"
+import { loadProductsByHandle, loadVariantBasePrices } from "../../../../../services/team-store/catalog"
 import { TEAM_STORE_MODULE } from "../../../../../modules/team-store"
 import { verifyStorePassword } from "../../../../../services/team-store/sign"
 
@@ -87,6 +88,12 @@ export async function POST(req: MedusaRequest, res: MedusaResponse) {
   if (mix) throw new MedusaError(MedusaError.Types.NOT_ALLOWED, mix)
 
   const variantById = new Map((variants as any[]).map((v) => [v.id, v]))
+  // Bigger sizes: the store price plus what the size's cost marks up to (same rule as the store page).
+  const catalog = await loadProductsByHandle(req.scope, [...new Set(items.map((i) => i.product_handle))])
+  const colourVariantIds = new Map(
+    items.map((i) => [i.id, (catalog.get(i.product_handle) ? itemVariants({ ...i, allowed_sizes: null }, catalog.get(i.product_handle)!.variants) : []).map((v) => v.id)])
+  )
+  const basePrices = await loadVariantBasePrices(req.scope, [...new Set([...colourVariantIds.values()].flat())])
   const closesAt = new Date(store.closes_at).toISOString()
   const fundraising = storeFundraising(store)
   const toAdd = body.lines.flatMap((line) => {
@@ -105,7 +112,10 @@ export async function POST(req: MedusaRequest, res: MedusaResponse) {
     return namedLineUnits(line.quantity, line.names, item.ask_name === true).map((unit) => ({
       variant_id: variant.id,
       quantity: unit.quantity,
-      unit_price: buyerUnitPrice(item.unit_price, fundraising),
+      unit_price: buyerUnitPrice(
+        Number(item.unit_price) + (sizeSurcharges(colourVariantIds.get(item.id) ?? [], basePrices).get(variant.id) ?? 0),
+        fundraising
+      ),
       ...(thumbnail ? { thumbnail } : {}),
       metadata: {
         ...(thumbnail ? { colour_thumbnail: true } : {}),

@@ -5,10 +5,10 @@ import { z } from "zod"
 import { slugifyBrandHandle } from "../../lib/brand-handle"
 import { archiveSideLayoutsIfLarge } from "../../lib/side-layouts-archive"
 import { printSizeIdForDesign } from "../../lib/group-order-lines"
-import { FUNDRAISING_MAX_PER_ITEM, designMockups, itemVariants } from "../../lib/team-store"
+import { FUNDRAISING_MAX_PER_ITEM, designMockups, itemVariants, sizeSurcharges } from "../../lib/team-store"
 import { ORGANISATION_MODULE } from "../../modules/organisation"
 import { TEAM_STORE_MODULE } from "../../modules/team-store"
-import { loadProductsByHandle, productColours } from "./catalog"
+import { loadProductsByHandle, loadVariantBasePrices, productColours } from "./catalog"
 import { hashStorePassword } from "./sign"
 import { storeUrl } from "./run"
 
@@ -165,6 +165,11 @@ export async function adminStoreView(container: MedusaContainer, storeId: string
     orgs.listOrganisationDestinations({ organisation_id: store.organisation_id, is_active: true }, { take: 100 }).catch(() => []),
   ])
   const products = await loadProductsByHandle(container, (items as any[]).map((i) => i.product_handle))
+  const colourVariants = (i: any) => {
+    const p = products.get(i.product_handle)
+    return p ? itemVariants({ ...i, allowed_sizes: null }, p.variants) : []
+  }
+  const basePrices = await loadVariantBasePrices(container, (items as any[]).flatMap((i) => colourVariants(i).map((v) => v.id)))
   const { password_hash, ...rest } = store
   return {
     store: { ...rest, has_password: !!password_hash, url: storeUrl(store.handle) },
@@ -178,6 +183,14 @@ export async function adminStoreView(container: MedusaContainer, storeId: string
         unit_cost_estimate: i.unit_cost_estimate == null ? null : Number(i.unit_cost_estimate),
         mockups: designMockups(i.customizer_design),
         has_design: !!i.customizer_design,
+        // Sizes that cost more (4XL+): what the buyer pays for them, before fundraising.
+        dearer_sizes: (() => {
+          const vs = colourVariants(i)
+          const extra = sizeSurcharges(vs.map((v) => v.id), basePrices)
+          return i.unit_price == null
+            ? []
+            : vs.filter((v) => (extra.get(v.id) ?? 0) > 0).map((v) => ({ size: v.size, price: Math.round((Number(i.unit_price) + (extra.get(v.id) ?? 0)) * 100) / 100 }))
+        })(),
         customizer_design: undefined,
         product: p
           ? {

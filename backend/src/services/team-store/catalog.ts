@@ -55,6 +55,24 @@ export async function loadProductsByHandle(
   return map
 }
 
+/** Each variant's base AUD shop price (quantity 1, no price list): its cost through the usual markup. */
+export async function loadVariantBasePrices(container: MedusaContainer, variantIds: string[]): Promise<Map<string, number>> {
+  const out = new Map<string, number>()
+  if (!variantIds.length) return out
+  const pg = container.resolve(ContainerRegistrationKeys.PG_CONNECTION) as any
+  const { rows } = await pg.raw(
+    `select l.variant_id, min(pr.amount) as amount
+       from product_variant_price_set l
+       join price pr on pr.price_set_id = l.price_set_id and pr.deleted_at is null
+      where l.variant_id = any(?) and l.deleted_at is null and pr.price_list_id is null
+        and pr.currency_code = 'aud' and pr.rules_count = 0 and coalesce(pr.min_quantity, 1) <= 1
+      group by l.variant_id`,
+    [variantIds]
+  )
+  for (const r of rows ?? []) out.set(r.variant_id, Number(r.amount))
+  return out
+}
+
 /** Colour names a garment comes in (for the admin colour picker). */
 export const productColours = (p: CatalogProduct): string[] =>
   [...new Set(p.variants.map((v) => variantColour(v)).filter((c): c is string => !!c))]

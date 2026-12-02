@@ -60,4 +60,17 @@ check("accepted with no street address", r.status === 200, r.body)
 const a = (await db.query(`select s.address_1 sa, s.first_name sf, b.address_1 ba, b.first_name bf from cart c left join cart_address s on s.id=c.shipping_address_id left join cart_address b on b.id=c.billing_address_id where c.id=$1`, [c.id])).rows[0]
 check("delivery AND billing are the club's address, with the buyer's name", a?.sa === "Percival Rd" && a?.ba === "Percival Rd" && a?.sf === "Mia" && a?.bf === "Mia", a)
 
+describe("Bigger sizes priced from their cost markup")
+// Make Navy XL's shop price $4.50 more than the other Navy sizes (as a dearer 4XL's cost would).
+const xl = st.V["test-polo|Navy / XL"]
+const base = (await db.query(`select min(pr.amount)::float a from product_variant_price_set l join price pr on pr.price_set_id=l.price_set_id and pr.deleted_at is null and pr.price_list_id is null and pr.currency_code='aud' and pr.rules_count=0 and coalesce(pr.min_quantity,1)<=1 where l.variant_id=$1`, [st.V["test-polo|Navy / M"]])).rows[0].a
+await db.query(`update price set amount = $2::numeric, raw_amount = jsonb_build_object('value', $3::text, 'precision', 20) where price_set_id = (select price_set_id from product_variant_price_set where variant_id=$1 and deleted_at is null) and price_list_id is null and currency_code='aud' and rules_count=0 and coalesce(min_quantity,1)<=1`, [xl, base + 4.5, String(base + 4.5)])
+r = await api("GET", `/store/team-stores/${handle}`, {})
+const navySizes = (r.body.items ?? []).find((i) => i.colour === "Navy")?.sizes ?? []
+check("store page: XL costs $4.50 more, M stays the store price", navySizes.find((s) => s.size === "XL")?.price === 39.5 && navySizes.find((s) => s.size === "M")?.price === 35, navySizes)
+const c2 = await newCart(buyer.token)
+await api("POST", `/store/carts/${c2.id}/team-store-items`, { token: buyer.token, body: { team_store_id: sid, lines: [{ item_id: navy, variant_id: xl, quantity: 1 }] } })
+const xlLine = (await getCart(c2.id, buyer.token)).items.find((i) => i.variant_id === xl)
+check("cart charges the XL its own price", xlLine?.unit_price === 39.5, xlLine?.unit_price)
+
 process.exit(summary(new URL("./t21.json", import.meta.url).pathname) ? 1 : 0)

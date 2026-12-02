@@ -1,10 +1,10 @@
 import type { MedusaContainer } from "@medusajs/framework/types"
 
 import { colourFrontImage } from "../../lib/sizing-kit"
-import { buyerState, buyerUnitPrice, designMockups, itemVariants, storeFundraising } from "../../lib/team-store"
+import { buyerState, buyerUnitPrice, designMockups, itemVariants, sizeSurcharges, storeFundraising } from "../../lib/team-store"
 import { ORGANISATION_MODULE } from "../../modules/organisation"
 import { TEAM_STORE_MODULE } from "../../modules/team-store"
-import { loadProductsByHandle } from "./catalog"
+import { loadProductsByHandle, loadVariantBasePrices } from "./catalog"
 
 export async function findStoreByHandle(container: MedusaContainer, handle: string): Promise<any | null> {
   const service = container.resolve(TEAM_STORE_MODULE) as any
@@ -43,12 +43,25 @@ export async function publicStoreView(container: MedusaContainer, store: any, op
   const items: any[] = (await service.listTeamStoreItems({ team_store_id: store.id, is_active: true }, { take: 200, order: { weight: "ASC", created_at: "ASC" } }))
     .filter((i: any) => i.customizer_design && i.unit_price != null)
   const products = await loadProductsByHandle(container, items.map((i) => i.product_handle))
+  const allVariantIds = items.flatMap((i) => {
+    const p = products.get(i.product_handle)
+    return p ? itemVariants({ ...i, allowed_sizes: null }, p.variants).map((v) => v.id) : []
+  })
+  const basePrices = await loadVariantBasePrices(container, allVariantIds)
   return {
     store: view,
     items: items.flatMap((i) => {
       const p = products.get(i.product_handle)
       if (!p) return []
-      const sizes = itemVariants(i, p.variants).map((v) => ({ variant_id: v.id, size: v.size }))
+      const variants = itemVariants(i, p.variants)
+      // Measured against all of this colour's sizes, even ones the store doesn't sell.
+      const extra = sizeSurcharges(itemVariants({ ...i, allowed_sizes: null }, p.variants).map((v) => v.id), basePrices)
+      // Each size's own price: the store price plus what a bigger size's cost marks up to.
+      const sizes = variants.map((v) => ({
+        variant_id: v.id,
+        size: v.size,
+        price: buyerUnitPrice(Number(i.unit_price) + (extra.get(v.id) ?? 0), view.fundraising_per_item),
+      }))
       if (!sizes.length) return []
       const mockups = designMockups(i.customizer_design)
       return [
