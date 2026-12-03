@@ -279,7 +279,7 @@ function ItemRow({
   const [price, setPrice] = useState(item.unit_price == null ? "" : String(item.unit_price))
   const [cost, setCost] = useState(item.unit_cost_estimate == null ? "" : String(item.unit_cost_estimate))
   const [group, setGroup] = useState(item.group_label ?? "")
-  const [suggest, setSuggest] = useState<{ suggested_price: number; garment_cost: number | null; quantity: number } | null>(null)
+  const [suggest, setSuggest] = useState<{ suggested_price: number; garment_cost: number | null; decoration?: { side: string; method: string; detail: string; cost: number | null }[]; total_cost?: number | null; quantity: number } | null>(null)
   const sizes = item.product?.sizes ?? []
   const allowed = new Set(item.allowed_sizes?.sizes ?? sizes)
   const priceN = Number(price)
@@ -375,7 +375,7 @@ function ItemRow({
           variant="transparent"
           disabled={!item.has_design}
           onClick={() =>
-            api<{ suggested_price: number; garment_cost: number | null; quantity: number }>(`/admin/team-stores/${storeId}/items/${item.id}/suggest-price`)
+            api<{ suggested_price: number; garment_cost: number | null; decoration?: { side: string; method: string; detail: string; cost: number | null }[]; total_cost?: number | null; quantity: number }>(`/admin/team-stores/${storeId}/items/${item.id}/suggest-price`)
               .then(setSuggest)
               .catch((e) => toast.error(e.message))
           }
@@ -384,16 +384,28 @@ function ItemRow({
         </Button>
         {suggest ? (
           <Text size="xsmall">
-            At {suggest.quantity} units: {money(suggest.suggested_price)} · garment cost {money(suggest.garment_cost)}{" "}
-            <button
-              className="text-ui-fg-interactive"
-              onClick={() => {
-                setPrice(String(suggest.suggested_price))
-                if (!cost && suggest.garment_cost != null) setCost(String(suggest.garment_cost))
-              }}
-            >
-              Use it
+            At {suggest.quantity} units: {money(suggest.suggested_price)}{" "}
+            <button className="text-ui-fg-interactive" onClick={() => setPrice(String(suggest.suggested_price))}>
+              Use this price
             </button>
+            <span className="mt-1 block text-ui-fg-subtle">
+              Our cost: garment {money(suggest.garment_cost)}
+              {(suggest.decoration ?? []).map((d) => (
+                <span key={d.side}>
+                  {" + "}
+                  {d.side.replace("_", " ")} {d.method} ({d.detail}) {d.cost == null ? "on the job" : money(d.cost)}
+                </span>
+              ))}
+              {suggest.total_cost != null ? (
+                <>
+                  {" = "}
+                  <span className="font-medium text-ui-fg-base">{money(suggest.total_cost)}</span>{" "}
+                  <button className="text-ui-fg-interactive" onClick={() => setCost(String(suggest.total_cost))}>
+                    Use as cost estimate
+                  </button>
+                </>
+              ) : null}
+            </span>
           </Text>
         ) : null}
       </div>

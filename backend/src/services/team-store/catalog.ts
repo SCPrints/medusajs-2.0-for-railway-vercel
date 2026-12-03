@@ -4,7 +4,8 @@ import { ContainerRegistrationKeys, MedusaError } from "@medusajs/framework/util
 import { computeScpLineDescriptor } from "../../lib/scp-line-descriptor"
 import { costExGstMinorFromMetadata } from "../../lib/safe-tier-pricing"
 import { printSizeIdForDesign } from "../../lib/group-order-lines"
-import { itemVariants, variantColour, type VariantLike } from "../../lib/team-store"
+import { designPrintAreas, itemVariants, variantColour, type VariantLike } from "../../lib/team-store"
+import { decorationCosts, type DecorationCost } from "../../lib/team-store-cost"
 import { TEAM_STORE_MODULE } from "../../modules/team-store"
 
 export type CatalogProduct = {
@@ -86,7 +87,15 @@ export const productColours = (p: CatalogProduct): string[] =>
 export async function suggestItemPrice(
   container: MedusaContainer,
   itemId: string
-): Promise<{ suggested_price: number; garment_cost: number | null; quantity: number; variant_id: string }> {
+): Promise<{
+  suggested_price: number
+  garment_cost: number | null
+  decoration: DecorationCost[]
+  /** Garment + every position we could cost; null when the garment cost is unknown. */
+  total_cost: number | null
+  quantity: number
+  variant_id: string
+}> {
   const service = container.resolve(TEAM_STORE_MODULE) as any
   const item = await service.retrieveTeamStoreItem(itemId)
   const store = await service.retrieveTeamStore(item.team_store_id)
@@ -109,10 +118,14 @@ export async function suggestItemPrice(
     tier: null,
   })
   const costMinor = costExGstMinorFromMetadata((variant.metadata ?? null) as any)
+  // Supplier cost is ex GST; the cash SC Prints pays includes it (×1.1).
+  const garmentCost = costMinor === null ? null : Math.round(costMinor * 1.1) / 100
+  const decoration = decorationCosts(designPrintAreas(design), quantity)
   return {
     suggested_price: descriptor.unitPriceMajor,
-    // Supplier cost is ex GST; the cash SC Prints pays includes it (×1.1).
-    garment_cost: costMinor === null ? null : Math.round(costMinor * 1.1) / 100,
+    garment_cost: garmentCost,
+    decoration,
+    total_cost: garmentCost === null ? null : Math.round((garmentCost + decoration.reduce((s, d) => s + (d.cost ?? 0), 0)) * 100) / 100,
     quantity,
     variant_id: variant.id,
   }
