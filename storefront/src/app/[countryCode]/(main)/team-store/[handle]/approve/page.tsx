@@ -27,8 +27,7 @@ export default async function ApproveTeamStorePage({ params, searchParams }: Par
         {store.organisation_name ? <p className="text-sm font-semibold uppercase tracking-wide text-ui-fg-subtle">{store.organisation_name}</p> : null}
         <h1 className="text-3xl font-semibold">{store.title}</h1>
         <p className="mt-2 text-ui-fg-subtle">
-          Please check every item: garment, colour, artwork and price. Orders close{" "}
-          {new Date(store.closes_at).toLocaleDateString("en-AU", { weekday: "long", day: "numeric", month: "long", timeZone: "Australia/Sydney" })}.
+          Please check every item: garment, colour, artwork and price.
           {store.fundraising_per_item
             ? ` Each price includes $${store.fundraising_per_item.toFixed(2)} raised for you, paid back once the order is delivered.`
             : ""}
