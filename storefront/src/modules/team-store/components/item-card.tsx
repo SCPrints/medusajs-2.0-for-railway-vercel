@@ -9,8 +9,8 @@ import { useState } from "react"
 // The name is embroidered on the wearer's right chest (the viewer's left), mirroring a left-chest logo.
 // shortcut: position and scale are fixed fractions of the front mockup, which suits the Studio's
 // centred garment renders; make them per-item admin settings if a garment needs another spot.
-const NAME_MAX_WIDTH_CM = 8
-const NAME_LETTER_CM = 1.5
+const NAME_MAX_WIDTH_CM = 10
+const NAME_FONT_CM = 2 // the font's size for a short name; letter height follows from the font
 const NAME_THREAD = "#E3261F"
 const NAME_X = 0.358 // centre, fraction of image width
 const NAME_Y = 0.29 // baseline area, fraction of image height
@@ -59,13 +59,30 @@ export default function ItemCard({ items, storeId, handle }: { items: TeamStoreI
   const nameSvg = () => {
     const pxPerCm = natural.w * PX_PER_CM_OF_WIDTH
     const text = preview.trim()
-    // Capitals are ~70% of the font size; a long name gets smaller letters to stay inside the width.
-    const fontSize = Math.min(NAME_LETTER_CM * pxPerCm * 1.4, (NAME_MAX_WIDTH_CM * pxPerCm) / (text.length * 0.62))
+    // A long name gets a smaller font so it stays inside the embroidery width.
+    const areaW = NAME_MAX_WIDTH_CM * pxPerCm
+    const fontSize = Math.min(NAME_FONT_CM * pxPerCm, areaW / (text.length * 0.62))
+    const cx = natural.w * NAME_X
+    const base = natural.h * NAME_Y
+    const boxH = NAME_FONT_CM * pxPerCm * 1.3
     return (
       <svg viewBox={`0 0 ${natural.w} ${natural.h}`} preserveAspectRatio="xMidYMid meet" className="pointer-events-none absolute inset-0 h-full w-full" aria-hidden>
+        <rect
+          x={cx - areaW / 2}
+          y={base - boxH * 0.85}
+          width={areaW}
+          height={boxH}
+          fill="none"
+          stroke="#9ca3af"
+          strokeWidth={natural.w / 400}
+          strokeDasharray={`${natural.w / 120} ${natural.w / 160}`}
+        />
+        <text x={cx} y={base + boxH * 0.15 + natural.w / 40} textAnchor="middle" fontSize={natural.w / 45} fontFamily="Arial, Helvetica, sans-serif" fill="#9ca3af">
+          {NAME_MAX_WIDTH_CM} cm max
+        </text>
         <text
-          x={natural.w * NAME_X}
-          y={natural.h * NAME_Y}
+          x={cx}
+          y={base}
           textAnchor="middle"
           fontSize={fontSize}
           fontWeight={700}
@@ -188,7 +205,7 @@ export default function ItemCard({ items, storeId, handle }: { items: TeamStoreI
         <div className="flex flex-col gap-2">
           <p className="text-sm font-medium">Name to put on each one <span className="font-normal text-ui-fg-subtle">(optional)</span></p>
           <p className="text-xs text-ui-fg-subtle">
-            Embroidered on the right chest, up to {NAME_MAX_WIDTH_CM} cm wide with letters about {NAME_LETTER_CM} cm tall. The picture above shows it as you type.
+            Embroidered on the right chest. The embroidery area is {NAME_MAX_WIDTH_CM} cm wide (the dotted box on the picture); a long name is stitched smaller to fit.
           </p>
           {item.sizes.flatMap((s) =>
             Array.from({ length: qty[s.variant_id] ?? 0 }, (_, n) => (
