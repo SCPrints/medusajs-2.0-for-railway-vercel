@@ -32,7 +32,14 @@ await A("POST", `/admin/team-stores/${sid}/items/${items[2].id}`, { is_active: f
 r = await A("POST", `/admin/team-stores/${sid}/send-approval`, { email: "o@club.example.com", send_email: false })
 check("with it taken off sale, approval goes out", r.status === 200, r.body)
 const sig = new URL(r.body.approval_url).searchParams.get("sig")
+r = await api("POST", `/store/team-stores/${handle}/request-changes`, { body: { sig: "nope-nope-nope", name: "Org", message: "Smaller logo" } })
+check("asking for changes needs the signed link", r.status === 404, r.status)
+r = await api("POST", `/store/team-stores/${handle}/request-changes`, { body: { sig, name: "Org", message: "Crest polo: smaller logo please" } })
+const asked = (await db.query(`select status, approved_at, metadata->'change_requests' cr from team_store where id=$1`, [sid])).rows[0]
+check("organiser can ask for changes: kept on the store, still waiting for approval", r.status === 200 && asked.status === "awaiting_approval" && !asked.approved_at && asked.cr?.[0]?.message === "Crest polo: smaller logo please", asked)
 await api("POST", `/store/team-stores/${handle}/approve`, { body: { sig, name: "Org" } })
+r = await api("POST", `/store/team-stores/${handle}/request-changes`, { body: { sig, name: "Org", message: "One more thing" } })
+check("no change requests once approved", r.status === 409, r.status)
 r = await A("POST", `/admin/team-stores/${sid}/open`)
 check("opened", r.status === 200, r.body)
 

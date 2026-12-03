@@ -119,3 +119,17 @@ export async function approveTeamStore(handle: string, sig: string, name: string
   })
   return r.ok ? { ok: true } : { ok: false, error: r.json?.message ?? "Couldn't approve right now." }
 }
+
+/** The organiser asks for changes instead of approving; staff get it by email. */
+export async function requestTeamStoreChanges(
+  handle: string,
+  sig: string,
+  name: string,
+  message: string
+): Promise<{ ok: boolean; error?: string }> {
+  const r = await backend(`/store/team-stores/${encodeURIComponent(handle)}/request-changes`, {
+    method: "POST",
+    body: { sig, name, message },
+  })
+  return r.ok ? { ok: true } : { ok: false, error: r.json?.message ?? "Couldn't send that right now. Please reply to our email instead." }
+}

@@ -110,6 +110,18 @@ const TeamStorePage = () => {
               ? `Waiting for the organiser's approval${s.metadata?.approval_sent_to ? ` (sent to ${s.metadata.approval_sent_to})` : ""}.`
               : "Not approved yet."}
         </Text>
+        {!s.approved_at && Array.isArray(s.metadata?.change_requests) && s.metadata.change_requests.length ? (
+          <div className="rounded-md border border-ui-tag-orange-border bg-ui-tag-orange-bg p-3">
+            {s.metadata.change_requests.slice(-3).map((c: any) => (
+              <Text key={c.at} size="small" className="whitespace-pre-wrap text-ui-fg-base">
+                <span className="font-medium">
+                  Changes asked for by {c.name} on {new Date(c.at).toLocaleDateString("en-AU")}:
+                </span>{" "}
+                {c.message}
+              </Text>
+            ))}
+          </div>
+        ) : null}
         {approvalUrl ? (
           <div className="flex items-center gap-2">
             <Input readOnly value={approvalUrl} className="max-w-xl" onFocus={(e) => e.currentTarget.select()} />
