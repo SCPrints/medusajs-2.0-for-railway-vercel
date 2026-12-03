@@ -2,7 +2,7 @@ import { Badge, Button, Checkbox, Container, Heading, Input, Label, Select, Swit
 import { useCallback, useEffect, useRef, useState } from "react"
 import { useParams } from "react-router-dom"
 
-import { TEAM_STORE_STATUS_LABEL, variantColour, type RunSummary, type TeamStoreStatus } from "../../../../lib/team-store"
+import { teamStoreStatusLabel, variantColour, type RunSummary, type TeamStoreStatus } from "../../../../lib/team-store"
 import { AppLink, useGo } from "../../../lib/nav"
 import { api, StoreForm, type StoreDraft } from "../../../components/team-stores/shared"
 
@@ -91,7 +91,7 @@ const TeamStorePage = () => {
         <AppLink href="/app/team-stores" className="text-ui-fg-muted text-sm">← Team stores</AppLink>
         <div className="flex flex-wrap items-center gap-3">
           <Heading level="h1">{s.title}</Heading>
-          <Badge size="small" color={s.status === "open" ? "green" : "blue"}>{TEAM_STORE_STATUS_LABEL[s.status]}</Badge>
+          <Badge size="small" color={s.status === "open" ? "green" : s.approved_at ? "orange" : "blue"}>{teamStoreStatusLabel(s)}</Badge>
           {view.organisation ? <Text size="small" className="text-ui-fg-muted">{view.organisation.name}</Text> : null}
         </div>
         <div className="flex flex-wrap items-center gap-2">
@@ -105,7 +105,13 @@ const TeamStorePage = () => {
         </div>
         <Text size="small" className="text-ui-fg-muted">
           {s.approved_at
-            ? `Approved by ${s.approved_by_name ?? "the organiser"} on ${new Date(s.approved_at).toLocaleDateString("en-AU")}.`
+            ? `Approved by ${s.approved_by_name ?? "the organiser"} on ${new Date(s.approved_at).toLocaleDateString("en-AU")}.${
+                s.status === "awaiting_approval"
+                  ? s.opens_at
+                    ? ` Opens itself ${new Date(s.opens_at).toLocaleString("en-AU")}, or click Open store now.`
+                    : " Click Open store to let buyers order."
+                  : ""
+              }`
             : s.status === "awaiting_approval"
               ? `Waiting for the organiser's approval${s.metadata?.approval_sent_to ? ` (sent to ${s.metadata.approval_sent_to})` : ""}.`
               : "Not approved yet."}
@@ -131,7 +137,7 @@ const TeamStorePage = () => {
           </div>
         ) : null}
         <div className="flex flex-wrap gap-2">
-          {editable ? (
+          {editable && !s.approved_at ? (
             <Button
               size="small"
               isLoading={busy === "approval"}

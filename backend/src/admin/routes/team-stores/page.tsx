@@ -4,7 +4,7 @@ import { Badge, Button, Container, Heading, Table, Text, toast } from "@medusajs
 import { useEffect, useState } from "react"
 import { useSearchParams } from "react-router-dom"
 
-import { TEAM_STORE_STATUS_LABEL, type TeamStoreStatus } from "../../../lib/team-store"
+import { teamStoreStatusLabel, type TeamStoreStatus } from "../../../lib/team-store"
 import { AppLink, useGo } from "../../lib/nav"
 import { api, StoreForm, type StoreDraft } from "../../components/team-stores/shared"
 
@@ -14,6 +14,7 @@ type Row = {
   handle: string
   status: TeamStoreStatus
   closes_at: string
+  approved_at: string | null
   organisation_name: string | null
   item_count: number
   url: string
@@ -87,8 +88,8 @@ const TeamStoresPage = () => {
                 </Table.Cell>
                 <Table.Cell>{s.organisation_name ?? "—"}</Table.Cell>
                 <Table.Cell>
-                  <Badge size="2xsmall" color={s.status === "open" ? "green" : s.status === "cancelled" ? "grey" : "blue"}>
-                    {TEAM_STORE_STATUS_LABEL[s.status]}
+                  <Badge size="2xsmall" color={s.status === "open" ? "green" : s.approved_at ? "orange" : s.status === "cancelled" ? "grey" : "blue"}>
+                    {teamStoreStatusLabel(s)}
                   </Badge>
                 </Table.Cell>
                 <Table.Cell>{new Date(s.closes_at).toLocaleString("en-AU", { dateStyle: "medium", timeStyle: "short" })}</Table.Cell>

@@ -25,6 +25,14 @@ export const TEAM_STORE_STATUS_LABEL: Record<TeamStoreStatus, string> = {
   cancelled: "Cancelled",
 }
 
+/**
+ * The badge text. Organiser approval only stamps approved_at; the store stays
+ * awaiting_approval until staff click Open store or its opening time comes.
+ */
+export function teamStoreStatusLabel(s: { status: TeamStoreStatus; approved_at?: Date | string | null }): string {
+  return s.status === "awaiting_approval" && s.approved_at ? "Approved, not open yet" : TEAM_STORE_STATUS_LABEL[s.status]
+}
+
 /** Statuses a buyer can see the page for (the grid only shows while open). */
 export const BUYER_VISIBLE_STATUSES = new Set<string>(["open", "closed", "in_production", "completed"])
 

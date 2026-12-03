@@ -229,3 +229,12 @@ describe("the run in the Jobs read model", () => {
     expect(selectAcceptedWithoutOrder(rows, new Date("2026-12-01T00:00:00Z"))).toEqual(["q1"])
   })
 })
+
+describe("teamStoreStatusLabel", () => {
+  const { teamStoreStatusLabel } = require("../team-store")
+  it("says approved once the organiser approves", () => {
+    expect(teamStoreStatusLabel({ status: "awaiting_approval", approved_at: null })).toBe("Awaiting approval")
+    expect(teamStoreStatusLabel({ status: "awaiting_approval", approved_at: "2026-12-04" })).toBe("Approved, not open yet")
+    expect(teamStoreStatusLabel({ status: "open", approved_at: "2026-12-04" })).toBe("Open")
+  })
+})
