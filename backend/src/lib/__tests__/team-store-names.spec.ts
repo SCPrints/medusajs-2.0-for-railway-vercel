@@ -1,5 +1,5 @@
 import { sampleBlockReason } from "../sample-line"
-import { namedLineUnits, runQuoteLines, summariseRun } from "../team-store"
+import { designPrintAreas, namedLineUnits, runQuoteLines, summariseRun } from "../team-store"
 
 describe("namedLineUnits (names on garments)", () => {
   it("one line of 1 per name, the unnamed rest together; blanks dropped, names cleaned", () => {
@@ -45,5 +45,23 @@ describe("sizeSurcharges (bigger sizes cost more)", () => {
     const prices = new Map([["s", 30.5], ["m", 30.5], ["4xl", 34.1], ["5xl", 36.25]])
     const extra = sizeSurcharges(["s", "m", "4xl", "5xl", "nop"], prices)
     expect([...extra]).toEqual([["s", 0], ["m", 0], ["4xl", 3.6], ["5xl", 5.75], ["nop", 0]])
+  })
+})
+
+describe("designPrintAreas", () => {
+  it("lists each side with its method and size, rounded", () => {
+    const design = {
+      prints: [
+        { side: "front", approxCm: { width: 6.04, height: 9 } },
+        { side: "back", approxCm: { width: 24, height: 11.13 } },
+        { side: "left_sleeve" },
+      ],
+      sideDecorationMethods: { front: "embroidery" },
+    }
+    expect(designPrintAreas(design)).toEqual([
+      { side: "front", method: "embroidery", width_cm: 6, height_cm: 9 },
+      { side: "back", method: "print", width_cm: 24, height_cm: 11.1 },
+    ])
+    expect(designPrintAreas(null)).toEqual([])
   })
 })

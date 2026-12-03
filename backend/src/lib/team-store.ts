@@ -179,6 +179,22 @@ export function designMockups(design: unknown): string[] {
     .filter((u): u is string => typeof u === "string" && /^https?:\/\//.test(u))
 }
 
+/** One printed / embroidered position of a design, for the organiser to check. */
+export type DesignPrintArea = { side: string; method: string; width_cm: number; height_cm: number }
+
+/** Each side's decoration and its size in cm, from the Studio design (`prints[].approxCm`). */
+export function designPrintAreas(design: unknown): DesignPrintArea[] {
+  const d = design as { prints?: unknown; sideDecorationMethods?: Record<string, unknown> } | null
+  if (!Array.isArray(d?.prints)) return []
+  return d.prints.flatMap((p: any) => {
+    const w = Number(p?.approxCm?.width)
+    const h = Number(p?.approxCm?.height)
+    if (typeof p?.side !== "string" || !(w > 0) || !(h > 0)) return []
+    const method = d.sideDecorationMethods?.[p.side]
+    return [{ side: p.side, method: typeof method === "string" ? method : "print", width_cm: Math.round(w * 10) / 10, height_cm: Math.round(h * 10) / 10 }]
+  })
+}
+
 // ── Fundraising ─────────────────────────────────────────────────────────────
 
 /** Dollars (inc GST) added to every item for the club or school; staff pay it back after the run. */

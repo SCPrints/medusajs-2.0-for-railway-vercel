@@ -11,6 +11,14 @@ type Params = {
 
 export const metadata: Metadata = { title: "Approve your team store", robots: { index: false, follow: false } }
 
+const SIDE_LABEL: Record<string, string> = {
+  front: "Front",
+  back: "Back",
+  left_sleeve: "Left sleeve",
+  right_sleeve: "Right sleeve",
+  printed_tag: "Neck tag",
+}
+
 const aud = (n: number) => new Intl.NumberFormat("en-AU", { style: "currency", currency: "AUD" }).format(n)
 
 /** The organiser checks every item once before the store opens (Decision 7). */
@@ -49,6 +57,19 @@ export default async function ApproveTeamStorePage({ params, searchParams }: Par
             <div>
               <p className="font-semibold">{item.title}</p>
               <p className="text-sm text-ui-fg-subtle">{item.colour}</p>
+              {item.print_areas?.length ? (
+                <ul className="mt-1 text-sm">
+                  {item.print_areas.map((a) => (
+                    <li key={a.side}>
+                      {SIDE_LABEL[a.side] ?? a.side} {a.method === "embroidery" ? "embroidery" : a.method === "screen" ? "screen print" : "print"}:{" "}
+                      <span className="font-semibold">
+                        {a.width_cm} × {a.height_cm} cm
+                      </span>{" "}
+                      <span className="text-ui-fg-subtle">(wide × high)</span>
+                    </li>
+                  ))}
+                </ul>
+              ) : null}
               <p className="text-sm text-ui-fg-subtle">Sizes: {item.sizes.map((s) => s.size).join(", ")}</p>
               <p className="mt-1 font-semibold">{aud(item.unit_price)} each</p>
               {item.sizes.some((s) => s.price != null && s.price > item.unit_price) ? (
