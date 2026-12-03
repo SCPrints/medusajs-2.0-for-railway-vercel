@@ -270,7 +270,33 @@ type RevisedProofRow = {
   line_item_id?: string
   side?: string
   url?: string
+  artwork_url?: string | null
   uploaded_at?: string
+}
+
+/**
+ * Each side's artwork file from its newest revised proof, for the "as it will print" panels. Proofs saved without
+ * a Studio design still carry the new artwork (order #154: logo replaced, saved without a design, so the panel
+ * showed the old print file while the mockup above it showed the new logo). Same "newest wins" rule as the mockups.
+ */
+export function proofArtworkBySide(
+  meta: Record<string, unknown> | null | undefined,
+  groupItemIds: string[]
+): Map<string, string> {
+  const raw = meta?.revised_proofs
+  const rows: RevisedProofRow[] = Array.isArray(raw) ? (raw as RevisedProofRow[]) : []
+  const ids = new Set(groupItemIds)
+  const newest = new Map<string, RevisedProofRow>()
+  for (const p of rows) {
+    if (!p.line_item_id || !ids.has(p.line_item_id) || typeof p.side !== "string") continue
+    const prev = newest.get(p.side)
+    if (!prev || (p.uploaded_at ?? "") >= (prev.uploaded_at ?? "")) newest.set(p.side, p)
+  }
+  const out = new Map<string, string>()
+  for (const [side, p] of newest) {
+    if (typeof p.artwork_url === "string" && p.artwork_url.startsWith("http")) out.set(side, p.artwork_url)
+  }
+  return out
 }
 
 /**
@@ -583,11 +609,7 @@ export async function generateMockupPdf(
             canonical.id
           )
         : null
-      const proofArtBySide = new Map(
-        (approved?.appliedProofs ?? [])
-          .filter((p) => p.artwork_url?.startsWith("http"))
-          .map((p) => [p.side, p.artwork_url as string])
-      )
+      const proofArtBySide = proofArtworkBySide(order.metadata, [...groupIds])
 
       const artifacts = Array.isArray(rawDesign?.artifacts)
         ? (rawDesign!.artifacts as ArtifactEntry[])
