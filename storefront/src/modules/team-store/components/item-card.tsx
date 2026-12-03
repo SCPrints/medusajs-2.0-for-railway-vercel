@@ -6,6 +6,16 @@ import LocalizedClientLink from "@modules/common/components/localized-client-lin
 import { useParams } from "next/navigation"
 import { useState } from "react"
 
+// The name is embroidered on the wearer's right chest (the viewer's left), mirroring a left-chest logo.
+// shortcut: position and scale are fixed fractions of the front mockup, which suits the Studio's
+// centred garment renders; make them per-item admin settings if a garment needs another spot.
+const NAME_MAX_WIDTH_CM = 8
+const NAME_LETTER_CM = 1.5
+const NAME_THREAD = "#E3261F"
+const NAME_X = 0.358 // centre, fraction of image width
+const NAME_Y = 0.29 // baseline area, fraction of image height
+const PX_PER_CM_OF_WIDTH = 0.0131 // the garment's chest is ~16.7 px/cm on a 1277 px wide mockup
+
 const aud = (n: number) => new Intl.NumberFormat("en-AU", { style: "currency", currency: "AUD" }).format(n)
 
 /**
@@ -21,6 +31,8 @@ export default function ItemCard({ items, storeId, handle }: { items: TeamStoreI
   const [qty, setQty] = useState<Record<string, number>>({})
   const [names, setNames] = useState<Record<string, string[]>>({})
   const [shot, setShot] = useState(0)
+  const [preview, setPreview] = useState("")
+  const [natural, setNatural] = useState({ w: 1277, h: 1600 })
   const [busy, setBusy] = useState(false)
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null)
   const itemOfVariant = new Map(items.flatMap((i) => i.sizes.map((s) => [s.variant_id, i] as const)))
@@ -31,6 +43,9 @@ export default function ItemCard({ items, storeId, handle }: { items: TeamStoreI
   const units = Object.values(qty).reduce((a, b) => a + b, 0)
   const total = Object.entries(qty).reduce((sum, [v, n]) => sum + n * priceOf(v), 0)
   const images = item.mockups.length ? item.mockups : item.thumbnail ? [item.thumbnail] : []
+  const frontShot = Math.max(0, images.findIndex((u) => /front/i.test(u)))
+  const showName = item.ask_name && preview.trim() !== ""
+  const shown = showName ? frontShot : Math.min(shot, images.length - 1)
   const title = items.length > 1 && item.group_label ? item.group_label : item.title
 
   const bump = (variantId: string, by: number) =>
@@ -41,6 +56,27 @@ export default function ItemCard({ items, storeId, handle }: { items: TeamStoreI
       list[n] = value
       return { ...all, [variantId]: list }
     })
+  const nameSvg = () => {
+    const pxPerCm = natural.w * PX_PER_CM_OF_WIDTH
+    const text = preview.trim()
+    // Capitals are ~70% of the font size; a long name gets smaller letters to stay inside the width.
+    const fontSize = Math.min(NAME_LETTER_CM * pxPerCm * 1.4, (NAME_MAX_WIDTH_CM * pxPerCm) / (text.length * 0.62))
+    return (
+      <svg viewBox={`0 0 ${natural.w} ${natural.h}`} preserveAspectRatio="xMidYMid meet" className="pointer-events-none absolute inset-0 h-full w-full" aria-hidden>
+        <text
+          x={natural.w * NAME_X}
+          y={natural.h * NAME_Y}
+          textAnchor="middle"
+          fontSize={fontSize}
+          fontWeight={700}
+          fontFamily="Arial, Helvetica, sans-serif"
+          fill={NAME_THREAD}
+        >
+          {text}
+        </text>
+      </svg>
+    )
+  }
 
   const add = async () => {
     setBusy(true)
@@ -58,6 +94,7 @@ export default function ItemCard({ items, storeId, handle }: { items: TeamStoreI
     if (r.ok) {
       setQty({})
       setNames({})
+      setPreview("")
       setMsg({ ok: true, text: `Added ${units} to your cart.` })
     } else setMsg({ ok: false, text: r.error })
   }
@@ -65,13 +102,27 @@ export default function ItemCard({ items, storeId, handle }: { items: TeamStoreI
   return (
     <div className="flex flex-col gap-3 rounded-xl border bg-white p-3">
       {images.length ? (
-        // eslint-disable-next-line @next/next/no-img-element
-        <img src={images[Math.min(shot, images.length - 1)]} alt={`${title} in ${item.colour}`} className="aspect-square w-full rounded-lg bg-ui-bg-subtle object-contain" />
+        <div className="relative">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img
+            src={images[shown]}
+            alt={`${title} in ${item.colour}`}
+            onLoad={(e) => setNatural({ w: e.currentTarget.naturalWidth || 1277, h: e.currentTarget.naturalHeight || 1600 })}
+            className="aspect-square w-full rounded-lg bg-ui-bg-subtle object-contain"
+          />
+          {showName ? nameSvg() : null}
+        </div>
       ) : null}
       {images.length > 1 ? (
         <div className="flex gap-2">
           {images.map((src, i) => (
-            <button key={src} onClick={() => setShot(i)} className={`h-11 w-11 rounded border ${i === shot ? "border-(--brand-primary)" : ""}`} aria-label={`View ${i + 1}`}>
+            <button
+              key={src}
+              onClick={() => {
+                setShot(i)
+                setPreview("")
+              }}
+              className={`h-11 w-11 rounded border ${i === shown ? "border-(--brand-primary)" : ""}`} aria-label={`View ${i + 1}`}>
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img src={src} alt="" className="h-full w-full object-contain" />
             </button>
@@ -130,9 +181,15 @@ export default function ItemCard({ items, storeId, handle }: { items: TeamStoreI
           </div>
         ))}
       </div>
-      {item.ask_name && item.sizes.some((s) => (qty[s.variant_id] ?? 0) > 0) ? (
+      {item.ask_name && !units ? (
+        <p className="text-sm text-ui-fg-subtle">Pick a size, then type the name for each one. Names are embroidered on the right chest.</p>
+      ) : null}
+      {item.ask_name && units ? (
         <div className="flex flex-col gap-2">
           <p className="text-sm font-medium">Name to put on each one <span className="font-normal text-ui-fg-subtle">(optional)</span></p>
+          <p className="text-xs text-ui-fg-subtle">
+            Embroidered on the right chest, up to {NAME_MAX_WIDTH_CM} cm wide with letters about {NAME_LETTER_CM} cm tall. The picture above shows it as you type.
+          </p>
           {item.sizes.flatMap((s) =>
             Array.from({ length: qty[s.variant_id] ?? 0 }, (_, n) => (
               <label key={`${s.variant_id}:${n}`} className="flex items-center gap-2 text-sm">
@@ -145,7 +202,11 @@ export default function ItemCard({ items, storeId, handle }: { items: TeamStoreI
                   value={names[s.variant_id]?.[n] ?? ""}
                   maxLength={30}
                   placeholder="e.g. J. SMITH"
-                  onChange={(e) => setName(s.variant_id, n, e.target.value)}
+                  onFocus={(e) => setPreview(e.target.value)}
+                  onChange={(e) => {
+                    setName(s.variant_id, n, e.target.value)
+                    setPreview(e.target.value)
+                  }}
                 />
               </label>
             ))

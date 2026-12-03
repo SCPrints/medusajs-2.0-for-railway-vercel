@@ -73,7 +73,7 @@ const Addresses = ({
           <div className="pb-8">
             {cart?.metadata?.team_store_delivery === "bulk" ? (
               <p className="mb-4 rounded-md bg-ui-bg-subtle p-3 text-sm" data-testid="team-store-bulk-note">
-                This team store order is delivered to your club with everyone else&apos;s, free. We just need your name, email and phone so your order is labelled and handed to you.
+                This team store order is delivered to your club with everyone else&apos;s. We just need your name, email and phone so your order is labelled and handed to you.
               </p>
             ) : null}
             <ShippingAddress
