@@ -27,6 +27,12 @@ primary_region = 'syd'
 [env]
   PORT = '9000'
   NODE_ENV = 'production'
+  # DigitalOcean Postgres signs its certificate with its own project CA
+  # (certs/do-postgres-ca.crt, valid to 2036). Trusting it lets the backend
+  # check the database certificate (DATABASE_URL sslmode=verify-full) without
+  # NODE_TLS_REJECT_UNAUTHORIZED=0, which switched checking off for every
+  # outside service. If DigitalOcean changes the CA, replace the file.
+  NODE_EXTRA_CA_CERTS = '/app/certs/do-postgres-ca.crt'
   # Bump Node's default ~1.7GB old-space heap closer to the 4GB the
   # machine actually has. The Gildan importer OOM'd at 11:06 building a
   # single updateProductsWorkflow input with 77 products × thousands of

@@ -79,7 +79,7 @@ Migrated off Railway in May 2026 after a multi-day Railway outage. The new stack
 
 **Constants resolution** ([backend/src/lib/constants.ts](backend/src/lib/constants.ts)):
 - `BACKEND_URL`: `process.env.BACKEND_PUBLIC_URL` → `https://${FLY_APP_NAME}.fly.dev` (auto-detected on Fly) → `http://localhost:9000`.
-- `NODE_TLS_REJECT_UNAUTHORIZED=0` is set on the Fly machine because DigitalOcean Postgres uses a self-signed cert. Keep this constrained to the backend secret, not anywhere else.
+- **Certificate checking is ON (since 4 Dec 2026).** DigitalOcean Postgres signs with its own project CA, committed at [backend/certs/do-postgres-ca.crt](backend/certs/do-postgres-ca.crt) and trusted via `NODE_EXTRA_CA_CERTS` in [backend/fly.toml](backend/fly.toml). `DATABASE_URL` uses `sslmode=verify-full`, and `databaseDriverOptions` in [medusa-config.js](backend/medusa-config.js) sets `rejectUnauthorized: true`, because Medusa's modules ignore the URL's sslmode. Never bring back `NODE_TLS_REJECT_UNAUTHORIZED=0`: it switched off certificate checking for every outside call (Stripe, Resend, suppliers), not just the database. If the database is replaced and connections fail with `SELF_SIGNED_CERT_IN_CHAIN`, download the new CA from DigitalOcean and replace the file.
 
 ## Repo layout
 

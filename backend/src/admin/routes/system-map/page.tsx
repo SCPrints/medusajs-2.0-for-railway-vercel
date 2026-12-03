@@ -490,7 +490,7 @@ const SECTIONS: Section[] = [
     STOREFRONT -->|"store API · HTTPS"| BACKEND
     STOREFRONT -->|"search-scoped key"| MEILI
 
-    BACKEND -->|"TLS · NODE_TLS_REJECT_UNAUTHORIZED=0"| PG
+    BACKEND -->|"TLS · verify-full (DO project CA)"| PG
     BACKEND -->|"6PN private"| REDIS
     BACKEND -->|"S3 API"| BUCKET
     BACKEND -->|"admin key"| MEILI
@@ -531,7 +531,7 @@ const SECTIONS: Section[] = [
 
         <Text className="mt-3 font-semibold text-sm">Constants resolution</Text>
         <Text size="small" className="text-ui-fg-subtle">
-          <code>BACKEND_URL</code> resolves from <code>process.env.BACKEND_PUBLIC_URL</code> → <code>https://${'{FLY_APP_NAME}'}.fly.dev</code> (auto-detected on Fly) → <code>http://localhost:9000</code>. <code>NODE_TLS_REJECT_UNAUTHORIZED=0</code> is set as a Fly secret because DigitalOcean Postgres uses a self-signed cert — kept tightly scoped to the backend app only.
+          <code>BACKEND_URL</code> resolves from <code>process.env.BACKEND_PUBLIC_URL</code> → <code>https://${'{FLY_APP_NAME}'}.fly.dev</code> (auto-detected on Fly) → <code>http://localhost:9000</code>. The database certificate is checked (<code>sslmode=verify-full</code>) against DigitalOcean's project CA, trusted via <code>NODE_EXTRA_CA_CERTS</code> (<code>certs/do-postgres-ca.crt</code>).
         </Text>
       </>
     ),

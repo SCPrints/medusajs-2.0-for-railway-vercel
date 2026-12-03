@@ -69,6 +69,12 @@ import {
 const medusaConfig = {
   projectConfig: {
     databaseUrl: DATABASE_URL,
+    // Medusa's modules ignore sslmode in the URL and default to
+    // rejectUnauthorized: false, so check the database's certificate here too.
+    // DigitalOcean's CA is trusted via NODE_EXTRA_CA_CERTS (fly.toml).
+    databaseDriverOptions: /sslmode=verify-(ca|full)/.test(DATABASE_URL ?? "")
+      ? { connection: { ssl: { rejectUnauthorized: true } } }
+      : undefined,
     databaseLogging: false,
     redisUrl: REDIS_URL,
     workerMode: WORKER_MODE,
