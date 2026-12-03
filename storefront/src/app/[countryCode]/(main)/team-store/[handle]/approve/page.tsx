@@ -36,11 +36,15 @@ export default async function ApproveTeamStorePage({ params, searchParams }: Par
       </div>
       <div className="flex flex-col gap-4">
         {items.map((item) => (
-          <div key={item.id} className="flex flex-col gap-3 rounded-xl border p-3 phone:flex-row">
-            <div className="flex gap-2 overflow-x-auto">
+          <div key={item.id} className="flex flex-col gap-3 rounded-xl border p-3">
+            {/* Big enough to check a chest print; tap opens the full-size mockup to zoom in on the artwork. */}
+            <div className={`grid grid-cols-1 gap-2 ${item.mockups.length > 1 ? "phone:grid-cols-2" : ""}`}>
               {(item.mockups.length ? item.mockups : item.thumbnail ? [item.thumbnail] : []).map((src) => (
-                // eslint-disable-next-line @next/next/no-img-element
-                <img key={src} src={src} alt="" className="h-40 w-40 shrink-0 rounded-lg bg-ui-bg-subtle object-contain" />
+                <a key={src} href={src} target="_blank" rel="noopener noreferrer" className="flex flex-col items-center gap-1">
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img src={src} alt={`${item.title} in ${item.colour}`} className="w-full rounded-lg bg-ui-bg-subtle object-contain" />
+                  <span className="text-xs text-ui-fg-subtle underline">Tap to view full size</span>
+                </a>
               ))}
             </div>
             <div>
