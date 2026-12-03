@@ -402,7 +402,7 @@ const InventoryTab = ({ organisationId, onCountChange }: Props) => {
           <select
             value={designFilter}
             onChange={(e) => setDesignFilter(e.target.value)}
-            className="rounded-md border border-ui-border-base bg-white px-2 py-1 text-xs"
+            className="rounded-md border border-ui-border-base bg-ui-bg-field px-2 py-1 text-xs text-ui-fg-base"
           >
             <option value="">All designs</option>
             {designs.map((d) => (
@@ -414,7 +414,7 @@ const InventoryTab = ({ organisationId, onCountChange }: Props) => {
           <select
             value={modeFilter}
             onChange={(e) => setModeFilter(e.target.value)}
-            className="rounded-md border border-ui-border-base bg-white px-2 py-1 text-xs"
+            className="rounded-md border border-ui-border-base bg-ui-bg-field px-2 py-1 text-xs text-ui-fg-base"
           >
             <option value="">All modes</option>
             <option value="held_stock">Held stock</option>
@@ -448,7 +448,7 @@ const InventoryTab = ({ organisationId, onCountChange }: Props) => {
                   onChange={(e) =>
                     setEditor((s) => ({ ...s, designId: e.target.value }))
                   }
-                  className="w-full rounded-md border border-ui-border-base bg-white px-2 py-1.5 text-sm"
+                  className="w-full rounded-md border border-ui-border-base bg-ui-bg-field px-2 py-1.5 text-sm text-ui-fg-base"
                 >
                   <option value="">— pick a design —</option>
                   {designs.map((d) => (
@@ -485,7 +485,7 @@ const InventoryTab = ({ organisationId, onCountChange }: Props) => {
                     mode: e.target.value as FulfillmentMode,
                   }))
                 }
-                className="w-full rounded-md border border-ui-border-base bg-white px-2 py-1.5 text-sm"
+                className="w-full rounded-md border border-ui-border-base bg-ui-bg-field px-2 py-1.5 text-sm text-ui-fg-base"
               >
                 <option value="held_stock">Held stock</option>
                 <option value="print_on_demand">Print-on-demand</option>
