@@ -4356,14 +4356,16 @@ export default function CustomizerTemplate({
       // The approved artwork travels with the proof so a re-order reprints it
       // (not the customer's first upload). Inline uploads swap to their hosted
       // copy; if one has none, skip the design (the mockup still saves).
-      const hostedByDataUrl = new Map(
-        sessionUploads
-          .filter((u) => u.dataUrl && u.originalStorageUrl)
-          .map((u) => [u.dataUrl, u.originalStorageUrl as string])
-      )
+      const hostedByDataUrl: Record<string, string> = {}
+      for (const u of sessionUploads) {
+        if (u.dataUrl && u.originalStorageUrl) hostedByDataUrl[u.dataUrl] = u.originalStorageUrl
+      }
+      // A trimmed upload's canvas copy is not the tray's dataUrl, so it has no hosted copy yet: host it, or the
+      // proof saves without its design and a re-order reprints the old artwork (order #154).
+      await hostUnmappedDataUrls(sideObjects, hostedByDataUrl)
       const designObjects = sideObjects.map((obj: any) =>
-        obj && typeof obj.src === "string" && obj.src.startsWith("data:") && hostedByDataUrl.has(obj.src)
-          ? { ...obj, src: hostedByDataUrl.get(obj.src) }
+        obj && typeof obj.src === "string" && obj.src.startsWith("data:") && hostedByDataUrl[obj.src]
+          ? { ...obj, src: hostedByDataUrl[obj.src] }
           : obj
       )
       const designIsHosted = !designObjects.some(
