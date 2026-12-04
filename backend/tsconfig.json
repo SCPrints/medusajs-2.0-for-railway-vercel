@@ -8,13 +8,13 @@
     "moduleResolution": "node16",
     "emitDecoratorMetadata": true,
     "experimentalDecorators": true,
+    "strict": false,
     "skipLibCheck": true,
     "skipDefaultLibCheck": true,
     "declaration": true,
     "sourceMap": false,
     "outDir": "./.medusa/server",
     "rootDir": "./",
-    "baseUrl": ".",
     "paths": {
       "*": ["./src/*"]
     },

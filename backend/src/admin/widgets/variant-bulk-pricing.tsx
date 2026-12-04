@@ -39,7 +39,7 @@ const parseTiers = (variant: AdminProductVariant | undefined): {
   currencyCode: string
   tiers: Tier[]
 } => {
-  const meta = ((variant?.metadata ?? {}) as Record<string, unknown>) ?? {}
+  const meta = (variant?.metadata ?? {}) as Record<string, unknown>
   const bulk = (meta.bulk_pricing ?? {}) as Record<string, unknown>
   const rawTiers = Array.isArray(bulk.tiers) ? (bulk.tiers as Array<Record<string, unknown>>) : []
   const tiers: Tier[] = rawTiers

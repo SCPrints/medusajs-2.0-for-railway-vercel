@@ -461,9 +461,9 @@ const SECTIONS: Section[] = [
     end
 
     subgraph FLY["Fly.io · Sydney (syd) — ~$11/mo"]
-        BACKEND["sc-prints-backend<br/>Medusa server + admin SPA<br/>shared-cpu-1x · 2 GB · min 1 machine"]
+        BACKEND["sc-prints-backend<br/>Medusa server + admin SPA<br/>performance-2x · 4 GB · min 1 machine"]
         REDIS["sc-prints-redis<br/>Redis 7 · event bus + workflow + locks<br/>private 6PN only"]
-        MEILI["sc-prints-search<br/>Meilisearch v1.10 · catalog index"]
+        MEILI["sc-prints-meili-v157<br/>Meilisearch v1.57 · catalog index"]
     end
 
     subgraph DO["DigitalOcean Managed · SYD1 — ~$15/mo"]
@@ -520,7 +520,7 @@ const SECTIONS: Section[] = [
           <li><strong>Backend</strong> — <code>cd backend &amp;&amp; fly deploy --app sc-prints-backend</code> from a clean master. The Dockerfile bakes <code>BACKEND_PUBLIC_URL</code> into the admin SPA so it hits the right backend from the browser.</li>
           <li><strong>Migrations</strong> — fly.toml&apos;s <code>release_command</code> runs <code>db:migrate</code> + <code>db:sync-links</code> once per deploy (not on every boot), so machines start cold in ~5s.</li>
           <li><strong>Storefront</strong> — <code>git push origin master</code>; Vercel auto-deploys. PR previews build per branch.</li>
-          <li><strong>Meilisearch</strong> — <code>cd meilisearch &amp;&amp; fly deploy --app sc-prints-search</code>. Image-only deploy that pulls <code>getmeili/meilisearch:v1.10</code>.</li>
+          <li><strong>Meilisearch</strong> — <code>cd meilisearch &amp;&amp; fly deploy --app sc-prints-meili-v157</code>. Image-only deploy that pulls <code>getmeili/meilisearch:v1.57.0</code>.</li>
           <li><strong>Secrets</strong> — <code>fly secrets set --app &lt;app&gt; KEY=value</code>. Any secret change triggers a rolling redeploy automatically.</li>
         </ul>
 
@@ -982,7 +982,7 @@ const SECTIONS: Section[] = [
               ["DigitalOcean Managed Postgres (SYD1)", "Primary database — Postgres 16, self-signed cert", "DATABASE_URL"],
               ["Cloudflare R2 (Oceania)", "File storage — photos, mood boards, lookbook, customer originals. S3-compatible, accessed via the legacy 'MinIO' module name in the codebase", "MINIO_* (endpoint + access/secret + bucket + public URL)"],
               ["Redis 7 (self-hosted on Fly)", "Event bus + workflow engine + distributed locking. Private 6PN, no public exposure", "REDIS_URL"],
-              ["Meilisearch (self-hosted on Fly)", "Catalog search — separate Fly app sc-prints-search", "MEILISEARCH_HOST + MEILISEARCH_ADMIN_KEY"],
+              ["Meilisearch (self-hosted on Fly)", "Catalog search — separate Fly app sc-prints-meili-v157", "MEILISEARCH_HOST + MEILISEARCH_ADMIN_KEY"],
               ["Resend", "All outbound email — sender domain scprints.com.au", "RESEND_API_KEY"],
               ["Stripe", "Card payments — Medusa checkout + admin-created Payment Links (two webhook endpoints)", "STRIPE_API_KEY + STRIPE_WEBHOOK_SECRET + STRIPE_PAYMENT_LINK_WEBHOOK_SECRET"],
               ["PostHog Cloud (US)", "Product analytics + cohort sync + LLM tracking", "POSTHOG_API_KEY + POSTHOG_PERSONAL_API_KEY + POSTHOG_PROJECT_ID + POSTHOG_HOST"],
