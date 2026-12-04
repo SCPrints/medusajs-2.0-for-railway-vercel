@@ -24,8 +24,10 @@ if (!unmanaged) unmanaged = (await a("/admin/products", { method: "POST", body: 
   options: [{ title: "Size", values: ["M"] }],
   variants: [{ title: "M", sku: "UNMANAGED-M", manage_inventory: false, options: { Size: "M" }, prices: [{ currency_code: "aud", amount: 20 }] }],
 } })).product
-const managed = await find("Medusa T-Shirt")
-const service = await find("Screen Printing Setup")
+// On a copy of the live catalogue, name real products: MANAGED_Q (a supplier garment), SERVICE_Q (a setup-fee product).
+const managed = await find(process.env.MANAGED_Q || "Medusa T-Shirt")
+const service = await find(process.env.SERVICE_Q || "Screen Printing Setup")
+if (!managed || !service) throw new Error(`product not found: managed=${!!managed} service=${!!service}`)
 const line = (p, cents) => ({ kind: "standard", variant_id: p.variants[0].id, product_id: p.id, product_title: p.title, variant_title: p.variants[0].title, quantity: 1, unit_price_cents: cents })
 
 const cases = {
