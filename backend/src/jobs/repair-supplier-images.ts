@@ -6,6 +6,7 @@ import { revalidateStorefrontTags } from "../lib/storefront-revalidate"
 import repairAsColourImages from "../scripts/repair-ascolour-images"
 import scrapeAsColourWebsiteImages from "../scripts/scrape-ascolour-website-images"
 import repairGildanImages from "../scripts/repair-gildan-images"
+import { pruneDeadImages } from "../services/image-audit/prune"
 
 /**
  * Weekly supplier-image SELF-HEAL.
@@ -90,18 +91,29 @@ export default async function repairSupplierImagesJob(container: MedusaContainer
     logger.error(`repair-supplier-images: Gildan step failed: ${err?.message ?? err}`)
   }
 
+  // Suppliers with no repair source (DNC, Ramo, …): drop confirmed-dead photos.
+  let pruneFailed = false
+  try {
+    const r = await pruneDeadImages(container, { logger })
+    logger.info(`repair-supplier-images: pruned dead photos on ${r.pruned} of ${r.checked} flagged product(s); every photo dead: ${r.allDead.join(", ") || "none"}`)
+  } catch (err: any) {
+    pruneFailed = true
+    logger.error(`repair-supplier-images: prune step failed: ${err?.message ?? err}`)
+  }
+
   // Purge even after a partial failure — whichever step ran may have written.
   const purged = await revalidateStorefrontTags(["products"], logger)
 
   const seconds = Math.round((Date.now() - startedAt) / 1000)
   logger.info(
-    `repair-supplier-images: done in ${seconds}s (repair=${repairFailed ? "FAILED" : "ok"}, scrape=${scrapeFailed ? "FAILED" : "ok"}, gildan=${gildanFailed ? "FAILED" : "ok"}, cache-purge=${purged ? "ok" : "skipped/failed"})`
+    `repair-supplier-images: done in ${seconds}s (repair=${repairFailed ? "FAILED" : "ok"}, scrape=${scrapeFailed ? "FAILED" : "ok"}, gildan=${gildanFailed ? "FAILED" : "ok"}, prune=${pruneFailed ? "FAILED" : "ok"}, cache-purge=${purged ? "ok" : "skipped/failed"})`
   )
   captureEvent("system", "supplier_images_self_heal_completed", {
     duration_seconds: seconds,
     repair_failed: repairFailed,
     scrape_failed: scrapeFailed,
     gildan_failed: gildanFailed,
+    prune_failed: pruneFailed,
     cache_purged: purged,
   })
 }
