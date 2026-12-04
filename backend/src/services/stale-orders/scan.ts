@@ -10,6 +10,7 @@ import {
   STALE_ORDER_THRESHOLD_DAYS,
 } from "../../lib/constants"
 import {
+  closeResolvedStaleTasks,
   escalateStaleOrders,
   notifyStaleOrders,
   type NotifyResult,
@@ -235,6 +236,7 @@ export async function scanStaleOrders(
   const escalationCandidates: StaleOrderEntry[] = []
   let considered = 0
   let cleared = 0
+  const stuckOrderIds = new Set<string>()
 
   for (const o of (orders as any[]) ?? []) {
     const meta = (o?.metadata as Record<string, unknown> | undefined) ?? {}
@@ -243,6 +245,7 @@ export async function scanStaleOrders(
       receivedLimit: thresholdDays,
     })
     considered += 1
+    if (plan.stuck) stuckOrderIds.add(o.id as string)
 
     if (plan.metadata) {
       try {
@@ -309,6 +312,13 @@ export async function scanStaleOrders(
         `stale-orders: manager escalation failed: ${err?.message ?? err}`
       )
     }
+  }
+
+  try {
+    const closed = await closeResolvedStaleTasks(container, stuckOrderIds, now)
+    if (closed) logger.info(`stale-orders: closed ${closed} task(s) for orders that moved on`)
+  } catch (err: any) {
+    logger.warn(`stale-orders: closing resolved tasks failed: ${err?.message ?? err}`)
   }
 
   return { considered, newly_stale: newlyStale, cleared, notify }

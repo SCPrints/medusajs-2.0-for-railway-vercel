@@ -301,3 +301,37 @@ export async function escalateStaleOrders(
 
   return { managers_escalated: managersEscalated }
 }
+
+const STALE_TASK_CREATOR = "system_stale_orders"
+
+/** Open stale-order tasks whose order is no longer stuck. Pure. */
+export function staleTasksToClose(
+  tasks: Array<{ id: string; order_id: string | null }>,
+  stuckOrderIds: Set<string>
+): string[] {
+  return tasks.filter((t) => t.order_id && !stuckOrderIds.has(t.order_id)).map((t) => t.id)
+}
+
+/**
+ * Closes the stale-order tasks of orders that moved on. Until Dec 2026 they
+ * stayed open after delivery and emailed their owner every day (3 of 7 open
+ * tasks were for delivered orders).
+ */
+export async function closeResolvedStaleTasks(
+  container: MedusaContainer,
+  stuckOrderIds: Set<string>,
+  now: Date = new Date()
+): Promise<number> {
+  const taskService = container.resolve(TASK_MODULE) as any
+  const open = await taskService.listTasks(
+    { created_by: STALE_TASK_CREATOR, status: ["open", "in_progress"] },
+    { take: 1000, select: ["id", "order_id"] }
+  )
+  const ids = staleTasksToClose(open ?? [], stuckOrderIds)
+  if (ids.length) {
+    await taskService.updateTasks(
+      ids.map((id) => ({ id, status: "done", completed_at: now, completed_by: STALE_TASK_CREATOR }))
+    )
+  }
+  return ids.length
+}

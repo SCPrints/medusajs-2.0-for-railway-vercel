@@ -7,7 +7,7 @@ import { parseInboxAlias, stripQuotedReply } from "../../lib/order-inbox-alias"
 import { ADMIN_WORKSPACE_MODULE } from "../../modules/admin-workspace"
 import { EmailTemplates } from "../../modules/email-notifications/templates"
 import { QUOTE_MODULE } from "../../modules/quote"
-import { raiseAttention } from "../attention/notify"
+import { clearAttention, raiseAttention } from "../attention/notify"
 
 export type InboundEmail = {
   to: string[]
@@ -100,6 +100,8 @@ export async function recordInboundEmail(
       created_by: actor,
     })
     if (staff) {
+      // Answering from Gmail closes "Reply to the customer", as the admin reply box does.
+      await clearAttention(container, { kind: "customer_reply", order_id: order.id, by: actor })
       logger.info(`inbound-email: order ${order.id} ← staff reply from ${from}`)
       return { ok: true, kind: "order", id: order.id, task_id: null }
     }
@@ -142,6 +144,7 @@ export async function recordInboundEmail(
     },
   ])
   if (staff) {
+    await clearAttention(container, { kind: "customer_reply", quote_id: quote.id, by: actor })
     logger.info(`inbound-email: quote ${quote.id} ← staff reply from ${from}`)
     return { ok: true, kind: "quote", id: quote.id, task_id: null }
   }
