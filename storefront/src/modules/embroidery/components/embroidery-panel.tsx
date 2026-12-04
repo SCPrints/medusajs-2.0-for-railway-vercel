@@ -1,5 +1,6 @@
 "use client"
 
+import NumberInput from "@modules/common/components/number-input"
 import React, { useEffect, useMemo, useState } from "react"
 import { useRouter } from "next/navigation"
 import StitchEstimator from "./stitch-estimator"
@@ -363,12 +364,11 @@ const EmbroideryPanel: React.FC<EmbroideryPanelProps> = ({
 
       <label className="flex items-center gap-3 text-sm">
         <span className="w-28 text-ui-fg-subtle">Quantity</span>
-        <input
-          type="number"
+        <NumberInput
           min={1}
           step={1}
           value={quantity}
-          onChange={(e) => setQuantity(Math.max(1, Number(e.target.value) || 1))}
+          onCommit={(n) => setQuantity(Math.floor(n))}
           className="w-28 rounded-md border border-ui-border-base px-3 py-2"
         />
       </label>

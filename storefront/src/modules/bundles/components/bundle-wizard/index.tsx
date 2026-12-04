@@ -1,5 +1,6 @@
 "use client"
 
+import NumberInput from "@modules/common/components/number-input"
 import { useParams, useRouter } from "next/navigation"
 import { useCallback, useEffect, useMemo, useState } from "react"
 import { addBundleToCartSafe, retrieveCart } from "@lib/data/cart"
@@ -548,13 +549,12 @@ function OverviewStep({
             >
               −
             </button>
-            <input
-              type="number"
+            <NumberInput
               min={1}
+              step={1}
               value={multiplier}
-              onChange={(e) =>
-                onMultiplierChange(Math.max(1, parseInt(e.target.value) || 1))
-              }
+              onCommit={(n) => onMultiplierChange(Math.floor(n))}
+              aria-label="How many sets"
               className="w-16 rounded-md border border-ui-border-base bg-ui-bg-base px-3 py-1.5 text-center text-sm text-ui-fg-base"
             />
             <button

@@ -9,6 +9,7 @@ import {
   openStudio,
   prepareContext,
   PUBLISHABLE_KEY,
+  studioCanvas,
   studioObjects,
   submitDesign,
   uploadArtwork,
@@ -35,6 +36,23 @@ test("low-res artwork opens the DPI pop-up with both fixes", async ({ page }) =>
   await expect(dialog.getByRole("button", { name: /Add vectorization/ })).toBeVisible()
   await dialog.getByRole("button", { name: "Close" }).click()
   await expect(dialog).toBeHidden()
+})
+
+// Bug 28 Nov 2026: at 916 px wide, new text came in wider than the garment and priced as Oversize.
+test("new text fits inside the print area", async ({ page }) => {
+  await page.setViewportSize({ width: 916, height: 1000 })
+  await openStudio(page)
+  await openArtworkStep(page)
+  await page.getByPlaceholder("Your text").fill("PORTAL TEST LONG LINE OF TEXT")
+  await page.getByRole("button", { name: "Add text to design" }).click()
+  await expect.poll(async () => (await studioObjects(page)).length).toBe(1)
+  const { width } = await studioCanvas(page)
+  // The oversize area is 68% of the canvas width (print-geometry.ts); every smaller size is narrower.
+  expect((await studioObjects(page))[0].scene.width).toBeLessThanOrEqual(width * 0.68)
+
+  // The new text stays selected, so the box now edits it: a longer line must not grow it past the size.
+  await page.getByPlaceholder("Your text").fill("PORTAL TEST AN EVEN LONGER LINE OF TEXT FOR THE FRONT")
+  await expect.poll(async () => (await studioObjects(page))[0].scene.width).toBeLessThanOrEqual(width * 0.68)
 })
 
 test("text tool adds text that prints", async ({ page, context }) => {

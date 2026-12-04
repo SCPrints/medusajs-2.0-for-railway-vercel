@@ -1,5 +1,6 @@
 "use client"
 
+import NumberInput from "@modules/common/components/number-input"
 import { useCallback, useEffect, useState } from "react"
 import { useParams, usePathname } from "next/navigation"
 
@@ -230,14 +231,13 @@ export default function HelpPortal({ cancelled = false }: { cancelled?: boolean 
           <div className="flex flex-wrap gap-2">
             <input className={`${FIELD} flex-1`} placeholder="Size now" value={fromSize} maxLength={40} onChange={(e) => setFromSize(e.target.value)} />
             <input className={`${FIELD} flex-1`} placeholder="Size you want" value={toSize} maxLength={40} onChange={(e) => setToSize(e.target.value)} />
-            <input
+            <NumberInput
               className={`${FIELD} w-24`}
-              type="number"
               min={1}
               max={data.lines.find((l) => l.id === lineId)?.quantity ?? 1}
               value={qty}
               aria-label="How many"
-              onChange={(e) => setQty(Math.max(1, Number(e.target.value) || 1))}
+              onCommit={setQty}
             />
           </div>
           <textarea className={FIELD} rows={2} maxLength={1000} placeholder="Anything else? (optional)" value={note} onChange={(e) => setNote(e.target.value)} />

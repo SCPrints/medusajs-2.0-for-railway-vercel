@@ -463,7 +463,7 @@ export default function RangeOrderForm({
                               aria-label={`Colour for ${item.name}`}
                               className="mt-1 min-h-11 max-w-full rounded-md border border-ui-border-base bg-white px-2 text-xs"
                             >
-                              {item.colours.map((c) => (
+                              {[...item.colours].sort((a, b) => a.localeCompare(b)).map((c) => (
                                 <option key={c} value={c}>
                                   {c}
                                 </option>

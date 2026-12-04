@@ -1,6 +1,7 @@
 "use client"
 
 import ArtworkCheckBadge from "./artwork-check-badge"
+import { loadStudioFontSheet } from "../lib/studio-fonts"
 import { ChangeEvent, memo, useEffect, useRef, useState } from "react"
 import { createPortal } from "react-dom"
 
@@ -31,9 +32,6 @@ const TEXT_COLOR_SWATCHES = [
   "#22c55e", // green
 ]
 
-const GOOGLE_FONTS_HREF =
-  "https://fonts.googleapis.com/css2?family=Inter:wght@400;700&family=Oswald:wght@400;700&family=Bebas+Neue&family=Anton&family=Playfair+Display:wght@400;700&family=Pacifico&display=swap"
-const GOOGLE_FONTS_LINK_ID = "scp-customizer-text-fonts"
 
 type InputPanelProps = {
   onUploadFile: (file: File) => Promise<void>
@@ -171,13 +169,7 @@ function InputPanel({
   // actually render the chosen family. Idempotent — re-mounting InputPanel
   // doesn't duplicate the <link>.
   useEffect(() => {
-    if (typeof document === "undefined") return
-    if (document.getElementById(GOOGLE_FONTS_LINK_ID)) return
-    const link = document.createElement("link")
-    link.id = GOOGLE_FONTS_LINK_ID
-    link.rel = "stylesheet"
-    link.href = GOOGLE_FONTS_HREF
-    document.head.appendChild(link)
+    void loadStudioFontSheet()
   }, [])
 
   const handleAddTextClick = async () => {
@@ -192,6 +184,8 @@ function InputPanel({
       // system fonts (Arial) and for already-loaded webfonts.
       if (typeof document !== "undefined" && (document as any).fonts?.load) {
         try {
+          // The stylesheet must have arrived first, or fonts.load finds no such font and resolves at once.
+          await loadStudioFontSheet()
           await (document as any).fonts.load(`16px "${fontFamily}"`)
         } catch {
           // Non-fatal — fall through and let Fabric draw with whatever's

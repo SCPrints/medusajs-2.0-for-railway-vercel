@@ -1,5 +1,6 @@
 "use client"
 
+import NumberInput from "@modules/common/components/number-input"
 import React, { useEffect, useMemo, useState } from "react"
 import { calculatePrice, PRICE_LEVELS, RETAIL_CONFIG } from "../lib/pricing"
 import { calculateLetteringStitches, FONTS } from "../lib/lettering"
@@ -509,23 +510,21 @@ const ArtworkEstimateBlock: React.FC<{
         <div className="mt-3 grid grid-cols-2 gap-3">
           <label className="flex flex-col gap-1 text-sm min-w-0">
             <span className="text-ui-fg-subtle">Width (mm)</span>
-            <input
-              type="number"
+            <NumberInput
               min={1}
               step={1}
               value={widthMm}
-              onChange={(e) => setWidthMm(Math.max(1, Number(e.target.value) || 0))}
+              onCommit={setWidthMm}
               className="w-full rounded-md border border-ui-border-base px-2 py-1.5"
             />
           </label>
           <label className="flex flex-col gap-1 text-sm min-w-0">
             <span className="text-ui-fg-subtle">Height (mm)</span>
-            <input
-              type="number"
+            <NumberInput
               min={1}
               step={1}
               value={heightMm}
-              onChange={(e) => setHeightMm(Math.max(1, Number(e.target.value) || 0))}
+              onCommit={setHeightMm}
               className="w-full rounded-md border border-ui-border-base px-2 py-1.5"
             />
           </label>

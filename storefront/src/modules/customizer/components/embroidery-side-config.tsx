@@ -1,5 +1,6 @@
 "use client"
 
+import NumberInput from "@modules/common/components/number-input"
 import React, { useState } from "react"
 import type {
   EmbroideryConfig,
@@ -146,32 +147,26 @@ const EmbroiderySideConfig: React.FC<Props> = ({
       <div className="grid grid-cols-2 gap-2">
         <label className="flex flex-col gap-1 text-xs">
           <span className="text-ui-fg-subtle">Width (mm)</span>
-          <input
-            type="number"
+          <NumberInput className="min-h-11 rounded-md border border-ui-border-base px-2 py-1.5 text-sm small:min-h-0"
+            value={widthMm}
             min={1}
             max={300}
-            value={widthMm}
-            onChange={(e) => {
-              const v = Math.max(1, Number(e.target.value) || 0)
+            onCommit={(v) => {
               setWidthMm(v)
               commit({ widthMm: v })
             }}
-            className="rounded-md border border-ui-border-base px-2 py-1.5 text-sm"
           />
         </label>
         <label className="flex flex-col gap-1 text-xs">
           <span className="text-ui-fg-subtle">Height (mm)</span>
-          <input
-            type="number"
+          <NumberInput className="min-h-11 rounded-md border border-ui-border-base px-2 py-1.5 text-sm small:min-h-0"
+            value={heightMm}
             min={1}
             max={300}
-            value={heightMm}
-            onChange={(e) => {
-              const v = Math.max(1, Number(e.target.value) || 0)
+            onCommit={(v) => {
               setHeightMm(v)
               commit({ heightMm: v })
             }}
-            className="rounded-md border border-ui-border-base px-2 py-1.5 text-sm"
           />
         </label>
       </div>
@@ -199,17 +194,14 @@ const EmbroiderySideConfig: React.FC<Props> = ({
 
       <label className="flex flex-col gap-1 text-xs">
         <span className="text-ui-fg-subtle">Stitch count</span>
-        <input
-          type="number"
+        <NumberInput className="min-h-11 rounded-md border border-ui-border-base px-2 py-1.5 text-sm small:min-h-0"
+          value={stitchCount}
           min={100}
           step={100}
-          value={stitchCount}
-          onChange={(e) => {
-            const v = Math.max(0, Number(e.target.value) || 0)
+          onCommit={(v) => {
             setStitchCount(v)
             commit({ stitchCount: v })
           }}
-          className="rounded-md border border-ui-border-base px-2 py-1.5 text-sm"
         />
       </label>
 

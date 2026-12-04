@@ -154,6 +154,7 @@ import {
   savedCanvasSize,
   scaleFactorForCm,
 } from "@modules/customizer/lib/print-geometry"
+import { loadFontsForObjects } from "@modules/customizer/lib/studio-fonts"
 import {
   getSourceWidthPx,
   getSourceHeightPx,
@@ -1988,6 +1989,8 @@ export default function CustomizerTemplate({
     if (patch.fontFamily !== undefined) active.set({ fontFamily: patch.fontFamily })
     if (patch.letterSpacing !== undefined) active.set({ charSpacing: patch.letterSpacing })
     active.setCoords?.()
+    // Longer text / wider font grows the layer: run the same size cap as a drag-resize.
+    canvas.fire("object:scaling", { target: active })
     canvas.requestRenderAll()
     saveCurrentSide()
     setSelectedTextSnapshot((prev) =>
@@ -3210,6 +3213,8 @@ export default function CustomizerTemplate({
       // which would blank the side (order #4). No-op for already-public /
       // data: / supplier-CDN srcs.
       const objects = rewriteArtworkSrcs(sideLayoutsRef.current[side] ?? [])
+      // Saved text is drawn once: its font must be loaded first or it comes back in serif.
+      await loadFontsForObjects(objects as any[])
       const json = {
         version: "7.0.0",
         objects,
@@ -3528,6 +3533,8 @@ export default function CustomizerTemplate({
     canvas.on("object:rotating", (event: any) => {
       clampObjectToBounds(event.target)
     })
+    // Typing straight onto the canvas grows the text too: same size cap.
+    canvas.on("text:changed", (event: any) => canvas.fire("object:scaling", { target: event.target }))
     canvas.on("object:modified", syncHandlers)
     canvas.on("object:added", syncHandlers)
     canvas.on("object:removed", syncHandlers)
@@ -4014,6 +4021,15 @@ export default function CustomizerTemplate({
       fontSize: 42,
       customizerLabel: "Text",
     })
+    // 42px is fixed in canvas px, so on a narrow (phone) canvas it came out wider
+    // than the garment and priced as Oversize. Shrink it into the chosen print
+    // area, like uploads; never enlarge it.
+    const fit = Math.min(
+      1,
+      (printArea.width * 0.96) / (textObject.width || 1),
+      (printArea.height * 0.96) / (textObject.height || 1)
+    )
+    textObject.set({ scaleX: fit, scaleY: fit })
     addCanvasObject(textObject)
   }
 
