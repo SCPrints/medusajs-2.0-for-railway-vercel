@@ -29,7 +29,7 @@ pnpm build:next           # alias for `next build`
 pnpm lint                 # ESLint (eslint.config.mjs: Next's rules minus style + React Compiler rules)
 pnpm test                 # run all Jest tests
 pnpm test -- --testPathPattern=src/modules/customizer/lib/dpi  # single test file
-pnpm test-e2e             # Playwright E2E tests
+pnpm test-studio          # Playwright browser journeys (Studio + portal), against the live site
 ```
 
 ### Repo root
@@ -1702,7 +1702,7 @@ These routes exist but aren't linked from the main nav. Some are intentional lan
 - **Backend**: `cd backend && pnpm test` — Jest with `@swc/jest`. Existing tests in `src/services/customizer-render/__tests__/` and `src/lib/__tests__/`.
 - **Storefront**: `cd storefront && pnpm test` — Jest with `@swc/jest`. Test files colocated as `*.spec.ts` next to source.
 - **Sync checks**: `pnpm check-sync` runs all four — `check-production-stage-sync`, `check-customer-tiers-sync`, `check-dtf-pricing-sync`, `check-embroidery-pricing-sync`. Wire into CI to catch hand-mirror drift.
-- **E2E**: `cd storefront && pnpm test-e2e` — Playwright.
+- **E2E**: `cd storefront && pnpm test-studio` — Playwright journeys in `e2e-studio/` (the Medusa starter suite in `e2e/` was deleted 5 Dec 2026: it could not run).
 - **Portal checks**: `pnpm test:portal` (repo root) — 438 API checks of the organisation portal (members, tiers, range, on-account checkout, cost centres, POs, approvals, held stock, allowances, group orders, team stores, passwords) against a throwaway copy: embedded Postgres + a local backend with every live key blanked ([scripts/portal-e2e/](scripts/portal-e2e/), ~8 min, stops if port 9000 is busy). **Run it before every backend deploy that touches portal code, and add a check with every portal bug fix.** When behaviour changes on purpose, change the check in the same commit: four had gone stale within three days.
 - **Portal browser journey**: [storefront/e2e-studio/portal.spec.ts](storefront/e2e-studio/portal.spec.ts) runs with the Studio journeys (every deploy + nightly): sign in → organisation → Our range → cart → checkout up to Review. It never places the order. Needs GitHub secrets `PORTAL_TEST_EMAIL` / `PORTAL_TEST_PASSWORD` (skips without them) and the permanent test organisation "SC Prints Portal Test" (on account, one saved address, one range design): never delete it.
 - **Portal errors**: the nightly site check ([scripts/site-check/errors.mjs](scripts/site-check/errors.mjs)) fails, and so emails, when PostHog records an error, rage click or stalled page on `/account`, `/checkout` or `/allowance`.

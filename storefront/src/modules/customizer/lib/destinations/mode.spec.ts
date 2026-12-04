@@ -1,9 +1,11 @@
 import {
   attachesToQuoteGroup,
   blocksSupacolourAddBelowMinimum,
+  capsArtworkSize,
   enforcesScreenMinimum,
   overStitchCapAction,
   readDestination,
+  requiresStitchCount,
   savesDesignOnly,
   submitLabels,
   usesStaffEditor,
@@ -95,7 +97,6 @@ describe("rules", () => {
 })
 
 describe("staff mockup limits", () => {
-  const { capsArtworkSize, requiresStitchCount } = require("./mode")
   const quote = { kind: "quote", quoteId: "q", qsig: "s", groupId: null, seed: null }
   it("lets staff size artwork freely and save embroidery without a stitch count", () => {
     expect(capsArtworkSize(quote)).toBe(false)

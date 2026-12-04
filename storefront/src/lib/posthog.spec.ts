@@ -2,6 +2,7 @@
 describe("posthog wrapper", () => {
   const load = () => {
     jest.resetModules()
+    // eslint-disable-next-line @typescript-eslint/no-require-imports -- must re-load after jest.resetModules()
     return require("./posthog") as typeof import("./posthog")
   }
   const sdk = () => ({ capture: jest.fn(), identify: jest.fn() })
