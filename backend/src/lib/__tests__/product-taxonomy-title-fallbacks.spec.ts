@@ -311,6 +311,8 @@ describe("short sleeve is sleeve length, not Shorts", () => {
     ["HiVis Two Tone Cool Breathe Polo Shirt, Short Sleeve", "Polos"],
     ["Traditional Chef Jacket - Short Sleeve", "Jackets"],
     ["Taslon Shorts", "Shorts"],
+    ["Mens Twin Flap Pocket Cotton Chambray - Short Sleeve", "Shirts"],
+    ["Chambray Bib Apron", "Aprons"],
   ])("%s → %s", (title, type) => {
     expect(applyTitleFallbacks({ productType: null, tags: [] }, title, []).productType).toBe(type)
   })

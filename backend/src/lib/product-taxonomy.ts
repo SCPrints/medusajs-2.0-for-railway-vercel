@@ -107,6 +107,8 @@ export const PRODUCT_TYPE_ALIASES: Record<string, string> = {
   "shirting and tops": "Shirts",
   "blouse": "Shirts",
   "blouses": "Shirts",
+  // A fabric, but a title ending in it is a shirt ("Cotton Chambray - Short Sleeve").
+  "chambray": "Shirts",
   // Healthcare uniforms — Biz Care territory. These canonical types
   // route to the `healthcare-*` audience subs (scrub-tops / scrub-pants /
   // tunics / lab-coats / cardigans). Generic "scrubs" defaults to tops.
