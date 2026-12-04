@@ -319,6 +319,12 @@ describe("short sleeve is sleeve length, not Shorts", () => {
     expect(classifyFashionBizProduct({ slug: "p9000", tags: ["Short Sleeve", "Polos"] } as any).productType).toBe("Polos")
   })
 
+  it("FashionBiz 'shirts and polos' category defers to a tag naming one garment", () => {
+    const tags = ["short sleeve", "industrial", "shirts and polos", "syzmik-shirts"]
+    expect(classifyFashionBizProduct({ slug: "zw115", tags } as any).productType).toBe("Shirts")
+    expect(classifyFashionBizProduct({ slug: "x", tags: ["shirts and polos"] } as any).productType).toBe("Polos")
+  })
+
   it("spots products already typed Shorts this way", () => {
     expect(isShortSleeveMistype("Shorts", "Mens Oceana Short Sleeve Polo")).toBe(true)
     expect(isShortSleeveMistype("Shorts", "Cargo Shorts - short sleeve shirt sold separately")).toBe(false)

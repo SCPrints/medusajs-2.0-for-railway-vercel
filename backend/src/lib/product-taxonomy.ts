@@ -991,7 +991,10 @@ export function classifyFashionBizProduct(
 
   const sleeveDescriptor = /^(short|long|3\/4)\s+sleeve(s)?$/i
   let productType: string | null = null
-  outer: for (const t of rawTags) {
+  // A tag naming two garments ("shirts and polos") is a category, not the
+  // garment: used only when no other tag names one.
+  let mixedCategoryType: string | null = null
+  for (const t of rawTags) {
     if (!t?.trim()) continue
     const key = t.trim().toLowerCase()
     // "Short Sleeve" is sleeve length; its "short" token would read as Shorts.
@@ -1000,16 +1003,22 @@ export function classifyFashionBizProduct(
       productType = PRODUCT_TYPE_ALIASES[key]
       break
     }
-    // Token-based fallback: handles "syzmik-shirts", "clearance tees",
-    // "shirts and polos", "work-shirts-and-polos", etc.
+    // Token-based fallback: handles "syzmik-shirts", "clearance tees", etc.
     // Right to left: the garment is the last word ("short sleeve polos" → Polos).
-    for (const token of key.split(/[\s\-_]+/).reverse()) {
-      if (token && token in PRODUCT_TYPE_ALIASES) {
-        productType = PRODUCT_TYPE_ALIASES[token]
-        break outer
-      }
+    const types = key
+      .split(/[\s\-_]+/)
+      .reverse()
+      .filter((token) => token && token in PRODUCT_TYPE_ALIASES)
+      .map((token) => PRODUCT_TYPE_ALIASES[token])
+    if (!types.length) continue
+    if (new Set(types).size > 1) {
+      mixedCategoryType ??= types[0]
+      continue
     }
+    productType = types[0]
+    break
   }
+  productType ??= mixedCategoryType
 
   if (!productType && rawTags.length > 0) {
     unknownLog?.push(
