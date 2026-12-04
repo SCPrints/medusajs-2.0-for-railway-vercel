@@ -25,7 +25,7 @@ export default function BrandHeroVideo({ src, poster }: Props) {
 
   if (reduceMotion) {
     if (!poster) return null
-    // eslint-disable-next-line @next/next/no-img-element
+     
     return (
       <img
         src={poster}

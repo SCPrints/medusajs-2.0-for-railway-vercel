@@ -4,7 +4,7 @@ import { cache } from "react"
 
 import { sdk } from "@lib/config"
 import { getTierBySlug, type Tier } from "../customer-tiers"
-import { authedNextHeaders, awaitedAuthHeaders } from "./sdk-helpers"
+import { authedNextHeaders } from "./sdk-helpers"
 import { getAuthHeaders } from "./cookies"
 
 /**

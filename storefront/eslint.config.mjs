@@ -16,7 +16,12 @@ export default [
       "react-hooks/immutability": "off",
       "react-hooks/static-components": "off",
       "react-hooks/purity": "off",
+      // A leading underscore, a caught error or a key dropped by `{ a: _a, ...rest }` is unused on purpose.
+      "@typescript-eslint/no-unused-vars": [
+        "warn",
+        { argsIgnorePattern: "^_", varsIgnorePattern: "^_", caughtErrors: "none", ignoreRestSiblings: true },
+      ],
     },
   },
-  { ignores: [".next/**", "node_modules/**", "public/**", "e2e/**"] },
+  { ignores: [".next/**", "node_modules/**", "public/**"] },
 ]

@@ -60,7 +60,7 @@ function assertLineItemsLookHealthy(cart: unknown, source: string) {
   }
 
   if (broken.length) {
-    // eslint-disable-next-line no-console
+     
     console.error(
       `[cart-health] ${source} returned ${broken.length}/${items.length} line items missing critical fields. ` +
         `Cart will render as $0.00 / empty quantity / Cart (0). ` +
@@ -494,7 +494,7 @@ async function recomputeScpCart(
     return true
   } catch (error) {
     // Recompute is value-add — never let it crash the calling action.
-    // eslint-disable-next-line no-console
+     
     console.warn("scp-recompute failed (non-fatal):", error)
     return false
   }
@@ -1059,7 +1059,7 @@ export async function enrichLineItems(
     const sizeInMb = sizeInBytes / (1024 * 1024)
 
     if (sizeInMb > 5) {
-      // eslint-disable-next-line no-console
+       
       console.warn(
         `[cart-serialization-warning] enrichLineItems returned ${lineItems.length} items ` +
           `serializing to ${sizeInMb.toFixed(2)}MB (threshold: 5MB). ` +

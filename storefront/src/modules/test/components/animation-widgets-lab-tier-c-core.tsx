@@ -7,7 +7,7 @@ import {
   useMotionValue,
   useSpring,
 } from "framer-motion"
-import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react"
+import { useEffect, useId, useMemo, useRef, useState } from "react"
 import { useInView } from "react-intersection-observer"
 
 const WORDS = ["fast", "beautiful", "scalable", "reliable"]

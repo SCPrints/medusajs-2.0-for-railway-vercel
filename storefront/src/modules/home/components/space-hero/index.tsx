@@ -1,7 +1,7 @@
 "use client"
 
 import React, { useEffect, useRef, useCallback } from "react"
-import { BG, COMET_HEAD, COMET_TRAIL, NEBULA, STAR_BRIGHT, STAR_DIM, type StarLayer, type Twinkler, buildStarfield, drawPlanetGlow, hexToRgb, paintStarsFrame, setupStarsCanvasSize } from "./starfield"
+import { BG, COMET_HEAD, COMET_TRAIL, type StarLayer, type Twinkler, buildStarfield, drawPlanetGlow, hexToRgb, paintStarsFrame, setupStarsCanvasSize } from "./starfield"
 
 // ─── Planet definitions ──────────────────────────────────────────────────────
 type PlanetType = "terran" | "arid" | "gas" | "ice" | "lava" | "neon"

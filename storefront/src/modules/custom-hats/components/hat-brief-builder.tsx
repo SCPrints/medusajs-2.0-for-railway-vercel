@@ -12,7 +12,6 @@ import {
   METHOD_LABEL,
   PATCH_ATTACHMENTS,
   TRIM_OPTIONS,
-  TRIM_LABEL,
 } from "../data"
 import { HONEYPOT_FIELD, HoneypotField } from "@modules/common/components/honeypot-field"
 

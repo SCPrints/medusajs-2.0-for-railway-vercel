@@ -7,7 +7,6 @@
 import {
   ALIEN_COLS,
   ALIEN_ROWS,
-  BARRIER_COUNT,
   BARRIER_GRID_H,
   BARRIER_GRID_W,
 } from "./constants"

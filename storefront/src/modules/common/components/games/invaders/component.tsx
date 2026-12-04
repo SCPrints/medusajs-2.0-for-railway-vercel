@@ -10,7 +10,7 @@
  * Score / Wave / Lives + a Restart / Play-again button.
  */
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react"
+import { useCallback, useEffect, useRef, useState } from "react"
 
 import type { GameComponentProps } from "../types"
 
@@ -22,7 +22,6 @@ import {
   LOGICAL_H,
   LOGICAL_W,
   PLAYER_RGB,
-  SHAKE_DECAY,
 } from "./constants"
 import type { GameEvent } from "./events"
 import { createInvadersInput } from "./input"
@@ -256,7 +255,7 @@ export default function InvadersInternal({
    * are stable. `reduceMotion` lives in a ref-equivalent path: re-running
    * on its change would tear down the loop, but we want a smooth toggle.
    * Read it from a ref instead. */
-  // eslint-disable-next-line react-hooks/exhaustive-deps
+   
   }, [])
 
   /** Restart on R-key edge in game-over state. */

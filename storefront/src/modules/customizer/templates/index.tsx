@@ -41,7 +41,7 @@ import {
 } from "@modules/customizer/lib/artifact-url"
 import { resolveGarmentImageUrlForCustomizerRender } from "@modules/customizer/lib/garment-url-for-render"
 import { calculatePricing } from "@modules/customizer/lib/pricing"
-import { TIER_GROUP_NAME_PREFIX, type Tier } from "@lib/customer-tiers"
+import { type Tier } from "@lib/customer-tiers"
 import {
   DEFAULT_SCP_PRINT_SIZE_ID,
   SCP_A6_ONLY_SIDES,
@@ -171,16 +171,12 @@ import {
   variantHasConfiguredPrice,
   getSizeOption,
   getNonSizeOptions,
-  variantMatchesNonSizeOptions,
   uniqueSizesForVariant,
   variantBySizeForReference,
-  uniqueOptionValues,
   findVariantAfterOptionChange,
 } from "@modules/customizer/lib/variant-size-resolver"
-import OptionSelect from "@modules/products/components/product-actions/option-select"
 import { useProductOptionsOptional } from "@modules/products/context/product-options-context"
 import { useCustomizeModeOptional } from "@modules/products/context/customize-mode-context"
-import { sortApparelSizeLabels } from "@modules/products/lib/apparel-size-order"
 import {
   getColourGarmentImageUrls,
   getGarmentImageUrlForPrintSide,
@@ -1835,7 +1831,7 @@ export default function CustomizerTemplate({
         }),
     // sideLayoutsRef is a ref (always current); decoratedSides already bumps
     // on every canvas change via layoutVersion, so the artwork keys refresh.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+     
     [decoratedSides, sideDecorationMethods, sideEmbroideryConfigs]
   )
 
@@ -2419,7 +2415,7 @@ export default function CustomizerTemplate({
           // Diagnostic — surfaces hydration outcome so a future "design
           // didn't reload" bug shows up in the browser console instead of
           // requiring a remote-debug session.
-          // eslint-disable-next-line no-console
+           
           console.info(
             "[customizer] edit_group hydration",
             `lines=${trackedLineIds.length}`,
@@ -2432,7 +2428,7 @@ export default function CustomizerTemplate({
         }
       } catch (err) {
         if (typeof window !== "undefined") {
-          // eslint-disable-next-line no-console
+           
           console.warn("[customizer] edit_group hydration failed", err)
         }
         dropEditGroupParam()
@@ -3229,7 +3225,7 @@ export default function CustomizerTemplate({
         await (canvas as any).loadFromJSON(json, fitImageToSource)
       } catch (err) {
         if (typeof window !== "undefined") {
-          // eslint-disable-next-line no-console
+           
           console.warn(
             `[customizer] loadFromJSON failed for side="${side}" (likely an image URL is broken). Falling back to per-object load.`,
             err
@@ -4819,7 +4815,7 @@ export default function CustomizerTemplate({
     // Intentionally run once on mount. The aggregate doesn't change while
     // the customizer is open — only on add-to-cart, which already invokes
     // refreshAggregatedCartQuantity() inline below.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+     
   }, [])
 
   /**
@@ -5961,7 +5957,7 @@ export default function CustomizerTemplate({
       // when the surfaced inline message is something generic like
       // "An unknown error occurred." (which is what the Medusa framework
       // returns for unhandled errors in route handlers).
-      // eslint-disable-next-line no-console
+       
       console.error("addCustomizedToCart failed", error)
       const baseMessage = error instanceof Error ? error.message : "Could not add customized product."
       // The generic Medusa framework default isn't actionable. Replace

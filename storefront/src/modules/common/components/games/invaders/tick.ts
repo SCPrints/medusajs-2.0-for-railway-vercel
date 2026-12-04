@@ -54,9 +54,9 @@ import {
   WAVE_CARD_IN_FRAMES,
   WAVE_CARD_OUT_FRAMES,
 } from "./constants"
-import type { EventSink, GameEvent } from "./events"
+import type { EventSink } from "./events"
 import { formationBounds, randInt, resetForWave } from "./state"
-import type { Bullet, GameState } from "./types"
+import type { GameState } from "./types"
 
 /** Input snapshot passed in each frame. */
 export type InputState = {

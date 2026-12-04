@@ -28,7 +28,7 @@ class PdpCustomizerBoundary extends React.Component<Props, State> {
     // Surface to the browser console so it shows up in Vercel runtime logs and
     // in the user's devtools — the inline message also exposes details for
     // diagnosis on production.
-    // eslint-disable-next-line no-console
+     
     console.error("PDP customizer crashed:", error, info)
   }
 

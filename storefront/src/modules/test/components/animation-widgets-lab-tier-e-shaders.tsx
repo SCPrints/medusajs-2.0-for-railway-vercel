@@ -31,7 +31,7 @@ function compile(gl: WebGLRenderingContext, type: number, source: string) {
   gl.shaderSource(sh, source)
   gl.compileShader(sh)
   if (!gl.getShaderParameter(sh, gl.COMPILE_STATUS)) {
-    // eslint-disable-next-line no-console
+     
     console.warn("[lab-tier-e] shader compile error", gl.getShaderInfoLog(sh))
     gl.deleteShader(sh)
     return null
@@ -53,7 +53,7 @@ function createProgram(gl: WebGLRenderingContext, frag: string) {
   gl.attachShader(prog, f)
   gl.linkProgram(prog)
   if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) {
-    // eslint-disable-next-line no-console
+     
     console.warn("[lab-tier-e] program link error", gl.getProgramInfoLog(prog))
     return null
   }
