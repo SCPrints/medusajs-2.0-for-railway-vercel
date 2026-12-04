@@ -21,6 +21,7 @@ import {
   handleForProduct,
   renderDescription,
   titleCase,
+  isFashionBizClearance,
 } from "../../modules/fashionbiz/mapping"
 import {
   ladderToTierMinor,
@@ -34,6 +35,7 @@ import {
   applyTaxonomyToProducts,
   linkProductsToBrand,
   seedInventoryLevels,
+  createKeepingGood,
 } from "../../lib/supplier-import-pipeline"
 
 const PRICE_CURRENCY_CODE = "aud"
@@ -140,7 +142,7 @@ export async function importFashionBizStyles(
       // it can't be bypassed by direct API calls. The catalog endpoint hides
       // them by default; surfacing via include_discontinued is for visibility
       // only, not for actually importing them.
-      if ((product.sales_status ?? "").toString().trim().toLowerCase() === "clearance") {
+      if (isFashionBizClearance(product)) {
         errors.push({
           slug,
           error: "Skipped: supplier has flagged this style as clearance (run-out stock)",
@@ -182,7 +184,7 @@ export async function importFashionBizStyles(
       for (const c of colours) {
         colourNames.add(c.name)
         for (const s of c.sizes ?? []) {
-          if (s.size) sizes.add(s.size)
+          if (s.size?.trim()) sizes.add(s.size)
         }
       }
       const hasSize = sizes.size > 0
@@ -202,7 +204,8 @@ export async function importFashionBizStyles(
       const seenSkus = new Set<string>()
       for (const colour of colours) {
         for (const size of colour.sizes ?? []) {
-          if (!size.sku || seenSkus.has(size.sku)) continue
+          // A blank size (S522ML, Dec 2026) has no Size option value, so Medusa refuses the whole product.
+          if (!size.sku || seenSkus.has(size.sku) || (hasSize && !size.size?.trim())) continue
           seenSkus.add(size.sku)
 
           const variantOptions: Record<string, string> = {}
@@ -290,10 +293,15 @@ export async function importFashionBizStyles(
   }
 
   // Create products
-  const { result } = await createProductsWorkflow(scope).run({
-    input: { products: contexts.map((c) => c.payload) },
-  })
-  const createdProducts = (result as any[]) ?? []
+  const { created: createdProducts, failed } = await createKeepingGood(
+    contexts.map((c) => c.payload),
+    async (batch) => {
+      const { result } = await createProductsWorkflow(scope).run({ input: { products: batch } })
+      return (result as any[]) ?? []
+    }
+  )
+  const failedHandles = new Set(failed.map((f) => f.handle))
+  for (const f of failed) errors.push({ slug: contexts.find((c) => c.payload.handle === f.handle)?.slug ?? f.handle, error: f.error })
 
   if (brandEntity) {
     await linkProductsToBrand(scope, createdProducts, brandEntity.id)
@@ -372,7 +380,7 @@ export async function importFashionBizStyles(
   }
 
   for (const ctx of contexts) {
-    imported.push(ctx.slug)
+    if (!failedHandles.has(ctx.payload.handle)) imported.push(ctx.slug)
   }
 
   return { imported, skipped, errors }

@@ -1,5 +1,6 @@
 import { FashionBizClient } from "../client"
 import {
+  isFashionBizClearance,
   collectImageUrls,
   handleForProduct,
   renderDescription,
@@ -241,5 +242,14 @@ describe("FashionBizClient.encodeColourForStock", () => {
 
   it("handles plain names unchanged", () => {
     expect(FashionBizClient.encodeColourForStock("Cyan")).toBe("Cyan")
+  })
+})
+
+describe("isFashionBizClearance", () => {
+  it("reads the slug now the list has no sales_status", () => {
+    expect(isFashionBizClearance({ slug: "p815ms-clearance" })).toBe(true)
+    expect(isFashionBizClearance({ slug: "p815ms" })).toBe(false)
+    expect(isFashionBizClearance({ slug: "p815ms", sales_status: "clearance" })).toBe(true)
+    expect(isFashionBizClearance({ slug: "p815ms", sales_status: "new style" })).toBe(false)
   })
 })

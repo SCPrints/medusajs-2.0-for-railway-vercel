@@ -36,6 +36,7 @@ import {
   applyTaxonomyToProducts,
   linkProductsToBrand,
   seedInventoryLevels,
+  createKeepingGood,
 } from "../../lib/supplier-import-pipeline"
 import { classifyLegendLifeProduct } from "../../lib/product-taxonomy"
 import { checkImageUrl } from "../image-audit/check"
@@ -164,19 +165,18 @@ export async function importLegendLifeStyles(
   const sourceByHandle = new Map(styles.map((s) => [handleFor(s.p), s.p]))
   for (let i = 0; i < styles.length; i += BATCH_SIZE) {
     const batch = styles.slice(i, i + BATCH_SIZE)
-    let created: any[]
-    try {
-      const { result: out } = await createProductsWorkflow(container).run({
-        input: {
-          products: batch.map((s) => buildProductPayload(s, live, costAdjustment, shippingProfile.id, salesChannel.id)),
-        },
-      })
-      created = (out as any[]) ?? []
-    } catch (err: any) {
-      for (const s of batch) result.errors.push({ code: s.p.styleCode, error: err?.message ?? String(err) })
-      logger.error(`Legend Life batch failed (${batch.map((s) => s.p.styleCode).join(",")}): ${err?.message ?? err}`)
-      continue
+    const { created, failed } = await createKeepingGood(
+      batch.map((s) => buildProductPayload(s, live, costAdjustment, shippingProfile.id, salesChannel.id)),
+      async (products) => {
+        const { result: out } = await createProductsWorkflow(container).run({ input: { products } })
+        return (out as any[]) ?? []
+      }
+    )
+    for (const f of failed) {
+      result.errors.push({ code: sourceByHandle.get(f.handle)?.styleCode ?? f.handle, error: f.error })
+      logger.error(`Legend Life ${f.handle} failed: ${f.error}`)
     }
+    if (!created.length) continue
 
     for (const [name, id] of Object.entries(brandIds)) {
       const mine = created.filter((p) => {

@@ -340,7 +340,7 @@ export default async function importAsColourFromApi({ container, args }: ExecArg
       return {
         title: variantTitle,
         sku: v.sku,
-        barcode: v.GTIN12 ?? undefined,
+        barcode: v.GTIN12 || undefined, // "" is not "no barcode": a second "" breaks the unique barcode index
         weight,
         manage_inventory: true,
         allow_backorder: false,

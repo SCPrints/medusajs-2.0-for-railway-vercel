@@ -301,7 +301,7 @@ export default async function backfillAsColourVariants({ container }: ExecArgs) 
         product_id: dbProduct.id,
         title: variantTitle,
         sku: v.sku,
-        barcode: v.GTIN12 ?? undefined,
+        barcode: v.GTIN12 || undefined, // "" is not "no barcode": a second "" breaks the unique barcode index
         manage_inventory: true,
         allow_backorder: false,
         options: variantOptions,

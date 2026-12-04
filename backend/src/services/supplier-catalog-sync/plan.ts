@@ -91,3 +91,17 @@ export function planCatalogSync(feed: FeedItem[], ours: OurProduct[]): CatalogSy
 
   return { toAdd, toHide, hideBlockedReason }
 }
+
+/**
+ * A style can leave a supplier's list while their warehouse still sells it
+ * (Legend Life dropped every Stedman style from its list on 1 Dec 2026 with
+ * 500+ in stock). Those "not_listed" hides are held for staff instead.
+ * `stocked` = codes the supplier still shows stock for; discontinued flags always go.
+ */
+export function holdStillStocked<T extends { code: string | null; reason: HideReason }>(
+  toHide: T[],
+  stocked: Set<string>
+): { hide: T[]; held: T[] } {
+  const isStocked = (p: T) => p.reason === "not_listed" && !!p.code && stocked.has(p.code)
+  return { hide: toHide.filter((p) => !isStocked(p)), held: toHide.filter(isStocked) }
+}

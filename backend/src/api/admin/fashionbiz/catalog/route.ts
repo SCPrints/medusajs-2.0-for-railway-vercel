@@ -3,7 +3,7 @@ import { ContainerRegistrationKeys } from "@medusajs/framework/utils"
 import { FASHIONBIZ_MODULE } from "../../../../modules/fashionbiz"
 import FashionBizService from "../../../../modules/fashionbiz/service"
 import { FashionBizBrandSlug } from "../../../../modules/fashionbiz/types"
-import { handleForProduct } from "../../../../modules/fashionbiz/mapping"
+import { handleForProduct, isFashionBizClearance } from "../../../../modules/fashionbiz/mapping"
 
 const VALID_BRANDS = new Set<FashionBizBrandSlug>([
   "biz-collection",
@@ -122,7 +122,7 @@ export async function GET(req: MedusaRequest, res: MedusaResponse) {
   let discontinuedFilteredOut = 0
   if (!includeDiscontinued) {
     const before = rows.length
-    rows = rows.filter((r) => r.sales_status !== "clearance")
+    rows = rows.filter((r) => !isFashionBizClearance(r))
     discontinuedFilteredOut = before - rows.length
   }
 
@@ -158,7 +158,7 @@ export async function GET(req: MedusaRequest, res: MedusaResponse) {
     handle: handleForProduct(brand, r.slug),
     already_imported: existingHandles.has(handleForProduct(brand, r.slug)),
     sales_status: r.sales_status || null,
-    is_discontinued: r.sales_status === "clearance",
+    is_discontinued: isFashionBizClearance(r),
   }))
 
   return res.json({

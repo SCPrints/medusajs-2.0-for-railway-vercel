@@ -27,6 +27,7 @@ import {
   applyTaxonomyToProducts,
   linkProductsToBrand,
   seedInventoryLevels,
+  createKeepingGood,
 } from "../../lib/supplier-import-pipeline"
 import { titleCase } from "../../utils/string-case"
 import { asColourHandle } from "../../lib/ascolour-handle"
@@ -140,7 +141,7 @@ export async function importAsColourStyles(
 
   const toCreate: any[] = []
   const skuToInventory: { sku: string }[] = []
-  type Context = { styleCode: string }
+  type Context = { styleCode: string; handle: string }
   const contexts: Context[] = []
 
   for (const styleCode of styleCodes) {
@@ -216,7 +217,8 @@ export async function importAsColourStyles(
         }
       }
 
-      const productVariants = (variants as any[]).map((v) => {
+      // A variant missing its colour or size has no option value, so Medusa would refuse the whole product.
+      const productVariants = (variants as any[]).filter((v) => (!hasColour || v.colour) && (!hasSize || v.sizeCode)).map((v) => {
         const variantOptions: Record<string, string> = {}
         if (hasColour && v.colour) variantOptions["Colour"] = v.colour
         if (hasSize && v.sizeCode) variantOptions["Size"] = v.sizeCode
@@ -235,7 +237,7 @@ export async function importAsColourStyles(
         return {
           title: [v.colour, v.sizeCode].filter(Boolean).join(" / ") || v.name || v.sku,
           sku: v.sku,
-          barcode: v.GTIN12 ?? undefined,
+          barcode: v.GTIN12 || undefined, // "" is not "no barcode": a second "" breaks the unique barcode index
           manage_inventory: true,
           allow_backorder: false,
           options: variantOptions,
@@ -273,7 +275,7 @@ export async function importAsColourStyles(
         },
       })
 
-      contexts.push({ styleCode })
+      contexts.push({ styleCode, handle })
     } catch (err: any) {
       errors.push({ styleCode, error: err?.message ?? String(err) })
     }
@@ -284,10 +286,12 @@ export async function importAsColourStyles(
   }
 
   // Create products
-  const { result } = await createProductsWorkflow(scope).run({
-    input: { products: toCreate },
+  const { created: createdProducts, failed } = await createKeepingGood(toCreate, async (batch) => {
+    const { result } = await createProductsWorkflow(scope).run({ input: { products: batch } })
+    return (result as any[]) ?? []
   })
-  const createdProducts = (result as any[]) ?? []
+  const failedHandles = new Set(failed.map((f) => f.handle))
+  for (const f of failed) errors.push({ styleCode: contexts.find((c) => c.handle === f.handle)?.styleCode ?? f.handle, error: f.error })
 
   if (asColourBrand) {
     await linkProductsToBrand(scope, createdProducts, asColourBrand.id)
@@ -313,7 +317,7 @@ export async function importAsColourStyles(
   await applyShopCategoriesToProducts(scope, createdProducts, logger)
 
   for (const ctx of contexts) {
-    imported.push(ctx.styleCode)
+    if (!failedHandles.has(ctx.handle)) imported.push(ctx.styleCode)
   }
 
   // Seed inventory at the AS Colour Warehouse. Restricted to the SKUs we

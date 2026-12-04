@@ -216,3 +216,31 @@ export async function seedInventoryLevels(
   // the drift guard has nothing to judge and never fires here.
   return writeInventoryLevels(container, opts)
 }
+
+/**
+ * Creates the products in one batch; if the batch fails, tries each one alone,
+ * so one bad style can't block the rest. A failed workflow rolls back, so the
+ * retry starts clean. Dec 2026: one blank FashionBiz size and one empty AS
+ * Colour barcode stopped every nightly add for those suppliers for weeks.
+ */
+export async function createKeepingGood<T extends { handle: string }, R>(
+  products: T[],
+  create: (batch: T[]) => Promise<R[]>
+): Promise<{ created: R[]; failed: Array<{ handle: string; error: string }> }> {
+  const message = (err: any) => err?.message ?? String(err)
+  try {
+    return { created: await create(products), failed: [] }
+  } catch (err) {
+    if (products.length <= 1) return { created: [], failed: products.map((p) => ({ handle: p.handle, error: message(err) })) }
+  }
+  const created: R[] = []
+  const failed: Array<{ handle: string; error: string }> = []
+  for (const p of products) {
+    try {
+      created.push(...(await create([p])))
+    } catch (err) {
+      failed.push({ handle: p.handle, error: message(err) })
+    }
+  }
+  return { created, failed }
+}

@@ -1,4 +1,4 @@
-import { planCatalogSync, type FeedItem, type OurProduct } from "../plan"
+import { holdStillStocked, planCatalogSync, type FeedItem, type OurProduct } from "../plan"
 
 const feed = (code: string, extra: Partial<FeedItem> = {}): FeedItem => ({
   code,
@@ -96,5 +96,20 @@ describe("planCatalogSync", () => {
     expect(plan.toAdd).toEqual([])
     expect(plan.toHide).toEqual([])
     expect(plan.hideBlockedReason).toBeTruthy()
+  })
+})
+
+describe("holdStillStocked", () => {
+  it("holds unlisted styles that still have stock, hides the rest", () => {
+    const toHide = [
+      { ...ours("ST2000"), reason: "not_listed" as const },
+      { ...ours("ST3000"), reason: "not_listed" as const },
+      { ...ours("OLD1"), reason: "discontinued" as const },
+      { ...ours("X", { code: null }), reason: "not_listed" as const },
+    ]
+    const { hide, held } = holdStillStocked(toHide, new Set(["ST2000", "OLD1"]))
+    expect(held.map((p) => p.code)).toEqual(["ST2000"])
+    // A discontinued flag wins over stock; no code means we can't ask, so the normal rule applies.
+    expect(hide.map((p) => p.code)).toEqual(["ST3000", "OLD1", null])
   })
 })

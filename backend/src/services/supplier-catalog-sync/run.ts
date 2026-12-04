@@ -21,7 +21,7 @@ import type AsColourService from "../../modules/ascolour/service"
 import { FASHIONBIZ_MODULE } from "../../modules/fashionbiz"
 import type FashionBizService from "../../modules/fashionbiz/service"
 import type { FashionBizBrandSlug } from "../../modules/fashionbiz/types"
-import { handleForProduct as fbHandle } from "../../modules/fashionbiz/mapping"
+import { handleForProduct as fbHandle, isFashionBizClearance } from "../../modules/fashionbiz/mapping"
 import { AUSSIEPACIFIC_MODULE } from "../../modules/aussiepacific"
 import type AussiePacificService from "../../modules/aussiepacific/service"
 import { handleForProduct as apHandle } from "../../modules/aussiepacific/mapping"
@@ -41,10 +41,13 @@ import { importAussiePacificStyles } from "./aussiepacific-import"
 import { importLegendLifeStyles } from "./legendlife-import"
 import {
   fetchAllLegendLifeProducts,
+  fetchLegendLifePricingAndStock,
   handleFor as legendLifeHandle,
   legendLifeToken,
+  mapLimit,
+  stockBySkuFrom,
 } from "../../lib/legendlife-catalog"
-import { planCatalogSync, type FeedItem, type HideReason, type OurProduct } from "./plan"
+import { holdStillStocked, planCatalogSync, type FeedItem, type HideReason, type OurProduct } from "./plan"
 
 export type CatalogSyncMode = "off" | "report" | "apply"
 
@@ -92,6 +95,8 @@ type Supplier = {
    * broken", so its missing products are held, never hidden.
    */
   ourGroup?: (row: { handle: string; metadata: any }) => string | null
+  /** Of these codes, the ones the supplier still shows stock for (see holdStillStocked). */
+  stockedCodes?: (svc: any, codes: string[]) => Promise<Set<string>>
   importCodes: (container: MedusaContainer, svc: any, items: FeedItem[]) => Promise<{
     imported: string[]
     errors: Array<{ code: string; error: string }>
@@ -138,7 +143,7 @@ const SUPPLIERS: Supplier[] = [
             code: p.slug,
             handle: fbHandle(brand, p.slug),
             name: p.name,
-            discontinued: String(p.sales_status ?? "").trim().toLowerCase() === "clearance",
+            discontinued: isFashionBizClearance(p),
             group: brand,
           })
         }
@@ -191,6 +196,17 @@ const SUPPLIERS: Supplier[] = [
         discontinued: false,
       })),
     ourCode: (row) => row.metadata?.legendlife?.style_code ?? null,
+    stockedCodes: async (token: string, codes) => {
+      const found = await mapLimit(codes, 4, async (code) => {
+        try {
+          const stock = stockBySkuFrom(await fetchLegendLifePricingAndStock(code, token))
+          return [...stock.values()].some((n) => n > 0) ? code : null
+        } catch {
+          return code // can't tell: hold it, never hide on an API error
+        }
+      })
+      return new Set(found.filter((c): c is string => !!c))
+    },
     importCodes: async (container, token: string, items) => {
       const want = new Set(items.map((f) => f.code))
       const products = (await fetchAllLegendLifeProducts(token)).filter((p) => want.has(p.styleCode))
@@ -263,14 +279,21 @@ async function syncSupplier(
     emptyGroups.add(g)
     return true
   }
-  const hideNow = plan.toHide.filter(
+  const candidates = plan.toHide.filter(
     (p) => p.reason === "discontinued" || (!plan.hideBlockedReason && !inEmptyGroup(p))
   )
+  const unlisted = candidates.filter((p) => p.reason === "not_listed" && p.code).map((p) => p.code as string)
+  const stocked = s.stockedCodes && unlisted.length ? await s.stockedCodes(svc, unlisted) : new Set<string>()
+  const { hide: hideNow, held: stillStocked } = holdStillStocked(candidates, stocked)
   report.held = plan.toHide
     .filter((p) => !hideNow.includes(p))
     .map((p) => line({ ...p, code: p.code ?? "" }))
   if (emptyGroups.size && !report.hide_blocked_reason) {
     report.hide_blocked_reason = `${s.label}'s ${[...emptyGroups].join(", ")} list came back empty, so we can't tell if these were dropped. Not hidden. Check them on the supplier's site.`
+  }
+  if (stillStocked.length) {
+    const note = `${stillStocked.length} left ${s.label}'s list but still show stock, so they were not hidden. Ask ${s.label} whether they are discontinued.`
+    report.hide_blocked_reason = report.hide_blocked_reason ? `${report.hide_blocked_reason} ${note}` : note
   }
   if (mode === "apply") {
     const now = new Date().toISOString()

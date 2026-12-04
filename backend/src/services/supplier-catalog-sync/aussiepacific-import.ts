@@ -36,6 +36,7 @@ import {
   applyTaxonomyToProducts,
   linkProductsToBrand,
   seedInventoryLevels,
+  createKeepingGood,
 } from "../../lib/supplier-import-pipeline"
 
 const PRICE_CURRENCY_CODE = "aud"
@@ -145,9 +146,15 @@ export async function importAussiePacificStyles(
   }
   const contexts: ProductContext[] = []
 
+  // AP's single-style lookup (/products/style-code/:code) 404s for every style
+  // since at least Dec 2026, so read the styles from the full list (one walk).
+  const listed = new Map(
+    (styleCodes.length ? await ap.fetchAllProducts() : []).map((p) => [String(p.style_code).toUpperCase(), p])
+  )
+
   for (const styleCode of styleCodes) {
     try {
-      const product = await ap.fetchProductByStyleCode(styleCode)
+      const product = listed.get(styleCode.toUpperCase()) ?? (await ap.fetchProductByStyleCode(styleCode))
       if (!product) {
         errors.push({ style_code: styleCode, error: "Style not found in AP API" })
         continue
@@ -324,10 +331,15 @@ export async function importAussiePacificStyles(
   }
 
   // Create products
-  const { result } = await createProductsWorkflow(scope).run({
-    input: { products: contexts.map((c) => c.payload) },
-  })
-  const createdProducts = (result as any[]) ?? []
+  const { created: createdProducts, failed } = await createKeepingGood(
+    contexts.map((c) => c.payload),
+    async (batch) => {
+      const { result } = await createProductsWorkflow(scope).run({ input: { products: batch } })
+      return (result as any[]) ?? []
+    }
+  )
+  const failedHandles = new Set(failed.map((f) => f.handle))
+  for (const f of failed) errors.push({ style_code: contexts.find((c) => c.payload.handle === f.handle)?.styleCode ?? f.handle, error: f.error })
 
   await linkProductsToBrand(scope, createdProducts, apBrand.id)
 
@@ -355,7 +367,7 @@ export async function importAussiePacificStyles(
   }
 
   for (const ctx of contexts) {
-    imported.push(ctx.styleCode)
+    if (!failedHandles.has(ctx.payload.handle)) imported.push(ctx.styleCode)
   }
 
   return { imported, skipped, errors }

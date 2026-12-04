@@ -158,3 +158,12 @@ export const collectImageUrls = (product: FashionBizProduct): string[] => {
   }
   return urls
 }
+
+/**
+ * Clearance (run-out) style. FashionBiz's list endpoint stopped sending
+ * `sales_status` (Dec 2026: undefined on all 855 styles) and now marks
+ * clearance lines with a "-clearance" slug, so check both.
+ */
+export function isFashionBizClearance(p: { slug?: string | null; sales_status?: string | null }): boolean {
+  return String(p.sales_status ?? "").trim().toLowerCase() === "clearance" || /-clearance$/i.test(String(p.slug ?? "").trim())
+}
