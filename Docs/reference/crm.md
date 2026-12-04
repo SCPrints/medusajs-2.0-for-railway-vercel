@@ -38,7 +38,7 @@ Fire-on-event rules: conditions on order/stage changes trigger actions (tag cust
 | Component | Path |
 | --- | --- |
 | Module | [backend/src/modules/automation-rule/](../../backend/src/modules/automation-rule/) |
-| Migration | [backend/src/modules/automation-rule/migrations/Migration20260516200000.ts](../../backend/src/modules/automation-rule/migrations/Migration20260516200000.ts) |
+| Migration | [backend/src/modules/automation-rule/migrations/Migration20260516200001.ts](../../backend/src/modules/automation-rule/migrations/Migration20260516200001.ts) |
 | Evaluator + dispatcher | [backend/src/services/automation-rules/evaluate.ts](../../backend/src/services/automation-rules/evaluate.ts) |
 | `order.placed` subscriber | [backend/src/subscribers/automation-on-order-placed.ts](../../backend/src/subscribers/automation-on-order-placed.ts) |
 | `stage_changed` subscriber | [backend/src/subscribers/automation-on-stage-changed.ts](../../backend/src/subscribers/automation-on-stage-changed.ts) |
@@ -147,7 +147,7 @@ Every customer and every order can have an "owner" (a Medusa admin User). Owner 
 | Admin REST — rotation CRUD | [backend/src/api/admin/rotation/route.ts](../../backend/src/api/admin/rotation/route.ts) |
 | Auto-stamp subscriber | [backend/src/subscribers/order-placed-stamp-owner.ts](../../backend/src/subscribers/order-placed-stamp-owner.ts) |
 | Customer owner widget | [backend/src/admin/widgets/customer-owner.tsx](../../backend/src/admin/widgets/customer-owner.tsx) |
-| Order owner widget | [backend/src/admin/widgets/order-owner.tsx](../../backend/src/admin/widgets/order-owner.tsx) |
+| Order owner widget | [backend/src/admin/components/job/widgets/order-owner.tsx](../../backend/src/admin/components/job/widgets/order-owner.tsx) |
 | Owner picker (reusable) | [backend/src/admin/components/owner-picker.tsx](../../backend/src/admin/components/owner-picker.tsx) |
 | Rotation admin page | [backend/src/admin/routes/rotation/page.tsx](../../backend/src/admin/routes/rotation/page.tsx) |
 

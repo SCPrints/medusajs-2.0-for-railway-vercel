@@ -68,7 +68,7 @@ Same pattern as FashionBiz, for the Aussie Pacific catalog. Hits `https://api.au
 | Daily stock sync job (`0 5 * * *`) | [backend/src/jobs/sync-aussie-pacific-inventory.ts](../../backend/src/jobs/sync-aussie-pacific-inventory.ts) |
 | Status-mapping lib | [backend/src/lib/aussiepacific-status.ts](../../backend/src/lib/aussiepacific-status.ts) |
 | Send-to-AP admin route | [backend/src/api/admin/orders/\[id\]/send-to-aussie-pacific/route.ts](../../backend/src/api/admin/orders/[id]/send-to-aussie-pacific/route.ts) |
-| Order-detail widget | [backend/src/admin/widgets/order-aussie-pacific-dropship.tsx](../../backend/src/admin/widgets/order-aussie-pacific-dropship.tsx) |
+| Order-detail widget | [backend/src/admin/components/job/widgets/order-aussie-pacific-dropship.tsx](../../backend/src/admin/components/job/widgets/order-aussie-pacific-dropship.tsx) |
 | Dropship dashboard data | [backend/src/api/admin/dropship/aussie-pacific/route.ts](../../backend/src/api/admin/dropship/aussie-pacific/route.ts) |
 | Dropship dashboard page | [backend/src/admin/routes/dropship/aussie-pacific/page.tsx](../../backend/src/admin/routes/dropship/aussie-pacific/page.tsx) |
 

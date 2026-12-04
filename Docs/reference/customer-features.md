@@ -30,7 +30,7 @@ Email customers a 1-5 rating prompt N days after `delivered`. Score + comment la
 | Email template | [backend/src/modules/email-notifications/templates/nps-request.tsx](../../backend/src/modules/email-notifications/templates/nps-request.tsx) |
 | Store record route | [backend/src/api/store/nps/route.ts](../../backend/src/api/store/nps/route.ts) |
 | Storefront thanks page | [storefront/src/app/[countryCode]/(main)/nps/page.tsx](../../storefront/src/app/[countryCode]/(main)/nps/page.tsx) |
-| Admin widget | [backend/src/admin/widgets/order-nps.tsx](../../backend/src/admin/widgets/order-nps.tsx) |
+| Admin widget | [backend/src/admin/components/job/widgets/order-nps.tsx](../../backend/src/admin/components/job/widgets/order-nps.tsx) |
 
 **Env gate**: `NPS_REQUESTS_ENABLED=true`. **Tuning**: `NPS_REQUEST_DAYS_AFTER_DELIVERED` (default 14), `NPS_MIN_GAP_DAYS_PER_CUSTOMER` (default 90), `NPS_MAX_SENDS_PER_RUN` (default 25). **Idempotency**: stamped on `order.metadata.nps_request_sent_at` and `customer.metadata.last_nps_request_sent_at`.
 
@@ -89,7 +89,7 @@ Tag-filterable masonry grid of past client jobs at `/lookbook` (plus the prototy
 | Migration (`product_handles` column) | [backend/src/modules/lookbook/migrations/Migration20270710000000.ts](../../backend/src/modules/lookbook/migrations/Migration20270710000000.ts) |
 | Admin REST | [backend/src/api/admin/lookbook/](../../backend/src/api/admin/lookbook/) |
 | Store REST (resolves linked handles → live PDPs) | [backend/src/api/store/lookbook/route.ts](../../backend/src/api/store/lookbook/route.ts) |
-| Admin CRUD page (create **+ edit**) | [backend/src/admin/routes/studio-and-lookbook/tabs/lookbook.tsx](../../backend/src/admin/routes/studio-and-lookbook/tabs/lookbook.tsx) (Lookbook tab of `/app/studio-and-lookbook`) |
+| Admin CRUD page (create **+ edit**) | [backend/src/admin/routes/storefront/lookbook/tabs/lookbook.tsx](../../backend/src/admin/routes/storefront/lookbook/tabs/lookbook.tsx) (Lookbook tab of `/app/studio-and-lookbook`) |
 | Product picker (handle-based, reorderable) | [backend/src/admin/components/lookbook/product-picker.tsx](../../backend/src/admin/components/lookbook/product-picker.tsx) |
 | Combined dashboard (studio + lookbook) | [backend/src/admin/routes/studio-and-lookbook/page.tsx](../../backend/src/admin/routes/studio-and-lookbook/page.tsx) |
 | Storefront page + gallery lightbox | [storefront/src/app/[countryCode]/(main)/lookbook/page.tsx](../../storefront/src/app/[countryCode]/(main)/lookbook/page.tsx) + [lookbook-gallery.tsx](../../storefront/src/modules/lookbook/components/lookbook-gallery.tsx) |

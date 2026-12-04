@@ -14,7 +14,7 @@ Staff create a Stripe-hosted Payment Link for an order (deposit / balance / full
 | Admin API — deactivate link | [backend/src/api/admin/orders/\[id\]/payment-link/\[link_id\]/route.ts](../../backend/src/api/admin/orders/[id]/payment-link/[link_id]/route.ts) |
 | Webhook endpoint | [backend/src/api/hooks/stripe-payment-link/route.ts](../../backend/src/api/hooks/stripe-payment-link/route.ts) |
 | Raw-body middleware registration | [backend/src/api/middlewares.ts](../../backend/src/api/middlewares.ts) |
-| Admin widget (extends deposit widget) | [backend/src/admin/widgets/order-deposit.tsx](../../backend/src/admin/widgets/order-deposit.tsx) |
+| Admin widget (extends deposit widget) | [backend/src/admin/components/job/widgets/order-deposit.tsx](../../backend/src/admin/components/job/widgets/order-deposit.tsx) |
 | Payment-mix report tweak (attribute via metadata.real_gateway) | [backend/src/api/admin/reports/payment-mix/route.ts](../../backend/src/api/admin/reports/payment-mix/route.ts) |
 
 **Why a second webhook endpoint?** Medusa's built-in Stripe provider owns `/hooks/payment/stripe_stripe` and tries to match every PaymentIntent against an existing cart-checkout payment_session. Payment Links don't have one, so we route them through a separate endpoint with its own signing secret. Configure two Stripe webhook endpoints in the dashboard:

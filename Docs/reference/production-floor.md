@@ -27,7 +27,7 @@ Operators capture step-by-step instructions (ink mix, screen settings, placement
 | Migration | [backend/src/modules/print-recipe/migrations/Migration20260620000000.ts](../../backend/src/modules/print-recipe/migrations/Migration20260620000000.ts) |
 | Admin REST | [backend/src/api/admin/print-recipes/](../../backend/src/api/admin/print-recipes/) |
 | Admin CRUD page | [backend/src/admin/routes/production/tabs/print-recipes.tsx](../../backend/src/admin/routes/production/tabs/print-recipes.tsx) (Print recipes tab of `/app/production`) |
-| Order-detail widget | [backend/src/admin/widgets/order-print-recipes.tsx](../../backend/src/admin/widgets/order-print-recipes.tsx) |
+| Order-detail widget | [backend/src/admin/components/job/widgets/order-print-recipes.tsx](../../backend/src/admin/components/job/widgets/order-print-recipes.tsx) |
 | Per-line print notes | [backend/src/admin/widgets/order-line-print-notes.tsx](../../backend/src/admin/widgets/order-line-print-notes.tsx) |
 
 `recipe_json` is unvalidated JSONB — flexible for per-method variation, no enforced contract.
@@ -50,7 +50,7 @@ Log misprints / defects per order with reason + cost; aggregates show defect rat
 | Migration | [backend/src/modules/production-reject/migrations/Migration20260619000000.ts](../../backend/src/modules/production-reject/migrations/Migration20260619000000.ts) |
 | Admin REST | [backend/src/api/admin/production-rejects/](../../backend/src/api/admin/production-rejects/) |
 | Admin report page | [backend/src/admin/routes/production/tabs/production-rejects.tsx](../../backend/src/admin/routes/production/tabs/production-rejects.tsx) (Rejects tab of `/app/production`) |
-| Order-detail widget | [backend/src/admin/widgets/order-rejects.tsx](../../backend/src/admin/widgets/order-rejects.tsx) |
+| Order-detail widget | [backend/src/admin/components/job/widgets/order-rejects.tsx](../../backend/src/admin/components/job/widgets/order-rejects.tsx) |
 
 ### Mockup PDF generator
 Customer-facing approval PDF (one page per garment side, sizes table, watermarked mockups, branded header). Built with `pdfkit` + `sharp`; smart background removal.
@@ -59,7 +59,7 @@ Customer-facing approval PDF (one page per garment side, sizes table, watermarke
 | --- | --- |
 | Service | [backend/src/services/mockup-pdf/](../../backend/src/services/mockup-pdf/) |
 | Admin API | [backend/src/api/admin/orders/[id]/mockup-pdf/route.ts](../../backend/src/api/admin/orders/[id]/mockup-pdf/route.ts) |
-| Order-detail download button | [backend/src/admin/widgets/order-customizer-downloads.tsx](../../backend/src/admin/widgets/order-customizer-downloads.tsx) |
+| Order-detail download button | [backend/src/admin/components/job/widgets/order-customizer-downloads.tsx](../../backend/src/admin/components/job/widgets/order-customizer-downloads.tsx) |
 | Brand assets (logo + fonts) | [backend/src/assets/](../../backend/src/assets/) |
 
 **Background removal**: corner-sampled white detection (threshold ≥220 RGB); edge flood-fill for black. Preserves design black at ≤30 RGB only if background is white. **Image fetch timeout**: 12s per URL; nulls drop silently.
@@ -75,12 +75,12 @@ Cluster of widgets on the order detail page giving operators a single pane of gl
 | Timeline widget | [backend/src/admin/widgets/order-timeline.tsx](../../backend/src/admin/widgets/order-timeline.tsx) |
 | Stale badge | [backend/src/admin/widgets/order-stale-badge.tsx](../../backend/src/admin/widgets/order-stale-badge.tsx) |
 | Presence heartbeat (every 20s) | [backend/src/admin/widgets/order-presence-heartbeat.tsx](../../backend/src/admin/widgets/order-presence-heartbeat.tsx) |
-| Watchers (subscribe to changes) | [backend/src/admin/widgets/order-watchers.tsx](../../backend/src/admin/widgets/order-watchers.tsx) |
+| Watchers (subscribe to changes) | [backend/src/admin/components/job/widgets/order-watchers.tsx](../../backend/src/admin/components/job/widgets/order-watchers.tsx) |
 | Comments audit | [backend/src/admin/widgets/order-comments-audit.tsx](../../backend/src/admin/widgets/order-comments-audit.tsx) |
 | Arrival watcher (inbound scan) | [backend/src/admin/widgets/order-arrival-watcher.tsx](../../backend/src/admin/widgets/order-arrival-watcher.tsx) |
-| Production photos uploader | [backend/src/admin/widgets/order-production-photos.tsx](../../backend/src/admin/widgets/order-production-photos.tsx) |
-| Customizer downloads (per-line files) | [backend/src/admin/widgets/order-customizer-downloads.tsx](../../backend/src/admin/widgets/order-customizer-downloads.tsx) |
-| Customizer print details (size + position in mm via [print-placement.ts](../../backend/src/lib/print-placement.ts)) | [backend/src/admin/widgets/order-customizer-print-details.tsx](../../backend/src/admin/widgets/order-customizer-print-details.tsx) |
+| Production photos uploader | [backend/src/admin/components/job/widgets/order-production-photos.tsx](../../backend/src/admin/components/job/widgets/order-production-photos.tsx) |
+| Customizer downloads (per-line files) | [backend/src/admin/components/job/widgets/order-customizer-downloads.tsx](../../backend/src/admin/components/job/widgets/order-customizer-downloads.tsx) |
+| Customizer print details (size + position in mm via [print-placement.ts](../../backend/src/lib/print-placement.ts)) | [backend/src/admin/components/job/widgets/order-customizer-print-details.tsx](../../backend/src/admin/components/job/widgets/order-customizer-print-details.tsx) |
 | Stage audit subscriber | [backend/src/subscribers/order-stage-audit.ts](../../backend/src/subscribers/order-stage-audit.ts) |
 
 **Stale ("stuck") flag**: env-gated. `STALE_ORDER_ALERTS_ENABLED=true` enables; optional Slack digest via `SLACK_PRODUCTION_WEBHOOK_URL`. Each track is judged against its own limit in business days (`STUCK_AFTER_BUSINESS_DAYS` in [scan.ts](../../backend/src/services/stale-orders/scan.ts)): artwork in review 2, awaiting approval 4, blanks ordered 5, in production 3, quality check 2. `received` uses `STALE_ORDER_THRESHOLD_DAYS` (default 3) from the last activity on any track, and only when no other track is at a limited stage. Stamps `is_stale` + `stale_track` / `stale_stage` / `stale_stage_since`; the owner email + task fire once per stuck stay (`stale_notified_key`), so staff clearing the badge doesn't re-trigger them.

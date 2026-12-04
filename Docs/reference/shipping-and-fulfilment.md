@@ -61,7 +61,7 @@ Uses AusPost's classic **Shipping & Tracking API v1** with **HTTP Basic Auth** (
 | --- | --- |
 | Module + service + OAuth client + address mapping | [backend/src/modules/auspost/](../../backend/src/modules/auspost/) |
 | Tracking-poll cron (`0 */4 * * *`) | [backend/src/jobs/sync-auspost-tracking.ts](../../backend/src/jobs/sync-auspost-tracking.ts) |
-| Parcels widget (renders only for auspost_* fulfillments) | [backend/src/admin/widgets/order-auspost-parcels.tsx](../../backend/src/admin/widgets/order-auspost-parcels.tsx) |
+| Parcels widget (renders only for auspost_* fulfillments) | [backend/src/admin/components/job/widgets/order-auspost-parcels.tsx](../../backend/src/admin/components/job/widgets/order-auspost-parcels.tsx) |
 | Provider-switch in cart shipping endpoint | [backend/src/api/store/cart-shipping-options/route.ts](../../backend/src/api/store/cart-shipping-options/route.ts) |
 | Setup checklist + cutover playbook | [Docs/AUSPOST_SETUP.md](../AUSPOST_SETUP.md) |
 
@@ -85,7 +85,7 @@ AS Colour has no webhooks — every 15 minutes a job polls non-terminal AS Colou
 | Component | Path |
 | --- | --- |
 | Status sync job (`*/15 * * * *`) | [backend/src/jobs/sync-ascolour-order-status.ts](../../backend/src/jobs/sync-ascolour-order-status.ts) |
-| Dropship widget | [backend/src/admin/widgets/order-ascolour-dropship.tsx](../../backend/src/admin/widgets/order-ascolour-dropship.tsx) |
+| Dropship widget | [backend/src/admin/components/job/widgets/order-ascolour-dropship.tsx](../../backend/src/admin/components/job/widgets/order-ascolour-dropship.tsx) |
 | Status mapping | [backend/src/lib/ascolour-status.ts](../../backend/src/lib/ascolour-status.ts) |
 
 180-day lookback to skip ancient orders. Terminal-status filter prevents re-polling completed orders. Shipments endpoint may 404 early — logged non-fatal.

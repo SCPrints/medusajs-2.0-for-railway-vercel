@@ -16,7 +16,7 @@ Staff updates each order's stage in the admin; the customer sees a Domino's-Pizz
 | Storefront mirror (kept in sync) | [storefront/src/modules/order/lib/production-stage.ts](../../storefront/src/modules/order/lib/production-stage.ts) |
 | Sync check | `scripts/check-production-stage-sync.mjs` (`pnpm check-production-stage-sync` from repo root) |
 | Admin route | [backend/src/api/admin/orders/[id]/production-stage/route.ts](../../backend/src/api/admin/orders/[id]/production-stage/route.ts) |
-| Admin widget | [backend/src/admin/widgets/order-production-stage.tsx](../../backend/src/admin/widgets/order-production-stage.tsx) |
+| Admin widget | [backend/src/admin/components/job/widgets/order-production-stage.tsx](../../backend/src/admin/components/job/widgets/order-production-stage.tsx) |
 | Email subscriber | [backend/src/subscribers/order-production-stage-changed.ts](../../backend/src/subscribers/order-production-stage-changed.ts) |
 | Email template | [backend/src/modules/email-notifications/templates/order-production-stage.tsx](../../backend/src/modules/email-notifications/templates/order-production-stage.tsx) |
 | Storefront stepper | [storefront/src/modules/order/components/production-stage-tracker/index.tsx](../../storefront/src/modules/order/components/production-stage-tracker/index.tsx) |
@@ -89,7 +89,7 @@ Computes effective DPI = `image source pixels / (rendered canvas px / canvas-px-
 | Effective-DPI calculator | [storefront/src/modules/customizer/lib/dpi.ts](../../storefront/src/modules/customizer/lib/dpi.ts) |
 | Educational modal | [storefront/src/modules/customizer/components/low-resolution-modal.tsx](../../storefront/src/modules/customizer/components/low-resolution-modal.tsx) |
 | Modal trigger + cart-add | inside [storefront/src/modules/customizer/templates/index.tsx](../../storefront/src/modules/customizer/templates/index.tsx) |
-| Admin widget for the flag | [backend/src/admin/widgets/order-vectorization-flag.tsx](../../backend/src/admin/widgets/order-vectorization-flag.tsx) |
+| Admin widget for the flag | [backend/src/admin/components/job/widgets/order-vectorization-flag.tsx](../../backend/src/admin/components/job/widgets/order-vectorization-flag.tsx) |
 
 **DPI bands**: `>= 250 = ok`, `150-249 = warning` (inline amber text), `< 150 = critical` (modal + amber text).
 
