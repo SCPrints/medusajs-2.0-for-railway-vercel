@@ -688,6 +688,17 @@ export const TITLE_KW_KIDS = /\b(kid|kids|youth|child|children|infant|baby|babie
  * when nothing matches; pushes a log line so the alias map can be
  * extended when a real product falls through.
  */
+const SHORT_SLEEVE = /\bshort[\s-]*sleeved?s?\b/gi
+
+/**
+ * A product typed "Shorts" only because its title or tags say "Short Sleeve"
+ * (Dec 2026: ~70 live polos, shirts and chef jackets sat in the Shorts menus).
+ */
+export function isShortSleeveMistype(type: string | null | undefined, title: string | null | undefined): boolean {
+  const t = title ?? ""
+  return type === "Shorts" && new RegExp(SHORT_SLEEVE.source, "i").test(t) && !/\bshorts\b/i.test(t)
+}
+
 export function inferTypeFromTitle(
   title: string | null | undefined,
   unknownLog?: string[]
@@ -695,6 +706,10 @@ export function inferTypeFromTitle(
   if (!title?.trim()) return null
   const tokens = title
     .toLowerCase()
+    // "Cargo Pants - knee pads not included": the missing part isn't the garment.
+    .replace(/[^-–,()]*\bnot included\b[^-–,()]*/g, " ")
+    // "Polo - Short Sleeve": sleeve length, not the garment ("short" alone means Shorts).
+    .replace(SHORT_SLEEVE, " ")
     .replace(/[^a-z0-9\s\-/]/g, " ")
     .split(/[\s\-/]+/)
     .filter(Boolean)
@@ -817,6 +832,10 @@ export function applyTitleFallbacks(
   }
   if (!out.productType) {
     out.productType = inferTypeFromTitle(title, unknownLog)
+  }
+  // Some titles name no garment ("Cotton Pique Knit With Piping") while a tag does ("Polo").
+  if (!out.productType) {
+    out.productType = out.tags.map((t) => PRODUCT_TYPE_ALIASES[t.trim().toLowerCase()]).find(Boolean) ?? null
   }
   const demographic = inferDemographicTagFromTitle(title)
   if (demographic && !out.tags.includes(demographic)) {
@@ -970,17 +989,21 @@ export function classifyFashionBizProduct(
 ): { productType: string | null; tags: string[] } {
   const rawTags = product.tags ?? []
 
+  const sleeveDescriptor = /^(short|long|3\/4)\s+sleeve(s)?$/i
   let productType: string | null = null
   outer: for (const t of rawTags) {
     if (!t?.trim()) continue
     const key = t.trim().toLowerCase()
+    // "Short Sleeve" is sleeve length; its "short" token would read as Shorts.
+    if (sleeveDescriptor.test(key)) continue
     if (key in PRODUCT_TYPE_ALIASES) {
       productType = PRODUCT_TYPE_ALIASES[key]
       break
     }
     // Token-based fallback: handles "syzmik-shirts", "clearance tees",
     // "shirts and polos", "work-shirts-and-polos", etc.
-    for (const token of key.split(/[\s\-_]+/)) {
+    // Right to left: the garment is the last word ("short sleeve polos" → Polos).
+    for (const token of key.split(/[\s\-_]+/).reverse()) {
       if (token && token in PRODUCT_TYPE_ALIASES) {
         productType = PRODUCT_TYPE_ALIASES[token]
         break outer
@@ -1000,7 +1023,6 @@ export function classifyFashionBizProduct(
   // source of truth, so we filter sleeve-length descriptors out of
   // rawTags before normalising and let `product.sleeve` alone provide
   // that signal.
-  const sleeveDescriptor = /^(short|long|3\/4)\s+sleeve(s)?$/i
   const filteredRawTags = rawTags.filter((t) => !sleeveDescriptor.test(t ?? ""))
 
   const allRawTags: (string | null | undefined)[] = [

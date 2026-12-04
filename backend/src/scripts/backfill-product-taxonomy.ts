@@ -52,6 +52,7 @@ import { ContainerRegistrationKeys, Modules } from "@medusajs/framework/utils"
 
 import {
   applyTitleFallbacks,
+  isShortSleeveMistype,
   classifyAsColourProduct,
   classifyAussiePacificProduct,
   classifyFashionBizProduct,
@@ -225,9 +226,10 @@ export default async function backfillProductTaxonomy({ container }: ExecArgs) {
 
       // Pass 2: Title-fallback on top of whatever the supplier classifier
       // produced (or empty if no supplier metadata).
+      // Current tags go in so a garment tag ("Polo") can supply a missing type.
       const baseline = supplierResult ?? {
         productType: currentType,
-        tags: [],
+        tags: currentTags,
       }
       // Derive a brand handle from supplier source so brand-convention
       // fallbacks fire (AS Colour apparel defaults to Unisex when no
@@ -254,6 +256,12 @@ export default async function backfillProductTaxonomy({ container }: ExecArgs) {
       let newType: string | null = null
       if (!currentType) {
         newType = classifierType ?? fallbackType
+      } else if (isShortSleeveMistype(currentType, title)) {
+        // Typed "Shorts" from "Short Sleeve": re-read the type as if it had none.
+        const retyped =
+          (supplierResult?.productType !== "Shorts" ? supplierResult?.productType : null) ??
+          applyTitleFallbacks({ productType: null, tags: currentTags }, title, unknownLog, brandHandle).productType
+        if (retyped && retyped !== currentType) newType = retyped
       } else if (
         rebuildTypes &&
         supplierResult &&

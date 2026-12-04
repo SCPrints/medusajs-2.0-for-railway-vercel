@@ -1,5 +1,7 @@
 import {
   applyTitleFallbacks,
+  classifyFashionBizProduct,
+  isShortSleeveMistype,
   inferDemographicTagFromTitle,
   inferTypeFromTitle,
 } from "../product-taxonomy"
@@ -282,5 +284,44 @@ describe("applyTitleFallbacks", () => {
         "Botany Kids Polos - N3307"
       )
     ).toEqual({ productType: "Polos", tags: ["Kids"] })
+  })
+})
+
+describe("type fallbacks found on live DNC / Ramo products (Dec 2026)", () => {
+  it("ignores what a title says is not included", () => {
+    expect(
+      inferTypeFromTitle("Duratex Cotton Duck Weave Cargo Pants - knee pads not included")
+    ).toBe("Pants")
+    expect(inferTypeFromTitle("Knee Pads")).toBe("Accessories")
+  })
+
+  it("uses a garment tag when the title names no garment", () => {
+    expect(
+      applyTitleFallbacks({ productType: null, tags: ["Men", "Polo", "Cotton Pique with Piping"] }, "Men's / Unisex Cotton Pique Knit With Piping").productType
+    ).toBe("Polos")
+    // A demographic tag alone is not a garment type.
+    expect(applyTitleFallbacks({ productType: null, tags: ["Women"] }, "Something Else").productType).toBeNull()
+  })
+})
+
+// Dec 2026: ~70 live polos/shirts sat in the Shorts menus because "Short Sleeve" ended their titles.
+describe("short sleeve is sleeve length, not Shorts", () => {
+  it.each([
+    ["Polyester Cotton Work Shirt - Short Sleeve", "Shirts"],
+    ["HiVis Two Tone Cool Breathe Polo Shirt, Short Sleeve", "Polos"],
+    ["Traditional Chef Jacket - Short Sleeve", "Jackets"],
+    ["Taslon Shorts", "Shorts"],
+  ])("%s → %s", (title, type) => {
+    expect(applyTitleFallbacks({ productType: null, tags: [] }, title, []).productType).toBe(type)
+  })
+
+  it("FashionBiz 'Short Sleeve' tag doesn't type the garment", () => {
+    expect(classifyFashionBizProduct({ slug: "p9000", tags: ["Short Sleeve", "Polos"] } as any).productType).toBe("Polos")
+  })
+
+  it("spots products already typed Shorts this way", () => {
+    expect(isShortSleeveMistype("Shorts", "Mens Oceana Short Sleeve Polo")).toBe(true)
+    expect(isShortSleeveMistype("Shorts", "Cargo Shorts - short sleeve shirt sold separately")).toBe(false)
+    expect(isShortSleeveMistype("Polos", "Mens Short Sleeve Polo")).toBe(false)
   })
 })

@@ -1,4 +1,5 @@
 import type { ParsedCsv } from "./csv-import"
+import { cleanProductTitle } from "../../lib/product-title"
 import {
   PRODUCT_CATEGORY_PATH_COLUMN_COUNT,
   PRODUCT_IMAGE_URL_COLUMN_COUNT,
@@ -1895,7 +1896,7 @@ export const buildBatchCreatesFromParsedCsv = (parsed: ParsedCsv): BuildCreatesR
     })()
 
     creates.push({
-      title: (first["product title"] ?? "").trim() || handle,
+      title: cleanProductTitle(first["product title"] ?? "") || handle,
       subtitle: (first["product subtitle"] ?? "").trim() || undefined,
       description: (first["product description"] ?? "").trim() || undefined,
       handle,
