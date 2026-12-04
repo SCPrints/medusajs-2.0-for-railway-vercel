@@ -202,10 +202,10 @@ export function ProductLinePicker({
                       <img
                         src={p.thumbnail}
                         alt={p.title}
-                        className="w-9 h-9 rounded object-cover bg-ui-bg-base"
+                        className="w-9 h-9 rounded-sm object-cover bg-ui-bg-base"
                       />
                     ) : (
-                      <div className="w-9 h-9 rounded bg-ui-bg-base" />
+                      <div className="w-9 h-9 rounded-sm bg-ui-bg-base" />
                     )}
                     <div className="flex-1 min-w-0">
                       <Text size="small" className="truncate font-medium">
@@ -230,7 +230,7 @@ export function ProductLinePicker({
                       <li>
                         <button
                           type="button"
-                          className="w-full text-left text-xs px-2 py-1 rounded hover:bg-ui-bg-base flex justify-between gap-2 text-ui-fg-interactive"
+                          className="w-full text-left text-xs px-2 py-1 rounded-sm hover:bg-ui-bg-base flex justify-between gap-2 text-ui-fg-interactive"
                           onClick={() => pickWholeProduct(p)}
                         >
                           <span className="truncate">
@@ -253,7 +253,7 @@ export function ProductLinePicker({
                           <li key={v.id}>
                             <button
                               type="button"
-                              className="w-full text-left text-xs px-2 py-1 rounded hover:bg-ui-bg-base flex justify-between gap-2"
+                              className="w-full text-left text-xs px-2 py-1 rounded-sm hover:bg-ui-bg-base flex justify-between gap-2"
                               onClick={() => pick(p, v)}
                             >
                               <span className="truncate">{v.title}</span>

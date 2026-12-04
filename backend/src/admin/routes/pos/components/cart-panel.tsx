@@ -227,7 +227,7 @@ const CartLine = ({
           ) : (
             <button
               type="button"
-              className="text-right hover:bg-ui-bg-subtle rounded px-1"
+              className="text-right hover:bg-ui-bg-subtle rounded-sm px-1"
               onClick={() => {
                 setDraftPrice(
                   item.unit_price_cents !== null

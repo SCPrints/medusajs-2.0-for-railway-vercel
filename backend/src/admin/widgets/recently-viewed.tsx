@@ -70,7 +70,7 @@ const RecentlyViewedSidebar = () => {
           <li key={`${e.type}-${e.id}`}>
             <AppLink
               href={e.href}
-              className="flex items-center gap-x-2 px-2 py-1.5 rounded hover:bg-ui-bg-subtle"
+              className="flex items-center gap-x-2 px-2 py-1.5 rounded-sm hover:bg-ui-bg-subtle"
               style={{ textDecoration: "none", color: "inherit" }}
             >
               <span

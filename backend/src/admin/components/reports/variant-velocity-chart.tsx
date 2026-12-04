@@ -94,7 +94,7 @@ export const VariantVelocityChart = ({
           onChange={(e) =>
             setFilter(e.target.value as "all" | "hot" | "cold")
           }
-          className="text-xs border border-ui-border-base rounded px-2 py-1 bg-ui-bg-base"
+          className="text-xs border border-ui-border-base rounded-sm px-2 py-1 bg-ui-bg-base"
         >
           <option value="all">All movers</option>
           <option value="hot">Hot + warm</option>
@@ -223,7 +223,7 @@ export const VariantVelocityChart = ({
                     </td>
                     <td className="px-2 py-1">
                       <span
-                        className="px-1.5 py-0.5 rounded text-white text-[10px]"
+                        className="px-1.5 py-0.5 rounded-sm text-white text-[10px]"
                         style={{ background: MOMENTUM_COLORS[r.momentum] }}
                       >
                         {MOMENTUM_LABEL[r.momentum]}{" "}

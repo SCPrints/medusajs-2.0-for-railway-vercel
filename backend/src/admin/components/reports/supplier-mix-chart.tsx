@@ -52,7 +52,7 @@ const StackedBar = ({
           {total}
         </Text>
       </div>
-      <div className="h-6 w-full rounded overflow-hidden flex border border-ui-border-base">
+      <div className="h-6 w-full rounded-sm overflow-hidden flex border border-ui-border-base">
         {suppliers.every((s) => s[field] === 0) ? (
           <div className="flex-1 bg-ui-bg-subtle flex items-center justify-center">
             <Text size="xsmall" className="text-ui-fg-muted">
@@ -164,11 +164,11 @@ regionId,
             <AppLink
               key={s.key}
               href={`/app/production?supplier=${encodeURIComponent(s.key)}`}
-              className="flex items-center gap-x-1 hover:bg-ui-bg-subtle rounded px-1 -mx-1"
+              className="flex items-center gap-x-1 hover:bg-ui-bg-subtle rounded-sm px-1 -mx-1"
               title={`Filter Production by ${s.label}`}
             >
               <span
-                className="inline-block w-2.5 h-2.5 rounded-sm"
+                className="inline-block w-2.5 h-2.5 rounded-xs"
                 style={{ background: SUPPLIER_COLORS[s.key] }}
               />
               <Text size="xsmall" className="text-ui-fg-subtle">

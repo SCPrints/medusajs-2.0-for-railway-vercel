@@ -147,7 +147,7 @@ export const VectorizationFunnelChart = ({
                 </Text>
               </div>
               <div className="flex-1 min-w-0">
-                <div className="h-6 rounded bg-ui-bg-subtle overflow-hidden">
+                <div className="h-6 rounded-sm bg-ui-bg-subtle overflow-hidden">
                   <div
                     className="h-full"
                     style={{ width: `${widthPct}%`, background: PALETTE.teal700 }}

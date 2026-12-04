@@ -160,7 +160,7 @@ export const OrderEditFrequencyChart = ({
                     {d.range}
                   </Text>
                   <div className="flex-1 min-w-0">
-                    <div className="h-3 rounded bg-ui-bg-subtle overflow-hidden">
+                    <div className="h-3 rounded-sm bg-ui-bg-subtle overflow-hidden">
                       <div
                         className="h-full"
                         style={{

@@ -94,10 +94,10 @@ export const OpenCartsList = ({
             <div key={line.id} className="flex gap-3">
               {line.thumbnail ? (
                 <a href={line.thumbnail} target="_blank" rel="noreferrer">
-                  <img src={line.thumbnail} alt="" className="w-20 h-20 object-cover rounded border border-ui-border-base" />
+                  <img src={line.thumbnail} alt="" className="w-20 h-20 object-cover rounded-sm border border-ui-border-base" />
                 </a>
               ) : (
-                <div className="w-20 h-20 rounded bg-ui-bg-subtle" />
+                <div className="w-20 h-20 rounded-sm bg-ui-bg-subtle" />
               )}
               <div className="flex flex-col gap-1 min-w-0">
                 <Text size="small" weight="plus">

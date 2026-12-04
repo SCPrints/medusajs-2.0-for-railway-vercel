@@ -180,13 +180,13 @@ export const RfmChart = ({
             <div key={seg.segment} className="border-b border-ui-border-base">
               <button
                 type="button"
-                className="w-full flex items-center gap-x-3 py-1.5 hover:bg-ui-bg-subtle/40 px-1 rounded text-left"
+                className="w-full flex items-center gap-x-3 py-1.5 hover:bg-ui-bg-subtle/40 px-1 rounded-sm text-left"
                 onClick={() =>
                   setOpenSegment(isOpen ? null : seg.segment)
                 }
               >
                 <span
-                  className="w-2.5 h-2.5 rounded-sm shrink-0"
+                  className="w-2.5 h-2.5 rounded-xs shrink-0"
                   style={{ background: color }}
                 />
                 <div className="flex-1 min-w-0">
@@ -202,7 +202,7 @@ export const RfmChart = ({
                       {formatCurrency(seg.total_revenue)}
                     </Text>
                   </div>
-                  <div className="h-1.5 mt-1 rounded bg-ui-bg-subtle overflow-hidden">
+                  <div className="h-1.5 mt-1 rounded-sm bg-ui-bg-subtle overflow-hidden">
                     <div
                       className="h-full"
                       style={{ width: `${widthPct}%`, background: color }}

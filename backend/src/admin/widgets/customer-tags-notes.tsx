@@ -275,7 +275,7 @@ const CustomerTagsNotesWidget = ({ data: customer }: { data: { id: string } }) =
           </Button>
         </div>
         {showNoteForm ? (
-          <div className="flex flex-col gap-y-2 mb-3 p-3 rounded bg-ui-bg-subtle/50">
+          <div className="flex flex-col gap-y-2 mb-3 p-3 rounded-sm bg-ui-bg-subtle/50">
             <Textarea
               rows={3}
               value={newNoteBody}
@@ -315,7 +315,7 @@ const CustomerTagsNotesWidget = ({ data: customer }: { data: { id: string } }) =
             {notes.map((n) => (
               <div
                 key={n.id}
-                className="rounded border border-ui-border-base p-3 relative"
+                className="rounded-sm border border-ui-border-base p-3 relative"
                 style={
                   n.pinned ? { background: "rgba(217,119,6,0.05)" } : undefined
                 }

@@ -177,7 +177,7 @@ export const ReprintRateChart = ({
                       {STAGE_LABELS[s.stage] ?? s.stage}
                     </Text>
                     <div className="flex-1 min-w-0">
-                      <div className="h-3 rounded bg-ui-bg-subtle overflow-hidden">
+                      <div className="h-3 rounded-sm bg-ui-bg-subtle overflow-hidden">
                         <div
                           className="h-full"
                           style={{
@@ -228,7 +228,7 @@ export const ReprintRateChart = ({
                       {label}
                     </Text>
                     <div className="flex-1 min-w-0">
-                      <div className="h-3 rounded bg-ui-bg-subtle overflow-hidden">
+                      <div className="h-3 rounded-sm bg-ui-bg-subtle overflow-hidden">
                         <div
                           className="h-full"
                           style={{ width: `${widthPct}%`, background: color }}

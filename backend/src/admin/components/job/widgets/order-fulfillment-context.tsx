@@ -262,12 +262,12 @@ const OrderFulfillmentContextWidget = ({
             {uniqueDesigns.map((d) => (
               <div
                 key={d.id}
-                className="flex items-center gap-x-2 border border-ui-border-base rounded px-2 py-1"
+                className="flex items-center gap-x-2 border border-ui-border-base rounded-sm px-2 py-1"
               >
                 <img
                   src={d.thumbnail_url}
                   alt=""
-                  className="h-8 w-8 object-contain rounded"
+                  className="h-8 w-8 object-contain rounded-sm"
                 />
                 <Text size="small">{d.name}</Text>
               </div>
@@ -291,7 +291,7 @@ const OrderFulfillmentContextWidget = ({
                   <img
                     src={l.design_thumbnail_url}
                     alt=""
-                    className="h-8 w-8 object-contain rounded border border-ui-border-base shrink-0"
+                    className="h-8 w-8 object-contain rounded-sm border border-ui-border-base shrink-0"
                   />
                 ) : null}
                 <div className="flex-1 min-w-0">

@@ -288,7 +288,7 @@ const OrderAsColourDropshipWidget = ({ data }: DetailWidgetProps<AdminOrder>) =>
               {methods.length > 0 ? (
                 <select
                   id="ascolour-shipping-method"
-                  className="mt-1 w-full rounded-md border border-ui-border-base bg-ui-bg-field px-3 py-1.5 text-sm text-ui-fg-base focus:outline-none"
+                  className="mt-1 w-full rounded-md border border-ui-border-base bg-ui-bg-field px-3 py-1.5 text-sm text-ui-fg-base focus:outline-hidden"
                   value={shippingMethod}
                   onChange={(e) => setShippingMethod(e.target.value)}
                 >

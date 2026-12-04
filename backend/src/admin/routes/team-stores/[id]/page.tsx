@@ -300,7 +300,7 @@ function ItemRow({
 
   return (
     <div className="flex flex-wrap gap-4 rounded-lg border p-3">
-      <img src={item.mockups[0] ?? item.product?.thumbnail ?? ""} alt="" className="h-24 w-24 rounded object-contain bg-ui-bg-subtle" />
+      <img src={item.mockups[0] ?? item.product?.thumbnail ?? ""} alt="" className="h-24 w-24 rounded-sm object-contain bg-ui-bg-subtle" />
       <div className="flex min-w-[240px] flex-1 flex-col gap-2">
         <Text weight="plus">
           {item.product?.title ?? item.product_handle} — {item.colour}

@@ -158,7 +158,7 @@ const SettingsPanel = ({
             {methods.length > 0 ? (
               <select
                 id="drop-shipping-method"
-                className="w-full rounded-md border border-ui-border-base bg-ui-bg-field px-3 py-1.5 text-sm text-ui-fg-base focus:outline-none"
+                className="w-full rounded-md border border-ui-border-base bg-ui-bg-field px-3 py-1.5 text-sm text-ui-fg-base focus:outline-hidden"
                 value={settings.shippingMethod}
                 onChange={(e) =>
                   onChange({ ...settings, shippingMethod: e.target.value })
@@ -483,7 +483,7 @@ const PendingTab = ({
             type="checkbox"
             checked={allSelected}
             onChange={toggleAll}
-            className="h-4 w-4 rounded cursor-pointer"
+            className="h-4 w-4 rounded-sm cursor-pointer"
           />
           <span className="w-16">Order #</span>
           <span className="w-24">Date</span>
@@ -531,7 +531,7 @@ const PendingTab = ({
                   checked={isSelected}
                   onChange={() => toggleOne(order.order_id)}
                   disabled={isSent || sending}
-                  className="mt-0.5 h-4 w-4 rounded cursor-pointer"
+                  className="mt-0.5 h-4 w-4 rounded-sm cursor-pointer"
                 />
                 <div className="w-16 shrink-0">
                   <AppLink
@@ -605,7 +605,7 @@ const PendingTab = ({
                           checked={checked}
                           disabled={isSent || sending || !item.line_item_id}
                           onChange={() => toggleItem(order, item.line_item_id)}
-                          className="h-4 w-4 rounded cursor-pointer"
+                          className="h-4 w-4 rounded-sm cursor-pointer"
                         />
                         <span className="font-mono text-xs">{item.sku}</span>
                         <span className="text-ui-fg-muted">×{item.quantity}</span>

@@ -81,9 +81,9 @@ export function OrgRangePanel({ orderId }: { orderId: string }) {
               {state.groups.map((g) => (
                 <li key={g.group_key} className="flex items-center gap-x-3">
                   {g.thumbnail ? (
-                    <img src={g.thumbnail} alt="" className="h-10 w-10 rounded border border-ui-border-base object-contain" />
+                    <img src={g.thumbnail} alt="" className="h-10 w-10 rounded-sm border border-ui-border-base object-contain" />
                   ) : (
-                    <div className="h-10 w-10 rounded border border-ui-border-base" />
+                    <div className="h-10 w-10 rounded-sm border border-ui-border-base" />
                   )}
                   <Text size="small" className="flex-1">{g.title}</Text>
                   {g.design_id ? <Badge color="green">In range</Badge> : null}

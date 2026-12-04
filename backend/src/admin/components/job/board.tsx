@@ -35,12 +35,12 @@ const AGE_LIMIT: Record<string, [number, number]> = { us: [2, 4], customer: [3, 
 const ageClass = (row: TodayRow) => {
   const [warn, late] = AGE_LIMIT[row.waiting_on ?? ""] ?? [Infinity, Infinity]
   return row.days >= late
-    ? "rounded bg-ui-tag-red-bg px-1 font-bold text-ui-tag-red-text"
+    ? "rounded-sm bg-ui-tag-red-bg px-1 font-bold text-ui-tag-red-text"
     : row.days >= warn
-      ? "rounded bg-ui-tag-orange-bg px-1 font-bold text-ui-tag-orange-text"
+      ? "rounded-sm bg-ui-tag-orange-bg px-1 font-bold text-ui-tag-orange-text"
       : "font-normal text-ui-fg-muted"
 }
-const TAG = "rounded border border-ui-border-base px-1 text-[11px] font-medium leading-4 text-ui-fg-subtle"
+const TAG = "rounded-sm border border-ui-border-base px-1 text-[11px] font-medium leading-4 text-ui-fg-subtle"
 type Teammate = { id: string; label: string }
 const WHOSE:Record<string, string> = { us: "Our move", customer: "Customer's move", supplier: "Supplier's move" }
 
@@ -279,7 +279,7 @@ function Card({ row, me, team, fresh, dim, busy, armed, href, onAct, onTake, onC
         : null}
       <div className="flex items-start justify-between gap-2">
         {/* The title link covers the whole card; the buttons sit above it. */}
-        <AppLink href={href} className="min-w-0 text-sm font-semibold leading-tight after:absolute after:inset-0 after:rounded-lg focus-visible:outline-none focus-visible:after:ring-2 focus-visible:after:ring-ui-fg-interactive">
+        <AppLink href={href} className="min-w-0 text-sm font-semibold leading-tight after:absolute after:inset-0 after:rounded-lg focus-visible:outline-hidden focus-visible:after:ring-2 focus-visible:after:ring-ui-fg-interactive">
           {fresh ? <span title="New from the customer since you last opened this job" className="mr-1.5 inline-block h-2 w-2 rounded-full bg-ui-fg-interactive align-middle" /> : null}
           {row.customer}
           {row.display_id != null ? <span className="ml-1.5 font-normal tabular-nums text-ui-fg-muted">#{row.display_id}</span> : null}
@@ -316,8 +316,8 @@ function Card({ row, me, team, fresh, dim, busy, armed, href, onAct, onTake, onC
       </p>
       <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-ui-fg-muted">
         {money(row.total, row.currency_code) ? <span>{money(row.total, row.currency_code)}</span> : null}
-        {row.pay === "paid" ? <span className="rounded bg-ui-tag-green-bg px-1 font-semibold text-ui-tag-green-text">Paid</span> : null}
-        {owing ? <span className="rounded bg-ui-tag-red-bg px-1 font-semibold text-ui-tag-red-text">{row.pay === "part" ? "Part paid · " : ""}{owing} owing</span> : null}
+        {row.pay === "paid" ? <span className="rounded-sm bg-ui-tag-green-bg px-1 font-semibold text-ui-tag-green-text">Paid</span> : null}
+        {owing ? <span className="rounded-sm bg-ui-tag-red-bg px-1 font-semibold text-ui-tag-red-text">{row.pay === "part" ? "Part paid · " : ""}{owing} owing</span> : null}
         {row.risk === "late" && row.needed_by ? <span className="font-semibold text-ui-tag-red-text">Late · {shortDate(row.needed_by)}</span> : null}
         {row.risk === "at_risk" && row.needed_by ? <span className="font-semibold text-ui-tag-orange-text">At risk · {shortDate(row.needed_by)}</span> : null}
         {!row.risk && row.needed_by ? <span>Needed {shortDate(row.needed_by)}</span> : null}

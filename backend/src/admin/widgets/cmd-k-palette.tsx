@@ -131,7 +131,7 @@ const CmdKPalette = () => {
 
   return (
     <div
-      className="fixed inset-0 z-[10000] flex items-start justify-center pt-24 px-4 bg-black/30 backdrop-blur-sm"
+      className="fixed inset-0 z-[10000] flex items-start justify-center pt-24 px-4 bg-black/30 backdrop-blur-xs"
       role="dialog"
       aria-modal="true"
       onClick={() => setOpen(false)}
@@ -151,7 +151,7 @@ const CmdKPalette = () => {
             value={q}
             onChange={(e) => setQ(e.target.value)}
             placeholder="Search orders, customers, products…"
-            className="flex-1 bg-transparent border-none outline-none text-sm"
+            className="flex-1 bg-transparent border-none outline-hidden text-sm"
             style={{ color: "#111" }}
           />
           <button
@@ -179,13 +179,13 @@ const CmdKPalette = () => {
                 className="flex flex-wrap gap-2 text-[11px]"
                 style={{ color: PALETTE.stone400 }}
               >
-                <span className="px-1.5 py-0.5 rounded bg-ui-bg-subtle/60">
+                <span className="px-1.5 py-0.5 rounded-sm bg-ui-bg-subtle/60">
                   ↑↓ navigate
                 </span>
-                <span className="px-1.5 py-0.5 rounded bg-ui-bg-subtle/60">
+                <span className="px-1.5 py-0.5 rounded-sm bg-ui-bg-subtle/60">
                   Enter to open
                 </span>
-                <span className="px-1.5 py-0.5 rounded bg-ui-bg-subtle/60">
+                <span className="px-1.5 py-0.5 rounded-sm bg-ui-bg-subtle/60">
                   Esc to close
                 </span>
               </div>

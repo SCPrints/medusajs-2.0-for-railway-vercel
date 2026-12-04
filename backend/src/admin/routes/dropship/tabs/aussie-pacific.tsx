@@ -308,7 +308,7 @@ const PendingTab = ({
             type="checkbox"
             checked={allSelected}
             onChange={toggleAll}
-            className="h-4 w-4 rounded cursor-pointer"
+            className="h-4 w-4 rounded-sm cursor-pointer"
           />
           <span className="w-16">Order #</span>
           <span className="w-24">Date</span>
@@ -338,7 +338,7 @@ const PendingTab = ({
                 checked={isSelected}
                 onChange={() => toggleOne(order.order_id)}
                 disabled={isSent || sending}
-                className="mt-0.5 h-4 w-4 rounded cursor-pointer"
+                className="mt-0.5 h-4 w-4 rounded-sm cursor-pointer"
               />
               <div className="w-16 shrink-0">
                 <a
@@ -402,7 +402,7 @@ const SentTab = ({ orders }: { orders: SentOrder[] }) => {
 
   return (
     <div className="flex flex-col gap-y-3">
-      <Container className="rounded border border-ui-border-base bg-ui-bg-subtle p-3">
+      <Container className="rounded-sm border border-ui-border-base bg-ui-bg-subtle p-3">
         <Text size="xsmall" className="text-ui-fg-subtle">
           Status updates not available via API — Aussie Pacific does not expose
           an order-status endpoint. Reconcile shipment progress via AP email

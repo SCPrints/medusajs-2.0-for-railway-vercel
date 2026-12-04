@@ -253,7 +253,7 @@ export const ChurnQueueChart = () => {
                     </td>
                     <td className="px-2 py-1">
                       <span
-                        className="px-1.5 py-0.5 rounded text-white text-[10px]"
+                        className="px-1.5 py-0.5 rounded-sm text-white text-[10px]"
                         style={{ background: SEVERITY_COLORS[c.severity] }}
                       >
                         {SEVERITY_LABEL[c.severity]}

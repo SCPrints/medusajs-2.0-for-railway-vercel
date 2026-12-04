@@ -58,7 +58,7 @@ export function CustomerRequests({ jobId }: { jobId: string }) {
             <div className="flex flex-wrap gap-2">
               {r.photo_urls.map((u) => (
                 <a key={u} href={u} target="_blank" rel="noreferrer">
-                  <img src={u} alt="Customer photo" className="h-14 w-14 rounded object-cover" />
+                  <img src={u} alt="Customer photo" className="h-14 w-14 rounded-sm object-cover" />
                 </a>
               ))}
             </div>

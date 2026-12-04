@@ -413,7 +413,7 @@ export function JobPanel({ job, order, onChanged }: Props) {
                 <tbody>
                   {job.lines.map((l) => (
                     <tr key={l.id} className="border-t border-ui-border-base align-top">
-                      <td className="py-2 pr-2 w-10">{l.thumbnail ? <img src={l.thumbnail} alt="" className="h-9 w-9 rounded object-cover" /> : null}</td>
+                      <td className="py-2 pr-2 w-10">{l.thumbnail ? <img src={l.thumbnail} alt="" className="h-9 w-9 rounded-sm object-cover" /> : null}</td>
                       <td className="py-2">
                         <span className="font-medium">{l.title}</span>{l.decorated ? <Badge size="2xsmall" className="ml-1">decorated</Badge> : null}{l.sample ? <Badge size="2xsmall" color="green" className="ml-1">Sample</Badge> : null}
                         {l.sizes ? <span className="block text-xs text-ui-fg-subtle">{l.sizes}</span> : null}
@@ -840,16 +840,16 @@ function Diary({ job, onChanged, draft }: { job: JobView; onChanged: () => void;
       <li key={`${a.at}-${i}`} data-flip={`${a.at}|${a.kind}|${a.title}`} className={`flex gap-3 py-2 text-sm ${unanswered ? "-mx-2 rounded-md bg-ui-tag-orange-bg px-2" : ""}`}>
         <span className="w-20 shrink-0 text-ui-fg-muted text-xs pt-0.5">{fmtWhen(a.at)}</span>
         <span className="min-w-0 flex-1">
-          <span className={`mr-1.5 rounded px-1.5 py-0.5 text-[10px] font-semibold ${tag.cls}`}>{tag.label}</span>
+          <span className={`mr-1.5 rounded-sm px-1.5 py-0.5 text-[10px] font-semibold ${tag.cls}`}>{tag.label}</span>
           <span className="font-medium">{a.title}</span>
           {a.actor && a.kind !== "email_in" ? <span className="text-ui-fg-muted"> · {a.actor.replace(/^(staff-email:|staff-note:|email:)/, "")}</span> : null}
           {a.detail ? <span className="block whitespace-pre-wrap break-words text-ui-fg-subtle mt-0.5">{a.detail}</span> : null}
-          {a.thumbnail_url ? <img src={a.thumbnail_url} alt="" className="mt-1 h-16 rounded" /> : null}
+          {a.thumbnail_url ? <img src={a.thumbnail_url} alt="" className="mt-1 h-16 rounded-sm" /> : null}
           {a.attachments?.length ? (
             <span className="mt-1 flex flex-wrap gap-2">
               {a.attachments.map((f) => (
                 <a key={f.url} href={f.url} target="_blank" rel="noreferrer" className="inline-flex max-w-full flex-col gap-1 text-ui-fg-interactive text-xs hover:underline">
-                  {/\.(png|jpe?g|gif|webp|svg)$/i.test(f.name) ? <img src={f.url} alt="" className="h-16 w-fit rounded" /> : null}
+                  {/\.(png|jpe?g|gif|webp|svg)$/i.test(f.name) ? <img src={f.url} alt="" className="h-16 w-fit rounded-sm" /> : null}
                   <span className="break-all">{f.name}</span>
                 </a>
               ))}

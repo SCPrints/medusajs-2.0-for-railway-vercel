@@ -593,7 +593,7 @@ function GarmentSearch({ onPick }: { onPick: (p: ProductLite) => void }) {
           {results.map((p) => (
             <li key={p.id}>
               <button type="button" className="w-full flex items-center gap-2 px-2 py-1.5 text-left text-sm hover:bg-ui-bg-subtle" onMouseDown={(e) => e.preventDefault()} onClick={() => { onPick(p); setQ(""); setResults([]); setOpen(false) }}>
-                {p.thumbnail ? <img src={p.thumbnail} alt="" className="w-7 h-7 rounded object-cover bg-ui-bg-subtle" /> : <div className="w-7 h-7 rounded bg-ui-bg-subtle" />}
+                {p.thumbnail ? <img src={p.thumbnail} alt="" className="w-7 h-7 rounded-sm object-cover bg-ui-bg-subtle" /> : <div className="w-7 h-7 rounded-sm bg-ui-bg-subtle" />}
                 <span className="truncate">{p.title}</span>
               </button>
             </li>
@@ -1434,9 +1434,9 @@ export function QuotePricerPage({ targetQuoteId, onDone }: { targetQuoteId: stri
                 <div key={d.id} {...dropHandlers(d.id)} className={`flex items-center gap-2 rounded-md border px-2 py-1 text-xs ${over ? "border-ui-fg-interactive bg-ui-bg-highlight" : "border-ui-border-base"}`}>
                   <button type="button" title={d.imageUrl ? "Replace artwork" : "Add artwork (click or drop a file)"} onClick={() => pickArtwork(d.id)} className="flex items-center gap-1.5">
                     {d.imageUrl ? (
-                      <img src={d.imageUrl} alt="" className="w-8 h-8 rounded object-contain bg-ui-bg-base border border-ui-border-base" />
+                      <img src={d.imageUrl} alt="" className="w-8 h-8 rounded-sm object-contain bg-ui-bg-base border border-ui-border-base" />
                     ) : (
-                      <span className="w-8 h-8 rounded border border-dashed border-ui-border-strong flex items-center justify-center text-ui-fg-muted">{uploadingDesign === d.id ? "…" : "+"}</span>
+                      <span className="w-8 h-8 rounded-sm border border-dashed border-ui-border-strong flex items-center justify-center text-ui-fg-muted">{uploadingDesign === d.id ? "…" : "+"}</span>
                     )}
                     <Badge size="2xsmall" color="blue">{d.label}</Badge>
                   </button>
@@ -1496,7 +1496,7 @@ export function QuotePricerPage({ targetQuoteId, onDone }: { targetQuoteId: stri
                     ) : null}
                     {g.mockupProduct ? (
                       <span className="flex items-center gap-1 min-w-0" title="Stand-in garment for the Studio mockup only — not priced, not on the quote">
-                        {g.mockupProduct.thumbnail ? <img src={g.mockupProduct.thumbnail} alt="" className="w-6 h-6 rounded object-cover bg-ui-bg-base" /> : null}
+                        {g.mockupProduct.thumbnail ? <img src={g.mockupProduct.thumbnail} alt="" className="w-6 h-6 rounded-sm object-cover bg-ui-bg-base" /> : null}
                         <span className="text-xs text-ui-fg-muted truncate max-w-[14rem]">Mockup on: {g.mockupProduct.title}</span>
                         <Button size="small" variant="transparent" onClick={() => patchGroup(g.id, { mockupProduct: null })} aria-label="Remove mockup garment"><XMark /></Button>
                       </span>
@@ -1508,7 +1508,7 @@ export function QuotePricerPage({ targetQuoteId, onDone }: { targetQuoteId: stri
                   </div>
                 ) : g.product ? (
                   <div className="flex items-center gap-2 min-w-0">
-                    {g.product.thumbnail ? <img src={g.product.thumbnail} alt="" className="w-8 h-8 rounded object-cover bg-ui-bg-base" /> : null}
+                    {g.product.thumbnail ? <img src={g.product.thumbnail} alt="" className="w-8 h-8 rounded-sm object-cover bg-ui-bg-base" /> : null}
                     <span className="font-medium truncate max-w-[20rem]">{g.product.title}</span>
                     {flags?.supacolour ? <Badge size="2xsmall" color="purple">Supacolour</Badge> : null}
                     {flags?.heavy ? <Badge size="2xsmall" color="orange">Heavy</Badge> : null}
@@ -1535,7 +1535,7 @@ export function QuotePricerPage({ targetQuoteId, onDone }: { targetQuoteId: stri
                   <span className="font-medium">{money(gp?.sellTotalMajor ?? 0)}</span>
                   {studioProductOf(g) && (g.supplied || g.rows.some((r) => !r.ownDesign)) ? (
                     <span className="flex items-center gap-1">
-                      {g.mockupUrl ? <a href={g.mockupUrl} target="_blank" rel="noreferrer" title="Studio mockup attached to this group's lines"><img src={g.mockupUrl} alt="" className="w-8 h-8 rounded object-contain bg-ui-bg-base border border-ui-border-base" /></a> : null}
+                      {g.mockupUrl ? <a href={g.mockupUrl} target="_blank" rel="noreferrer" title="Studio mockup attached to this group's lines"><img src={g.mockupUrl} alt="" className="w-8 h-8 rounded-sm object-contain bg-ui-bg-base border border-ui-border-base" /></a> : null}
                       <Button
                         size="small"
                         variant="secondary"
@@ -1593,20 +1593,20 @@ export function QuotePricerPage({ targetQuoteId, onDone }: { targetQuoteId: stri
                             {sizeCols.map((s, ci) => (
                               <td key={s} className="px-0.5">
                                 {rowSizes.includes(s) ? (
-                                  <input type="number" min={0} data-grid={g.id} data-r={ri} data-c={ci} onKeyDown={onKey(ci)} className="w-12 h-7 rounded border border-ui-border-base bg-ui-bg-base px-1 text-center text-xs" value={row.cells[s] ?? ""} onChange={(e) => setCell(g.id, row.id, s, e.target.value)} />
+                                  <input type="number" min={0} data-grid={g.id} data-r={ri} data-c={ci} onKeyDown={onKey(ci)} className="w-12 h-7 rounded-sm border border-ui-border-base bg-ui-bg-base px-1 text-center text-xs" value={row.cells[s] ?? ""} onChange={(e) => setCell(g.id, row.id, s, e.target.value)} />
                                 ) : (
                                   <span className="block w-12 text-center text-ui-fg-muted">—</span>
                                 )}
                               </td>
                             ))}
                             <td className="px-0.5">
-                              <input type="number" min={0} data-grid={g.id} data-r={ri} data-c={sizeCols.length} onKeyDown={onKey(sizeCols.length)} className="w-14 h-7 rounded border border-ui-border-base bg-ui-bg-base px-1 text-center text-xs" value={row.cells[ANY_SIZE] ?? ""} onChange={(e) => setCell(g.id, row.id, ANY_SIZE, e.target.value)} />
+                              <input type="number" min={0} data-grid={g.id} data-r={ri} data-c={sizeCols.length} onKeyDown={onKey(sizeCols.length)} className="w-14 h-7 rounded-sm border border-ui-border-base bg-ui-bg-base px-1 text-center text-xs" value={row.cells[ANY_SIZE] ?? ""} onChange={(e) => setCell(g.id, row.id, ANY_SIZE, e.target.value)} />
                             </td>
                             <td className="px-1 text-right font-medium">{rowQty(row)}</td>
                             <td className="whitespace-nowrap">
                               {!g.supplied && detail && (g.rows.length > 1 || row.ownDesign) ? (
                                 <>
-                                  {row.mockupUrl ? <a href={row.mockupUrl} target="_blank" rel="noreferrer" title="This colour's Studio mockup"><img src={row.mockupUrl} alt="" className="inline w-6 h-6 rounded object-contain border border-ui-border-base" /></a> : null}
+                                  {row.mockupUrl ? <a href={row.mockupUrl} target="_blank" rel="noreferrer" title="This colour's Studio mockup"><img src={row.mockupUrl} alt="" className="inline w-6 h-6 rounded-sm object-contain border border-ui-border-base" /></a> : null}
                                   <Button
                                     size="small"
                                     variant="transparent"

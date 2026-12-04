@@ -84,7 +84,7 @@ export const PdpConversionChart = ({
         <select
           value={sortBy}
           onChange={(e) => setSortBy(e.target.value as any)}
-          className="text-xs border border-ui-border-base rounded px-2 py-1 bg-ui-bg-base"
+          className="text-xs border border-ui-border-base rounded-sm px-2 py-1 bg-ui-bg-base"
         >
           <option value="views">Sort by views</option>
           <option value="conversion">Sort by conversion %</option>

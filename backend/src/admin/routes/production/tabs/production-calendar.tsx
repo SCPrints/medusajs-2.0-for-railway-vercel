@@ -166,7 +166,7 @@ const ProductionCalendarPage = () => {
                   return (
                     <li
                       key={e.order_id}
-                      className={`relative h-8 rounded border ${
+                      className={`relative h-8 rounded-sm border ${
                         e.is_stale
                           ? "border-rose-400 bg-rose-50"
                           : "border-ui-border-base bg-ui-bg-base"
@@ -184,7 +184,7 @@ const ProductionCalendarPage = () => {
                         </span>
                       </AppLink>
                       <div
-                        className="absolute top-1 bottom-1 rounded"
+                        className="absolute top-1 bottom-1 rounded-sm"
                         style={{
                           left: `${Math.max(0, startX)}%`,
                           width: `${Math.min(width, 100 - Math.max(0, startX))}%`,

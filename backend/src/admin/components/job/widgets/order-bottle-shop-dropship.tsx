@@ -220,7 +220,7 @@ const OrderBottleShopDropshipWidget = ({
         ) : null}
 
         {itemsMissingShop.length > 0 ? (
-          <div className="rounded border border-ui-tag-orange-border bg-ui-tag-orange-bg px-3 py-2">
+          <div className="rounded-sm border border-ui-tag-orange-border bg-ui-tag-orange-bg px-3 py-2">
             <Text size="xsmall" className="text-ui-tag-orange-text">
               {itemsMissingShop.length} line(s) have no `metadata.bottle_shop_id` set on their product. Set it via the Bottle setup widget on each product page, otherwise BOTTLE_SHOP_DEFAULT_EMAIL is used as a fallback.
             </Text>

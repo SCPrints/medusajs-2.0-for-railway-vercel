@@ -144,7 +144,7 @@ export const TaskQuickAdd = ({ anchor, anchorId, title, helpBody }: Props) => {
           {tasks.map((t) => (
             <li
               key={t.id}
-              className="flex items-start gap-x-2 rounded border border-ui-border-base bg-ui-bg-subtle px-2 py-1.5"
+              className="flex items-start gap-x-2 rounded-sm border border-ui-border-base bg-ui-bg-subtle px-2 py-1.5"
             >
               <div className="flex-1 min-w-0">
                 <div className="flex items-center gap-x-1.5">
@@ -173,7 +173,7 @@ export const TaskQuickAdd = ({ anchor, anchorId, title, helpBody }: Props) => {
       )}
 
       {open ? (
-        <div className="flex flex-col gap-y-2 rounded border border-ui-border-base p-3">
+        <div className="flex flex-col gap-y-2 rounded-sm border border-ui-border-base p-3">
           <div>
             <Label size="xsmall">Assignee</Label>
             <OwnerPicker

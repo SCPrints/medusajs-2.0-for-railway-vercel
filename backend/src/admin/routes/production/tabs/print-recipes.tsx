@@ -278,7 +278,7 @@ const PrintRecipesPage = () => {
                   <Text size="small">{selected.notes}</Text>
                 </div>
               ) : null}
-              <pre className="text-xs bg-ui-bg-subtle p-3 rounded overflow-x-auto">
+              <pre className="text-xs bg-ui-bg-subtle p-3 rounded-sm overflow-x-auto">
                 {JSON.stringify(selected.recipe_json ?? {}, null, 2)}
               </pre>
             </div>

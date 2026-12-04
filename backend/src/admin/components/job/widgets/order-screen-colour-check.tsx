@@ -158,10 +158,10 @@ const OrderScreenColourCheckWidget = ({ data }: DetailWidgetProps<AdminOrder>) =
                     <img
                       src={line.mockupBySide[entry.side]!}
                       alt={`${sideLabel(entry.side)} artwork`}
-                      className="h-14 w-14 rounded border border-ui-border-base object-contain bg-ui-bg-subtle"
+                      className="h-14 w-14 rounded-sm border border-ui-border-base object-contain bg-ui-bg-subtle"
                     />
                   ) : (
-                    <div className="h-14 w-14 rounded border border-dashed border-ui-border-base" />
+                    <div className="h-14 w-14 rounded-sm border border-dashed border-ui-border-base" />
                   )}
                   <div className="flex flex-1 flex-col gap-0.5">
                     <Text size="small" className="capitalize">

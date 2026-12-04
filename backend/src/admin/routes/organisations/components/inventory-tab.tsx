@@ -791,10 +791,10 @@ const InventoryTab = ({ organisationId, onCountChange }: Props) => {
                           <img
                             src={r.design_thumbnail_url}
                             alt=""
-                            className="h-8 w-8 object-contain rounded border border-ui-border-base"
+                            className="h-8 w-8 object-contain rounded-sm border border-ui-border-base"
                           />
                         ) : (
-                          <div className="h-8 w-8 bg-ui-bg-subtle rounded" />
+                          <div className="h-8 w-8 bg-ui-bg-subtle rounded-sm" />
                         )}
                         <span className="truncate">
                           {r.design_name ?? r.organisation_design_id}

@@ -173,10 +173,10 @@ export const ProductSearchPanel = ({
                     <img
                       src={p.thumbnail}
                       alt={p.title}
-                      className="w-10 h-10 rounded object-cover bg-ui-bg-subtle"
+                      className="w-10 h-10 rounded-sm object-cover bg-ui-bg-subtle"
                     />
                   ) : (
-                    <div className="w-10 h-10 rounded bg-ui-bg-subtle" />
+                    <div className="w-10 h-10 rounded-sm bg-ui-bg-subtle" />
                   )}
                   <div className="flex-1 min-w-0">
                     <Text size="small" className="truncate font-medium">
@@ -200,7 +200,7 @@ export const ProductSearchPanel = ({
                       return (
                         <li key={v.id}>
                           <button
-                            className="w-full text-left text-xs px-2 py-1 rounded hover:bg-ui-bg-subtle flex justify-between"
+                            className="w-full text-left text-xs px-2 py-1 rounded-sm hover:bg-ui-bg-subtle flex justify-between"
                             onClick={() => addVariant(p, v)}
                           >
                             <span>{v.title}</span>

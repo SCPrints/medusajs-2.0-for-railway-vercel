@@ -5,7 +5,7 @@ DIR="$(cd "$(dirname "$0")" && pwd)"
 BACKEND="$DIR/../../backend"
 for k in $(grep -oE '^[A-Za-z_][A-Za-z0-9_]*' "$BACKEND/.env" 2>/dev/null); do export "$k="; done
 export DATABASE_URL=postgres://medusa:medusa@localhost:54329/medusa_test
-export JWT_SECRET=portal-e2e-not-a-secret
+export JWT_SECRET=portal-e2e-not-a-secret COOKIE_SECRET=portal-e2e-not-a-secret
 # Medusa 2.22 re-fills blank vars from .env; this makes .env read as empty.
 export NODE_OPTIONS="--require $DIR/noenv.cjs"
 export STORE_CORS="http://localhost:8000" ADMIN_CORS="http://localhost:9000" AUTH_CORS="http://localhost:8000,http://localhost:9000"

@@ -299,7 +299,7 @@ export const CheckoutPanel = ({
                 <button
                   key={c}
                   type="button"
-                  className="text-xs bg-ui-bg-subtle rounded px-2 py-1 hover:bg-ui-bg-base border border-ui-border-base"
+                  className="text-xs bg-ui-bg-subtle rounded-sm px-2 py-1 hover:bg-ui-bg-base border border-ui-border-base"
                   onClick={() => removePromo(c)}
                 >
                   {c} ×

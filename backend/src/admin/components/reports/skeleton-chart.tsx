@@ -17,7 +17,7 @@ export const SkeletonBars = ({ height = 192 }: { height?: number }) => {
       {bars.map((h, i) => (
         <div
           key={i}
-          className="flex-1 rounded-sm animate-pulse"
+          className="flex-1 rounded-xs animate-pulse"
           style={{
             height: `${h}%`,
             background: PALETTE.stone200,

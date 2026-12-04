@@ -361,7 +361,7 @@ regionId,
                       <Text size="small" className="truncate">
                         {r.region_name}
                       </Text>
-                      <div className="h-2 mt-1 rounded bg-ui-bg-subtle overflow-hidden">
+                      <div className="h-2 mt-1 rounded-sm bg-ui-bg-subtle overflow-hidden">
                         <div
                           className="h-full"
                           style={{
@@ -410,7 +410,7 @@ regionId,
                       <Text size="small" className="capitalize truncate">
                         {s.status.replace(/_/g, " ")}
                       </Text>
-                      <div className="h-2 mt-1 rounded bg-ui-bg-subtle overflow-hidden">
+                      <div className="h-2 mt-1 rounded-sm bg-ui-bg-subtle overflow-hidden">
                         <div
                           className="h-full"
                           style={{

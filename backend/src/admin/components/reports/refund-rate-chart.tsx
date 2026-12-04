@@ -209,7 +209,7 @@ export const RefundRateChart = ({
               >
                 <div className="flex items-center gap-x-1.5 mb-0.5">
                   <span
-                    className="w-2 h-2 rounded-sm"
+                    className="w-2 h-2 rounded-xs"
                     style={{
                       background:
                         DECORATION_METHOD_COLORS[

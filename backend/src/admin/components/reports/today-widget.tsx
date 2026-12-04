@@ -111,7 +111,7 @@ export const TodayWidget = ({
   if (loading && !data) {
     return (
       <Container className="p-4">
-        <div className="h-16 rounded bg-ui-bg-subtle animate-pulse" />
+        <div className="h-16 rounded-sm bg-ui-bg-subtle animate-pulse" />
       </Container>
     )
   }

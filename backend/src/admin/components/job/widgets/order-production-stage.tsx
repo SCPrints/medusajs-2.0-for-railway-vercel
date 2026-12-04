@@ -386,7 +386,7 @@ const OrderProductionStageWidget = ({ data }: DetailWidgetProps<AdminOrder>) => 
               value={pendingArtwork}
               onChange={(e) => setPendingArtwork(e.target.value as ArtworkStage)}
               disabled={saving || loading}
-              className="bg-ui-bg-base border border-ui-border-base rounded-md px-3 py-2 text-ui-fg-base text-small focus:outline-none focus:ring-2 focus:ring-ui-fg-interactive disabled:opacity-60"
+              className="bg-ui-bg-base border border-ui-border-base rounded-md px-3 py-2 text-ui-fg-base text-small focus:outline-hidden focus:ring-2 focus:ring-ui-fg-interactive disabled:opacity-60"
             >
               {ARTWORK_STAGES.map((s) => (
                 <option key={s} value={s}>
@@ -403,7 +403,7 @@ const OrderProductionStageWidget = ({ data }: DetailWidgetProps<AdminOrder>) => 
               value={pendingBlanks}
               onChange={(e) => setPendingBlanks(e.target.value as BlanksStage)}
               disabled={saving || loading}
-              className="bg-ui-bg-base border border-ui-border-base rounded-md px-3 py-2 text-ui-fg-base text-small focus:outline-none focus:ring-2 focus:ring-ui-fg-interactive disabled:opacity-60"
+              className="bg-ui-bg-base border border-ui-border-base rounded-md px-3 py-2 text-ui-fg-base text-small focus:outline-hidden focus:ring-2 focus:ring-ui-fg-interactive disabled:opacity-60"
             >
               {BLANKS_STAGES.map((s) => (
                 <option key={s} value={s}>
@@ -420,7 +420,7 @@ const OrderProductionStageWidget = ({ data }: DetailWidgetProps<AdminOrder>) => 
               value={pendingDownstream}
               onChange={(e) => setPendingDownstream(e.target.value as DownstreamStage)}
               disabled={saving || loading}
-              className="bg-ui-bg-base border border-ui-border-base rounded-md px-3 py-2 text-ui-fg-base text-small focus:outline-none focus:ring-2 focus:ring-ui-fg-interactive disabled:opacity-60"
+              className="bg-ui-bg-base border border-ui-border-base rounded-md px-3 py-2 text-ui-fg-base text-small focus:outline-hidden focus:ring-2 focus:ring-ui-fg-interactive disabled:opacity-60"
             >
               {DOWNSTREAM_STAGES.map((s) => (
                 <option key={s} value={s}>

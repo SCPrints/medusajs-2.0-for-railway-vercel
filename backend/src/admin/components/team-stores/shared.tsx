@@ -1,5 +1,5 @@
 import { Button, Input, Label, Select, Text, Textarea, toast } from "@medusajs/ui"
-import { useEffect, useState } from "react"
+import { useEffect, useState, type ReactElement } from "react"
 
 /** Admin fetch: JSON in/out, throws the backend's message. */
 export async function api<T>(path: string, init: { method?: string; body?: unknown } = {}): Promise<T> {
@@ -114,7 +114,7 @@ export function StoreForm({
     }
   }
 
-  const field = (label: string, el: JSX.Element, hint?: string) => (
+  const field = (label: string, el: ReactElement, hint?: string) => (
     <div className="flex flex-col gap-1">
       <Label size="small">{label}</Label>
       {el}

@@ -168,7 +168,7 @@ export const PaymentMixChart = ({
       ) : (
         <>
           {/* Stacked share bar */}
-          <div className="h-3 mt-3 rounded overflow-hidden flex">
+          <div className="h-3 mt-3 rounded-sm overflow-hidden flex">
             {gateways.map((g) => {
               if (g.revenue_share_pct <= 0) return null
               return (
@@ -209,7 +209,7 @@ export const PaymentMixChart = ({
                     >
                       <td className="px-2 py-1 font-medium">
                         <span
-                          className="inline-block w-2 h-2 rounded-sm mr-1.5"
+                          className="inline-block w-2 h-2 rounded-xs mr-1.5"
                           style={{
                             background:
                               GATEWAY_COLORS[g.gateway] ?? PALETTE.slate500,
@@ -235,21 +235,21 @@ export const PaymentMixChart = ({
                       <td className="px-2 py-1">
                         {allObserved ? (
                           <span
-                            className="text-[10px] px-1.5 py-0.5 rounded text-white"
+                            className="text-[10px] px-1.5 py-0.5 rounded-sm text-white"
                             style={{ background: PALETTE.emerald600 }}
                           >
                             observed
                           </span>
                         ) : g.payments_with_fee_data > 0 ? (
                           <span
-                            className="text-[10px] px-1.5 py-0.5 rounded text-white"
+                            className="text-[10px] px-1.5 py-0.5 rounded-sm text-white"
                             style={{ background: PALETTE.amber600 }}
                           >
                             partial
                           </span>
                         ) : (
                           <span
-                            className="text-[10px] px-1.5 py-0.5 rounded text-white"
+                            className="text-[10px] px-1.5 py-0.5 rounded-sm text-white"
                             style={{ background: PALETTE.stone400 }}
                           >
                             estimated

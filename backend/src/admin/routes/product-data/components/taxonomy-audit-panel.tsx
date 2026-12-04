@@ -213,7 +213,7 @@ const TaxonomyAuditPanel = () => {
         <Text size="xsmall" className="text-ui-fg-muted">
           This script re-runs the taxonomy classifier on the whole catalog and
           re-assigns Shop categories. Always preview with{" "}
-          <code className="bg-ui-bg-base px-1 rounded">DRY_RUN=1</code> first, then
+          <code className="bg-ui-bg-base px-1 rounded-sm">DRY_RUN=1</code> first, then
           re-run without it to commit. Note the file extension differs by
           environment — <strong>.ts</strong> locally, <strong>.js</strong> on the
           production server (the build compiles TypeScript to JavaScript).
@@ -223,7 +223,7 @@ const TaxonomyAuditPanel = () => {
           <Text size="xsmall" className="text-ui-fg-subtle font-medium mb-1">
             On the production server (Fly)
           </Text>
-          <pre className="bg-ui-bg-base text-ui-fg-base text-xs rounded p-3 overflow-x-auto whitespace-pre">
+          <pre className="bg-ui-bg-base text-ui-fg-base text-xs rounded-sm p-3 overflow-x-auto whitespace-pre">
 {`fly ssh console --app sc-prints-backend
 cd /app/.medusa/server
 
@@ -239,7 +239,7 @@ npx medusa exec src/scripts/backfill-product-taxonomy.js`}
           <Text size="xsmall" className="text-ui-fg-subtle font-medium mb-1">
             Locally (from the repo)
           </Text>
-          <pre className="bg-ui-bg-base text-ui-fg-base text-xs rounded p-3 overflow-x-auto whitespace-pre">
+          <pre className="bg-ui-bg-base text-ui-fg-base text-xs rounded-sm p-3 overflow-x-auto whitespace-pre">
 {`cd backend
 
 # 1. Preview (no DB writes)

@@ -233,7 +233,7 @@ export const AlertsManager = () => {
       ) : null}
 
       {showForm ? (
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-3 p-3 bg-ui-bg-subtle/50 rounded">
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-3 p-3 bg-ui-bg-subtle/50 rounded-sm">
           <div className="lg:col-span-4 flex flex-col gap-y-1">
             <Label className="text-xs text-ui-fg-subtle">Name</Label>
             <Input

@@ -27,7 +27,7 @@ export default function BrandKitTab({ organisationId }: { organisationId: string
         <div className="flex flex-wrap gap-3">
           {kit.colours.map((c) => (
             <div key={c.hex + c.name} className="flex items-center gap-2">
-              <span className="size-6 rounded border border-ui-border-base" style={{ background: c.hex }} />
+              <span className="size-6 rounded-sm border border-ui-border-base" style={{ background: c.hex }} />
               <Text size="small">{c.name} {c.hex}{c.pantone ? ` · Pantone ${c.pantone}` : ""}</Text>
             </div>
           ))}

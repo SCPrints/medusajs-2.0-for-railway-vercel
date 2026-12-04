@@ -84,7 +84,7 @@ const StackedBar = ({
           </Text>
         </div>
       </div>
-      <div className="h-8 w-full rounded overflow-hidden flex border border-ui-border-base">
+      <div className="h-8 w-full rounded-sm overflow-hidden flex border border-ui-border-base">
         {visible.length === 0 ? (
           <div className="flex-1 bg-ui-bg-subtle flex items-center justify-center">
             <Text size="xsmall" className="text-ui-fg-muted">
@@ -120,11 +120,11 @@ const StackedBar = ({
           <AppLink
             key={s.method}
             href={`/app/production?method=${encodeURIComponent(s.method)}`}
-            className="flex items-center gap-x-1 hover:bg-ui-bg-subtle rounded px-1 -mx-1"
+            className="flex items-center gap-x-1 hover:bg-ui-bg-subtle rounded-sm px-1 -mx-1"
             title={`Filter Production by ${DECORATION_METHOD_LABELS[s.method]}`}
           >
             <span
-              className="inline-block w-2.5 h-2.5 rounded-sm"
+              className="inline-block w-2.5 h-2.5 rounded-xs"
               style={{ background: DECORATION_METHOD_COLORS[s.method] }}
             />
             <Text size="xsmall" className="text-ui-fg-subtle">

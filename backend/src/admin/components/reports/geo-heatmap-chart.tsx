@@ -188,7 +188,7 @@ export const GeoHeatmapChart = ({
                     </td>
                     <td className="px-2 py-1 w-16">
                       <div
-                        className="h-2 rounded"
+                        className="h-2 rounded-sm"
                         style={{
                           width: `${widthPct}%`,
                           background: PALETTE.teal700,

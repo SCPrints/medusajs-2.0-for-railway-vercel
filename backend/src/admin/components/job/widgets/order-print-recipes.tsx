@@ -195,7 +195,7 @@ const OrderPrintRecipesWidget = ({ data: order }: { data: { id: string } }) => {
                   </button>
                 </div>
                 {Object.keys(r.recipe_json ?? {}).length > 0 ? (
-                  <pre className="mt-2 text-xs bg-ui-bg-subtle p-2 rounded overflow-x-auto">
+                  <pre className="mt-2 text-xs bg-ui-bg-subtle p-2 rounded-sm overflow-x-auto">
                     {JSON.stringify(r.recipe_json, null, 2)}
                   </pre>
                 ) : null}

@@ -306,7 +306,7 @@ const DesignsTab = ({ organisationId, onCountChange }: Props) => {
                 <img
                   src={editor.thumbnailUrl}
                   alt=""
-                  className="mt-2 h-20 w-20 object-contain rounded border border-ui-border-base"
+                  className="mt-2 h-20 w-20 object-contain rounded-sm border border-ui-border-base"
                 />
               ) : null}
             </div>
@@ -388,9 +388,9 @@ const DesignsTab = ({ organisationId, onCountChange }: Props) => {
           {visible.map((d) => (
             <div
               key={d.id}
-              className={`border border-ui-border-base rounded p-3 flex flex-col gap-y-2 hover:border-ui-border-strong transition ${d.is_active ? "" : "opacity-50"}`}
+              className={`border border-ui-border-base rounded-sm p-3 flex flex-col gap-y-2 hover:border-ui-border-strong transition ${d.is_active ? "" : "opacity-50"}`}
             >
-              <div className="aspect-square bg-ui-bg-subtle rounded overflow-hidden flex items-center justify-center">
+              <div className="aspect-square bg-ui-bg-subtle rounded-sm overflow-hidden flex items-center justify-center">
                 {d.thumbnail_url ? (
                   <img
                     src={d.thumbnail_url}

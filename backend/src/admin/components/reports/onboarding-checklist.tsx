@@ -222,7 +222,7 @@ export const OnboardingChecklist = () => {
         {checks.map((c) => (
           <li
             key={c.key}
-            className="flex items-start gap-x-2 px-2 py-1.5 rounded"
+            className="flex items-start gap-x-2 px-2 py-1.5 rounded-sm"
             style={{
               background: c.done
                 ? "rgba(5,150,105,0.04)"

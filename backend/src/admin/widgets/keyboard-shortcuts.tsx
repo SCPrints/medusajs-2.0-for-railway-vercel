@@ -51,7 +51,7 @@ const KeyboardShortcuts = () => {
 
   return (
     <div
-      className="fixed inset-0 z-[10000] flex items-center justify-center px-4 bg-black/30 backdrop-blur-sm"
+      className="fixed inset-0 z-[10000] flex items-center justify-center px-4 bg-black/30 backdrop-blur-xs"
       role="dialog"
       aria-modal="true"
       onClick={() => setOpen(false)}
@@ -69,7 +69,7 @@ const KeyboardShortcuts = () => {
             Keyboard shortcuts
           </Heading>
           <Text size="xsmall" className="text-ui-fg-subtle">
-            Press <kbd className="px-1 py-0.5 rounded text-[10px] bg-ui-bg-subtle/60">Esc</kbd> to close.
+            Press <kbd className="px-1 py-0.5 rounded-sm text-[10px] bg-ui-bg-subtle/60">Esc</kbd> to close.
           </Text>
         </div>
         <ul className="divide-y" style={{ borderColor: PALETTE.stone200 }}>
@@ -80,7 +80,7 @@ const KeyboardShortcuts = () => {
             >
               <Text size="small">{s.desc}</Text>
               <kbd
-                className="font-mono text-[11px] px-2 py-0.5 rounded"
+                className="font-mono text-[11px] px-2 py-0.5 rounded-sm"
                 style={{
                   background: PALETTE.stone100,
                   border: `1px solid ${PALETTE.stone200}`,

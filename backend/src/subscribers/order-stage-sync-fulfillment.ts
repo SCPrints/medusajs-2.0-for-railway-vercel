@@ -52,6 +52,21 @@ const NOTIFY = process.env.FULFILLMENT_BRIDGE_NOTIFY === "true"
 
 type FulfillableItem = { id: string; quantity: number }
 
+/**
+ * Medusa refuses one fulfillment that mixes lines that need shipping with
+ * lines that don't ("Split this request into 2 fulfillments"), so a garment
+ * plus a setup-fee line left the order on "Not fulfilled". One group per kind.
+ */
+export function splitByShipping(
+  items: { id: string; quantity: number; requires_shipping?: boolean | null }[]
+): FulfillableItem[][] {
+  const pick = (ship: boolean) =>
+    items
+      .filter((i) => !!i.requires_shipping === ship)
+      .map(({ id, quantity }) => ({ id, quantity }))
+  return [pick(true), pick(false)].filter((g) => g.length > 0)
+}
+
 export default async function orderStageSyncFulfillmentHandler({
   event: { data },
   container,
@@ -86,13 +101,15 @@ export default async function orderStageSyncFulfillmentHandler({
   const items: any[] = order?.items ?? []
 
   // ------------------------------------------------------ 1. fulfil
-  const outstanding: FulfillableItem[] = items
+  const outstanding = items
     .map((i) => {
       const fulfilled = toNum(i?.detail?.fulfilled_quantity)
       const qty = toNum(i?.quantity) - fulfilled
-      return qty > 0 ? { id: i.id as string, quantity: qty } : null
+      return qty > 0
+        ? { id: i.id as string, quantity: qty, requires_shipping: !!i.requires_shipping }
+        : null
     })
-    .filter((i): i is FulfillableItem => i !== null)
+    .filter((i): i is FulfillableItem & { requires_shipping: boolean } => i !== null)
 
   if (outstanding.length > 0) {
     const locationId = await resolveLocationId(
@@ -103,14 +120,16 @@ export default async function orderStageSyncFulfillmentHandler({
       tag
     )
     try {
-      await createOrderFulfillmentWorkflow(container).run({
-        input: {
-          order_id: order.id,
-          items: outstanding,
-          location_id: locationId,
-          no_notification: !NOTIFY,
-        },
-      })
+      for (const group of splitByShipping(outstanding)) {
+        await createOrderFulfillmentWorkflow(container).run({
+          input: {
+            order_id: order.id,
+            items: group,
+            location_id: locationId,
+            no_notification: !NOTIFY,
+          },
+        })
+      }
       logger.info(
         `${tag}: fulfilled ${outstanding.length} item(s) on order ${order.id}` +
           ` at ${locationId ?? "default location"} (stage → ${stage}).`

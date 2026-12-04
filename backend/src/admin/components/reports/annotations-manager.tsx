@@ -169,7 +169,7 @@ export const AnnotationsManager = () => {
       ) : null}
 
       {showForm ? (
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-3 p-3 bg-ui-bg-subtle/50 rounded">
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-3 p-3 bg-ui-bg-subtle/50 rounded-sm">
           <div className="lg:col-span-3 flex flex-col gap-y-1">
             <Label className="text-xs text-ui-fg-subtle">Date</Label>
             <Input
@@ -241,7 +241,7 @@ export const AnnotationsManager = () => {
           {annotations.map((a) => (
             <div
               key={a.id}
-              className="flex items-center gap-x-2 px-2 py-1 rounded border border-ui-border-base bg-ui-bg-base"
+              className="flex items-center gap-x-2 px-2 py-1 rounded-sm border border-ui-border-base bg-ui-bg-base"
               title={a.description ?? a.label}
             >
               <span

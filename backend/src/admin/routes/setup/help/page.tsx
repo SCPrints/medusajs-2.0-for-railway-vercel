@@ -1028,7 +1028,7 @@ const HelpPage = () => {
               <li key={s.id}>
                 <a
                   href={`#${s.id}`}
-                  className={`block rounded px-2 py-1 ${
+                  className={`block rounded-sm px-2 py-1 ${
                     active === s.id
                       ? "bg-ui-bg-subtle font-semibold text-[var(--brand-primary)]"
                       : "text-ui-fg-base hover:bg-ui-bg-subtle"

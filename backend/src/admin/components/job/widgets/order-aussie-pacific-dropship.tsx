@@ -206,7 +206,7 @@ const OrderAussiePacificDropshipWidget = ({
         ) : null}
 
         {status?.sent ? (
-          <div className="rounded border border-ui-border-base bg-ui-bg-subtle px-3 py-2">
+          <div className="rounded-sm border border-ui-border-base bg-ui-bg-subtle px-3 py-2">
             <Text size="xsmall" className="text-ui-fg-subtle">
               Status updates not available via API — reconcile shipment status
               via Aussie Pacific email confirmations or the distributor portal.

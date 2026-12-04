@@ -135,7 +135,7 @@ export const StageDwellHeatmapChart = ({
             {LEGEND.map(({ health, label }) => (
               <div key={health} className="flex items-center gap-x-1.5">
                 <div
-                  className="w-3 h-3 rounded-sm border border-black/10"
+                  className="w-3 h-3 rounded-xs border border-black/10"
                   style={{ background: HEALTH_BG[health] }}
                 />
                 <Text size="xsmall" className="text-ui-fg-subtle">
@@ -177,7 +177,7 @@ export const StageDwellHeatmapChart = ({
                     {s.weeks.map((cell) => (
                       <td
                         key={cell.week}
-                        className="py-0.5 px-1 text-center rounded"
+                        className="py-0.5 px-1 text-center rounded-sm"
                         style={{
                           background: HEALTH_BG[cell.health],
                           color: HEALTH_TEXT[cell.health],

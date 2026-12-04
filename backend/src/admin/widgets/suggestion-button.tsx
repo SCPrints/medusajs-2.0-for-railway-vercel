@@ -125,7 +125,7 @@ const SuggestionButton = ({ root }: { root: HTMLElement }) => {
               placeholder="e.g. It would help if this list showed the due date…"
             />
             {shot ? (
-              <img src={shot} alt="Screenshot of this page" className="max-h-48 w-full rounded border border-ui-border-base object-contain object-top" />
+              <img src={shot} alt="Screenshot of this page" className="max-h-48 w-full rounded-sm border border-ui-border-base object-contain object-top" />
             ) : (
               <Text size="small" className="text-ui-fg-muted">Couldn't take a screenshot — the page address is still sent.</Text>
             )}

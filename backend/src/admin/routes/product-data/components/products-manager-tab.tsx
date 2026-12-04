@@ -1299,7 +1299,7 @@ const PictureGrid = (props: PictureGridProps) => {
                       </Text>
                     </div>
                   )}
-                  <div className="absolute left-2 top-2 rounded bg-white/90 p-1">
+                  <div className="absolute left-2 top-2 rounded-sm bg-white/90 p-1">
                     <Checkbox
                       checked={selected}
                       onCheckedChange={(c) => props.toggleOne(p.id, c === true)}

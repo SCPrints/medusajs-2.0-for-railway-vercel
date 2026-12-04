@@ -116,7 +116,7 @@ regionId,
                   <Text size="small" className="truncate">
                     {r.title}
                   </Text>
-                  <div className="h-2 mt-1 rounded bg-ui-bg-subtle overflow-hidden">
+                  <div className="h-2 mt-1 rounded-sm bg-ui-bg-subtle overflow-hidden">
                     <div
                       className="h-full"
                       style={{
@@ -144,7 +144,7 @@ regionId,
                 <a
                   key={r.variant_id ?? r.title + i}
                   href={href}
-                  className="flex items-center gap-x-3 px-2 py-1 rounded hover:bg-ui-bg-subtle"
+                  className="flex items-center gap-x-3 px-2 py-1 rounded-sm hover:bg-ui-bg-subtle"
                 >
                   {inner}
                 </a>

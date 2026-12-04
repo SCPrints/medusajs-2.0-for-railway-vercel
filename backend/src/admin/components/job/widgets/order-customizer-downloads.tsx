@@ -262,7 +262,7 @@ function BareLineMockups({
                   <Text size="xsmall" className="text-ui-fg-subtle">{label}</Text>
                   {latest ? (
                     <a href={latest.url} target="_blank" rel="noreferrer">
-                      <img src={latest.url} alt={`${label} mockup`} className="h-24 w-full rounded object-contain bg-ui-bg-subtle" />
+                      <img src={latest.url} alt={`${label} mockup`} className="h-24 w-full rounded-sm object-contain bg-ui-bg-subtle" />
                     </a>
                   ) : null}
                   <div className="flex flex-wrap gap-1">
@@ -889,7 +889,7 @@ const CustomiserModal = ({ src, onClose }: CustomiserModalProps) => (
         <button
           type="button"
           onClick={onClose}
-          className="flex items-center gap-1 rounded px-2 py-1 text-ui-fg-subtle hover:text-ui-fg-base hover:bg-ui-bg-subtle"
+          className="flex items-center gap-1 rounded-sm px-2 py-1 text-ui-fg-subtle hover:text-ui-fg-base hover:bg-ui-bg-subtle"
           aria-label="Close customiser"
         >
           <XMark />

@@ -93,14 +93,14 @@ regionId,
                 <AppLink
                   key={r.method}
                   href={`/app/production?method=${encodeURIComponent(r.method)}`}
-                  className="flex items-center gap-x-3 hover:bg-ui-bg-subtle rounded px-1 -mx-1"
+                  className="flex items-center gap-x-3 hover:bg-ui-bg-subtle rounded-sm px-1 -mx-1"
                   title={`Filter Production by ${DECORATION_METHOD_LABELS[r.method]}`}
                 >
                   <Text size="small" className="w-32 truncate">
                     {DECORATION_METHOD_LABELS[r.method]}
                   </Text>
                   <div className="flex-1 min-w-0">
-                    <div className="h-3 rounded bg-ui-bg-subtle overflow-hidden">
+                    <div className="h-3 rounded-sm bg-ui-bg-subtle overflow-hidden">
                       <div
                         className="h-full"
                         style={{

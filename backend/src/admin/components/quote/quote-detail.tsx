@@ -546,7 +546,7 @@ export function LineItemsEditor({
                     <img
                       src={row.thumbnail}
                       alt=""
-                      className="w-12 h-12 rounded object-cover bg-ui-bg-subtle cursor-zoom-in"
+                      className="w-12 h-12 rounded-sm object-cover bg-ui-bg-subtle cursor-zoom-in"
                     />
                   </a>
                 ) : null}
@@ -653,7 +653,7 @@ export function LineItemsEditor({
                     <img
                       src={lead.thumbnail}
                       alt=""
-                      className="w-12 h-12 rounded object-cover bg-ui-bg-base cursor-zoom-in"
+                      className="w-12 h-12 rounded-sm object-cover bg-ui-bg-base cursor-zoom-in"
                     />
                   </a>
                 ) : null}
@@ -775,8 +775,8 @@ export function JobBreakdownCard({ jobPricer, quoteId }: { jobPricer: unknown; q
         <div className="flex items-center gap-2">
           {(snap.designs ?? []).filter((d) => d.imageUrl).map((d) => (
             <a key={d.label} href={d.imageUrl!} target="_blank" rel="noreferrer" title={`Design ${d.label}`} className="relative">
-              <img src={d.imageUrl!} alt={`Design ${d.label}`} className="w-9 h-9 rounded object-contain bg-ui-bg-base border border-ui-border-base" />
-              <span className="absolute -bottom-1 -right-1 text-[9px] font-semibold rounded bg-ui-bg-base border border-ui-border-base px-1">{d.label}</span>
+              <img src={d.imageUrl!} alt={`Design ${d.label}`} className="w-9 h-9 rounded-sm object-contain bg-ui-bg-base border border-ui-border-base" />
+              <span className="absolute -bottom-1 -right-1 text-[9px] font-semibold rounded-sm bg-ui-bg-base border border-ui-border-base px-1">{d.label}</span>
             </a>
           ))}
           <Button size="small" variant="secondary" asChild>
@@ -788,7 +788,7 @@ export function JobBreakdownCard({ jobPricer, quoteId }: { jobPricer: unknown; q
         {(snap.groups ?? []).map((g, i) => (
           <div key={i} className="px-3 py-2">
             <div className="flex flex-wrap items-center gap-2">
-              {g.thumbnail ? <img src={g.thumbnail} alt="" className="w-8 h-8 rounded object-cover bg-ui-bg-subtle" /> : null}
+              {g.thumbnail ? <img src={g.thumbnail} alt="" className="w-8 h-8 rounded-sm object-cover bg-ui-bg-subtle" /> : null}
               <span className="font-medium">{g.quantity} × {g.title}</span>
               <span className="text-xs text-ui-fg-muted">{g.unitSellMin !== g.unitSellMax ? `${money(g.unitSellMin)}–${money(g.unitSellMax)}` : money(g.unitSellMin)}/unit{g.override ? " (negotiated)" : ""}</span>
               {g.marginPct != null ? <Badge size="2xsmall" color={tone(g.marginPct)}>{g.marginPct}%</Badge> : null}

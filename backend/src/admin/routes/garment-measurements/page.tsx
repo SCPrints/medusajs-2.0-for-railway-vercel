@@ -23,9 +23,9 @@ type Found = { id: string; title: string; thumbnail: string | null }
 
 const Thumb = ({ src }: { src: string | null }) =>
   src ? (
-    <img src={src} alt="" className="bg-ui-bg-subtle h-12 w-12 shrink-0 rounded object-contain" />
+    <img src={src} alt="" className="bg-ui-bg-subtle h-12 w-12 shrink-0 rounded-sm object-contain" />
   ) : (
-    <div className="bg-ui-bg-subtle h-12 w-12 shrink-0 rounded" />
+    <div className="bg-ui-bg-subtle h-12 w-12 shrink-0 rounded-sm" />
   )
 
 const rowClass = "border-ui-border-base hover:bg-ui-bg-base-hover flex min-h-16 items-center gap-3 rounded-lg border p-3"

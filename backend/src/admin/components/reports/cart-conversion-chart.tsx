@@ -132,7 +132,7 @@ export const CartConversionChart = ({
           {summary?.active_carts ?? 0} still active · {summary?.abandoned_carts ?? 0}{" "}
           abandoned
         </Text>
-        <div className="h-6 w-full rounded overflow-hidden flex border border-ui-border-base">
+        <div className="h-6 w-full rounded-sm overflow-hidden flex border border-ui-border-base">
           <div
             style={{
               background: PALETTE.emerald600,

@@ -262,7 +262,7 @@ const MermaidDiagram = ({ chart, title }: { chart: string; title?: string }) => 
         err
       )
     return (
-      <div className="rounded border border-ui-border-error bg-ui-bg-subtle p-3 text-sm text-ui-fg-error">
+      <div className="rounded-sm border border-ui-border-error bg-ui-bg-subtle p-3 text-sm text-ui-fg-error">
         {isChunkLoadError ? (
           <div className="flex flex-wrap items-center gap-3">
             <span>
@@ -290,7 +290,7 @@ const MermaidDiagram = ({ chart, title }: { chart: string; title?: string }) => 
       {/* Expand button */}
       <button
         onClick={() => { setScale(1); setOpen(true) }}
-        className="absolute top-2 right-2 z-10 flex items-center justify-center w-7 h-7 rounded border border-ui-border-base bg-ui-bg-base hover:bg-ui-bg-subtle text-ui-fg-muted hover:text-ui-fg-base shadow-sm"
+        className="absolute top-2 right-2 z-10 flex items-center justify-center w-7 h-7 rounded-sm border border-ui-border-base bg-ui-bg-base hover:bg-ui-bg-subtle text-ui-fg-muted hover:text-ui-fg-base shadow-xs"
         aria-label="Expand diagram"
         title="Expand fullscreen"
       >
@@ -305,12 +305,12 @@ const MermaidDiagram = ({ chart, title }: { chart: string; title?: string }) => 
       {open && createPortal(
         <div className="fixed inset-0 z-[9999] flex flex-col">
           {/* Header */}
-          <div className="flex items-center justify-between shrink-0 px-4 py-2 bg-ui-bg-base border-b border-ui-border-base shadow-sm">
+          <div className="flex items-center justify-between shrink-0 px-4 py-2 bg-ui-bg-base border-b border-ui-border-base shadow-xs">
             <span className="text-sm font-semibold text-ui-fg-base">{title ?? "Diagram"}</span>
             <div className="flex items-center gap-2">
               <button
                 onClick={() => setScale((s) => Math.min(5, +(s + 0.25).toFixed(2)))}
-                className="flex items-center justify-center w-7 h-7 rounded hover:bg-ui-bg-subtle"
+                className="flex items-center justify-center w-7 h-7 rounded-sm hover:bg-ui-bg-subtle"
                 aria-label="Zoom in"
               >
                 <Plus />
@@ -320,20 +320,20 @@ const MermaidDiagram = ({ chart, title }: { chart: string; title?: string }) => 
               </span>
               <button
                 onClick={() => setScale((s) => Math.max(0.2, +(s - 0.25).toFixed(2)))}
-                className="flex items-center justify-center w-7 h-7 rounded hover:bg-ui-bg-subtle"
+                className="flex items-center justify-center w-7 h-7 rounded-sm hover:bg-ui-bg-subtle"
                 aria-label="Zoom out"
               >
                 <Minus />
               </button>
               <button
                 onClick={() => setScale(1)}
-                className="text-xs px-2 py-1 rounded hover:bg-ui-bg-subtle text-ui-fg-subtle"
+                className="text-xs px-2 py-1 rounded-sm hover:bg-ui-bg-subtle text-ui-fg-subtle"
               >
                 Reset
               </button>
               <button
                 onClick={handleClose}
-                className="flex items-center gap-1 rounded px-2 py-1 text-ui-fg-subtle hover:text-ui-fg-base hover:bg-ui-bg-subtle"
+                className="flex items-center gap-1 rounded-sm px-2 py-1 text-ui-fg-subtle hover:text-ui-fg-base hover:bg-ui-bg-subtle"
                 aria-label="Close"
               >
                 <XMark />
@@ -424,15 +424,15 @@ const SECTIONS: Section[] = [
           <p className="text-ui-fg-subtle text-xs mt-0.5">design, wishlist, quote, print recipe, production reject, lookbook, organisation, group order, customer_tag / note / comment</p>
         </div>
         <div>
-          <p className="font-semibold text-ui-fg-base"><span className="inline-block w-2.5 h-2.5 rounded-sm bg-indigo-100 border border-indigo-800 mr-1 align-middle" />Events and reactions</p>
+          <p className="font-semibold text-ui-fg-base"><span className="inline-block w-2.5 h-2.5 rounded-xs bg-indigo-100 border border-indigo-800 mr-1 align-middle" />Events and reactions</p>
           <p className="text-ui-fg-subtle text-xs mt-0.5">order.placed · stage_changed · artwork_changed · customer.created → email sender, automation rules, perks snapshot, stage stamps, photo attach</p>
         </div>
         <div>
-          <p className="font-semibold text-ui-fg-base"><span className="inline-block w-2.5 h-2.5 rounded-sm bg-blue-100 border border-blue-800 mr-1 align-middle" />Scheduled crons</p>
+          <p className="font-semibold text-ui-fg-base"><span className="inline-block w-2.5 h-2.5 rounded-xs bg-blue-100 border border-blue-800 mr-1 align-middle" />Scheduled crons</p>
           <p className="text-ui-fg-subtle text-xs mt-0.5">Abandoned cart, win-back, NPS request, reorder reminders, stale-order scan, cross-sell refresh, PostHog cohort sync, supplier inventory, SEO analytics</p>
         </div>
         <div>
-          <p className="font-semibold text-ui-fg-base"><span className="inline-block w-2.5 h-2.5 rounded-sm bg-amber-100 border border-amber-800 mr-1 align-middle" />External services</p>
+          <p className="font-semibold text-ui-fg-base"><span className="inline-block w-2.5 h-2.5 rounded-xs bg-amber-100 border border-amber-800 mr-1 align-middle" />External services</p>
           <p className="text-ui-fg-subtle text-xs mt-0.5">Resend (email), Slack (alerts), PostHog (analytics + cohorts), GA4 (e-commerce tracking), Australia Post, Stripe, Meilisearch</p>
         </div>
         <div>
@@ -1156,7 +1156,7 @@ const SystemMapPage = () => {
               <li key={s.id}>
                 <a
                   href={`#${s.id}`}
-                  className={`block rounded px-2 py-1 leading-snug ${
+                  className={`block rounded-sm px-2 py-1 leading-snug ${
                     active === s.id
                       ? "bg-ui-bg-subtle font-semibold text-[var(--brand-primary,#7c3aed)]"
                       : "text-ui-fg-base hover:bg-ui-bg-subtle"
@@ -1178,7 +1178,7 @@ const SystemMapPage = () => {
               <div className="mb-4 h-px bg-ui-border-base" />
               {s.diagram && (
                 <>
-                  <div className="rounded-xl border border-ui-border-base bg-white p-6 shadow-sm overflow-hidden">
+                  <div className="rounded-xl border border-ui-border-base bg-white p-6 shadow-xs overflow-hidden">
                     <MermaidDiagram chart={s.diagram} title={s.title} />
                   </div>
                   <p className="mt-1.5 text-center">

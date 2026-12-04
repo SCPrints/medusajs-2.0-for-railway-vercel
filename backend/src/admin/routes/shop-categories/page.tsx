@@ -428,7 +428,7 @@ const ShopCategoriesPage = () => {
             classifier + Shop-category assignment for every product. Safe to
             re-run; preserves manual edits.
           </Text>
-          <div className="bg-ui-bg-base rounded p-3 font-mono text-xs">
+          <div className="bg-ui-bg-base rounded-sm p-3 font-mono text-xs">
             <div className="text-ui-fg-muted"># preview the diff first:</div>
             <div>DRY_RUN=1 npx medusa exec src/scripts/backfill-product-taxonomy.ts</div>
             <div className="text-ui-fg-muted mt-2"># then run for real:</div>
@@ -437,12 +437,12 @@ const ShopCategoriesPage = () => {
           <Text size="xsmall" className="text-ui-fg-muted">
             After running, hit <strong>Refresh</strong> above to see the new
             counts. Categories that stay empty after backfill are gaps in{" "}
-            <code className="bg-ui-bg-base px-1 rounded">
+            <code className="bg-ui-bg-base px-1 rounded-sm">
               PRODUCT_TYPE_ALIASES
             </code>{" "}
             /{" "}
-            <code className="bg-ui-bg-base px-1 rounded">TAG_ALIASES</code> in{" "}
-            <code className="bg-ui-bg-base px-1 rounded">
+            <code className="bg-ui-bg-base px-1 rounded-sm">TAG_ALIASES</code> in{" "}
+            <code className="bg-ui-bg-base px-1 rounded-sm">
               backend/src/lib/product-taxonomy.ts
             </code>{" "}
             — either extend the alias map or use the drawer to assign /
@@ -503,11 +503,11 @@ const CategoryRow = ({
       <div className="flex items-center justify-between gap-x-3">
         <div className="flex items-center gap-x-3 min-w-0">
           <Text className="text-sm font-medium truncate">{sub.name}</Text>
-          <code className="text-xs text-ui-fg-muted bg-ui-bg-subtle px-1.5 py-0.5 rounded">
+          <code className="text-xs text-ui-fg-muted bg-ui-bg-subtle px-1.5 py-0.5 rounded-sm">
             {sub.handle}
           </code>
         </div>
-        <div className="flex items-center gap-x-2 flex-shrink-0">
+        <div className="flex items-center gap-x-2 shrink-0">
           <Badge color={badgeColor}>
             {sub.product_count} product{sub.product_count === 1 ? "" : "s"}
           </Badge>
@@ -585,7 +585,7 @@ const CategoryManageDrawer = ({
           <Drawer.Title>
             Manage: {name ?? "—"}
             {handle ? (
-              <code className="ml-2 text-xs text-ui-fg-muted bg-ui-bg-subtle px-1.5 py-0.5 rounded font-normal">
+              <code className="ml-2 text-xs text-ui-fg-muted bg-ui-bg-subtle px-1.5 py-0.5 rounded-sm font-normal">
                 {handle}
               </code>
             ) : null}
@@ -868,7 +868,7 @@ const ProductRow = ({
     : product.brand
   return (
     <li className="flex items-center gap-x-3 rounded-md border border-ui-border-base bg-ui-bg-base p-2">
-      <div className="w-10 h-10 flex-shrink-0 bg-ui-bg-subtle rounded overflow-hidden flex items-center justify-center">
+      <div className="w-10 h-10 shrink-0 bg-ui-bg-subtle rounded-sm overflow-hidden flex items-center justify-center">
         {product.thumbnail ? (
           // eslint-disable-next-line @next/next/no-img-element
           <img
@@ -1012,7 +1012,7 @@ const ProductSearchPicker = ({
                       : "border-ui-border-base",
                 ].join(" ")}
               >
-                <div className="w-10 h-10 flex-shrink-0 bg-ui-bg-subtle rounded overflow-hidden flex items-center justify-center">
+                <div className="w-10 h-10 shrink-0 bg-ui-bg-subtle rounded-sm overflow-hidden flex items-center justify-center">
                   {p.thumbnail ? (
                     // eslint-disable-next-line @next/next/no-img-element
                     <img
@@ -1132,7 +1132,7 @@ const SettingsForm = ({
         <Text size="xsmall" className="text-ui-fg-muted">
           Changes the label shown on the storefront, the mega-menu, the
           breadcrumbs, and the admin product detail page. Handle stays{" "}
-          <code className="bg-ui-bg-subtle px-1 rounded">{handle}</code>.
+          <code className="bg-ui-bg-subtle px-1 rounded-sm">{handle}</code>.
         </Text>
       </div>
 
@@ -1144,12 +1144,12 @@ const SettingsForm = ({
           <Text size="xsmall" className="text-ui-fg-muted mt-1">
             Removes this category from the storefront drill-down menu. Direct
             URLs like{" "}
-            <code className="bg-ui-bg-subtle px-1 rounded">
+            <code className="bg-ui-bg-subtle px-1 rounded-sm">
               /categories/{handle}
             </code>{" "}
             still work — use this to declutter the menu without breaking
             existing links or SEO. Drives{" "}
-            <code className="bg-ui-bg-subtle px-1 rounded">
+            <code className="bg-ui-bg-subtle px-1 rounded-sm">
               metadata.is_hidden_from_menu
             </code>{" "}
             on the category row.

@@ -284,7 +284,7 @@ const ConditionRow = ({
                 <button
                   type="button"
                   onClick={() => onChange({ ...condition, field: s.field })}
-                  className="text-[10px] px-1.5 py-0.5 rounded border border-ui-border-base hover:bg-ui-bg-subtle text-ui-fg-muted"
+                  className="text-[10px] px-1.5 py-0.5 rounded-sm border border-ui-border-base hover:bg-ui-bg-subtle text-ui-fg-muted"
                 >
                   {s.field}
                 </button>
@@ -743,7 +743,7 @@ const RuleRow = ({
       {rule.actions.map((a, i) => (
         <span
           key={i}
-          className="text-[10px] px-1.5 py-0.5 rounded border border-ui-border-base text-ui-fg-subtle"
+          className="text-[10px] px-1.5 py-0.5 rounded-sm border border-ui-border-base text-ui-fg-subtle"
         >
           {ACTION_LABELS[a.kind] ?? a.kind}
         </span>

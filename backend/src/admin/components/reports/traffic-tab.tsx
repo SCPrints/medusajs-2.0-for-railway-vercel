@@ -48,7 +48,7 @@ const pct = (part: number, whole: number) =>
   whole > 0 ? `${((part / whole) * 100).toFixed(1)}%` : "—"
 
 const Bar = ({ share, color = PALETTE.teal700 }: { share: number; color?: string }) => (
-  <div className="h-2 rounded bg-ui-bg-subtle overflow-hidden">
+  <div className="h-2 rounded-sm bg-ui-bg-subtle overflow-hidden">
     <div className="h-full" style={{ width: `${Math.max(2, share * 100)}%`, background: color }} />
   </div>
 )

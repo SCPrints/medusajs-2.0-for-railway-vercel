@@ -1,4 +1,4 @@
-import { pickBestLocation, toNum } from "../order-stage-sync-fulfillment"
+import { pickBestLocation, splitByShipping, toNum } from "../order-stage-sync-fulfillment"
 
 describe("pickBestLocation", () => {
   it("returns undefined when there is nothing to pick", () => {
@@ -56,5 +56,29 @@ describe("toNum", () => {
     expect(toNum("abc", 1)).toBe(1)
     expect(toNum(NaN, 1)).toBe(1)
     expect(toNum(undefined, 1)).toBe(1)
+  })
+})
+
+// Medusa rejects a fulfillment that mixes the two kinds. Since 2.23.1 a garment
+// with no stock record needs shipping, so a garment + setup-fee order is mixed.
+describe("splitByShipping", () => {
+  it("keeps one group when every line is the same kind", () => {
+    expect(splitByShipping([{ id: "a", quantity: 1, requires_shipping: true }, { id: "b", quantity: 2, requires_shipping: true }])).toEqual([
+      [{ id: "a", quantity: 1 }, { id: "b", quantity: 2 }],
+    ])
+    expect(splitByShipping([{ id: "fee", quantity: 1 }])).toEqual([[{ id: "fee", quantity: 1 }]])
+  })
+
+  it("puts shipped lines and service lines in separate groups", () => {
+    expect(
+      splitByShipping([
+        { id: "tee", quantity: 10, requires_shipping: true },
+        { id: "setup", quantity: 1, requires_shipping: false },
+      ])
+    ).toEqual([[{ id: "tee", quantity: 10 }], [{ id: "setup", quantity: 1 }]])
+  })
+
+  it("returns nothing for nothing", () => {
+    expect(splitByShipping([])).toEqual([])
   })
 })

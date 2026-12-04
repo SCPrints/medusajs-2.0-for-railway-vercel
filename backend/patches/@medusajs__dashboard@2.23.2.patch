@@ -1,8 +1,8 @@
-diff --git a/dist/chunk-5RT26WHA.mjs b/dist/chunk-5RT26WHA.mjs
-index b1047aa5f5df77aa46ff5b791979e36c629311af..dd301ba653d3f7320d1064df45e4d5d05f0918ba 100644
---- a/dist/chunk-5RT26WHA.mjs
-+++ b/dist/chunk-5RT26WHA.mjs
-@@ -144186,12 +144186,13 @@ var NavItem = ({
+diff --git a/dist/chunk-LRXBYYRH.mjs b/dist/chunk-LRXBYYRH.mjs
+index bdbed8037d2930bd79db4d532c10624b28f23b7a..86d3cd24ced2a966a73e9c8e51f696e8717a6471 100644
+--- a/dist/chunk-LRXBYYRH.mjs
++++ b/dist/chunk-LRXBYYRH.mjs
+@@ -146396,12 +146396,13 @@ var NavItem = ({
  }) => {
    const { t: t2 } = useTranslation6(translationNs);
    const { pathname, search } = useLocation4();
@@ -19,24 +19,10 @@ index b1047aa5f5df77aa46ff5b791979e36c629311af..dd301ba653d3f7320d1064df45e4d5d0
    const navLinkClassNames = useCallback3(
      ({
        to: to2,
-diff --git a/dist/chunk-CGX53VUJ.mjs b/dist/chunk-CGX53VUJ.mjs
-index d716fe099bc569f26ae17dafed0ff3d5b10ca838..58695ead1e9858d9c56a3febd4734f1be498a060 100644
---- a/dist/chunk-CGX53VUJ.mjs
-+++ b/dist/chunk-CGX53VUJ.mjs
-@@ -9,6 +9,9 @@ import {
- import { useTranslation } from "react-i18next";
- import { jsx, jsxs } from "react/jsx-runtime";
- var ProductCell = ({ product }) => {
-+  if (!product || typeof product !== "object") {
-+    return /* @__PURE__ */ jsx("div", { className: "flex h-full w-full max-w-[250px] items-center gap-x-3 overflow-hidden", children: /* @__PURE__ */ jsx("span", { className: "truncate text-ui-fg-muted", children: "—" }) });
-+  }
-   return /* @__PURE__ */ jsxs("div", { className: "flex h-full w-full max-w-[250px] items-center gap-x-3 overflow-hidden", children: [
-     /* @__PURE__ */ jsx("div", { className: "w-fit flex-shrink-0", children: /* @__PURE__ */ jsx(Thumbnail, { src: product.thumbnail }) }),
-     /* @__PURE__ */ jsx(TruncatedText, { text: product.title })
-diff --git a/dist/chunk-IZTMRH75.mjs b/dist/chunk-IZTMRH75.mjs
-index f2468db0d4b5daa2b3dd9007f15b6ac13e224fda..13f80966f77f31279685571952d8d499135913af 100644
---- a/dist/chunk-IZTMRH75.mjs
-+++ b/dist/chunk-IZTMRH75.mjs
+diff --git a/dist/chunk-QNY564YI.mjs b/dist/chunk-QNY564YI.mjs
+index 480f5018c89d3e20d04911ebfb2a8110e6e80a7a..cd1ec344d04c03fd2c59a0bed569dcb23676cd73 100644
+--- a/dist/chunk-QNY564YI.mjs
++++ b/dist/chunk-QNY564YI.mjs
 @@ -46,10 +46,14 @@ var VariantHeader = () => {
  import { useTranslation as useTranslation3 } from "react-i18next";
  import { jsx as jsx3 } from "react/jsx-runtime";
@@ -84,11 +70,25 @@ index 41454fdc59eab04fcd0ce55551ae21a4ffe0bdc8..e26b94ec2e750889725c28e1b1c2dae6
      category_id: category_id?.split(","),
      collection_id: collection_id?.split(","),
      is_giftcard: is_giftcard ? is_giftcard === "true" : void 0,
-diff --git a/dist/login-J4NNAZQE.mjs b/dist/login-J4NNAZQE.mjs
-index ca604599e87d800e672e33f1474ef4bc4356c3e6..5cfb217bcad15ed894279f4c663eb548dd92b407 100644
---- a/dist/login-J4NNAZQE.mjs
-+++ b/dist/login-J4NNAZQE.mjs
-@@ -255,14 +255,18 @@ var EmailPassLogin = ({ onMfaChallenge }) => {
+diff --git a/dist/chunk-RCQU5G6N.mjs b/dist/chunk-RCQU5G6N.mjs
+index 5b80c12e22ecd5a4304d29a77a91378096498737..7fb90f239f68a038cadf5a270b93aa9bedaaa8ae 100644
+--- a/dist/chunk-RCQU5G6N.mjs
++++ b/dist/chunk-RCQU5G6N.mjs
+@@ -9,6 +9,9 @@ import {
+ import { useTranslation } from "react-i18next";
+ import { jsx, jsxs } from "react/jsx-runtime";
+ var ProductCell = ({ product }) => {
++  if (!product || typeof product !== "object") {
++    return /* @__PURE__ */ jsx("div", { className: "flex h-full w-full max-w-[250px] items-center gap-x-3 overflow-hidden", children: /* @__PURE__ */ jsx("span", { className: "truncate text-ui-fg-muted", children: "—" }) });
++  }
+   return /* @__PURE__ */ jsxs("div", { className: "flex h-full w-full max-w-[250px] items-center gap-x-3 overflow-hidden", children: [
+     /* @__PURE__ */ jsx("div", { className: "w-fit shrink-0", children: /* @__PURE__ */ jsx(Thumbnail, { src: product.thumbnail }) }),
+     /* @__PURE__ */ jsx(TruncatedText, { text: product.title })
+diff --git a/dist/login-NQL3NNCN.mjs b/dist/login-NQL3NNCN.mjs
+index f3323ec4e81ae7202ef13a92f5b3c6c078ab9938..f3fa3783ada80c73b8d9056acc4be468ce8e4196 100644
+--- a/dist/login-NQL3NNCN.mjs
++++ b/dist/login-NQL3NNCN.mjs
+@@ -256,14 +256,18 @@ var EmailPassLogin = ({ onMfaChallenge }) => {
              message: error.message
            });
          },
@@ -109,7 +109,7 @@ index ca604599e87d800e672e33f1474ef4bc4356c3e6..5cfb217bcad15ed894279f4c663eb548
          }
        }
      );
-@@ -691,7 +695,7 @@ var Login = () => {
+@@ -692,7 +696,7 @@ var Login = () => {
            if (mfaSuccessHandler) {
              return mfaSuccessHandler(token);
            }
@@ -118,11 +118,11 @@ index ca604599e87d800e672e33f1474ef4bc4356c3e6..5cfb217bcad15ed894279f4c663eb548
          },
          onBack: () => {
            setMfaChallenge(null);
-diff --git a/dist/product-detail-BJWX6C2N.mjs b/dist/product-detail-BJWX6C2N.mjs
-index effda8cc9102ea1906518ec3c9a73fe4f940c3c5..a1934b999a5492ae138abe5c83496bbe5784d5c4 100644
---- a/dist/product-detail-BJWX6C2N.mjs
-+++ b/dist/product-detail-BJWX6C2N.mjs
-@@ -335,7 +335,7 @@ var ProductGeneralSection = ({
+diff --git a/dist/product-detail-KTXMPLXE.mjs b/dist/product-detail-KTXMPLXE.mjs
+index df2f11975d1a8e2b42f4ea7d51df52500908d8ff..9a80f8072fbff5816da1aabcb00016e048d2de82 100644
+--- a/dist/product-detail-KTXMPLXE.mjs
++++ b/dist/product-detail-KTXMPLXE.mjs
+@@ -336,7 +336,7 @@ var ProductGeneralSection = ({
  };
  
  // src/routes/products/product-detail/components/product-media-section/product-media-section.tsx
@@ -131,7 +131,7 @@ index effda8cc9102ea1906518ec3c9a73fe4f940c3c5..a1934b999a5492ae138abe5c83496bbe
  import {
    Button,
    Checkbox,
-@@ -357,6 +357,7 @@ var ProductMediaSection = ({ product }) => {
+@@ -358,6 +358,7 @@ var ProductMediaSection = ({ product }) => {
    const navigate = useNavigate2();
    const { canUpdate } = useProductPermissions();
    const [selection, setSelection] = useState({});
@@ -139,7 +139,7 @@ index effda8cc9102ea1906518ec3c9a73fe4f940c3c5..a1934b999a5492ae138abe5c83496bbe
    const media = getMedia(product);
    const handleCheckedChange = (id) => {
      setSelection((prev) => {
-@@ -402,7 +403,10 @@ var ProductMediaSection = ({ product }) => {
+@@ -403,7 +404,10 @@ var ProductMediaSection = ({ product }) => {
    };
    return /* @__PURE__ */ jsxs3(Container3, { className: "divide-y p-0", children: [
      /* @__PURE__ */ jsxs3("div", { className: "flex items-center justify-between px-6 py-4", children: [
@@ -151,7 +151,7 @@ index effda8cc9102ea1906518ec3c9a73fe4f940c3c5..a1934b999a5492ae138abe5c83496bbe
        canUpdate && /* @__PURE__ */ jsx4(
          ActionMenu,
          {
-@@ -420,7 +424,7 @@ var ProductMediaSection = ({ product }) => {
+@@ -421,7 +425,7 @@ var ProductMediaSection = ({ product }) => {
          }
        )
      ] }),
@@ -160,7 +160,7 @@ index effda8cc9102ea1906518ec3c9a73fe4f940c3c5..a1934b999a5492ae138abe5c83496bbe
        const isSelected = selection[i.id];
        return /* @__PURE__ */ jsxs3(
          "div",
-@@ -458,7 +462,7 @@ var ProductMediaSection = ({ product }) => {
+@@ -459,7 +463,7 @@ var ProductMediaSection = ({ product }) => {
          },
          i.id
        );
@@ -169,7 +169,7 @@ index effda8cc9102ea1906518ec3c9a73fe4f940c3c5..a1934b999a5492ae138abe5c83496bbe
        /* @__PURE__ */ jsxs3("div", { className: "flex flex-col items-center", children: [
          /* @__PURE__ */ jsx4(
            Text,
-@@ -473,7 +477,7 @@ var ProductMediaSection = ({ product }) => {
+@@ -474,7 +478,7 @@ var ProductMediaSection = ({ product }) => {
          /* @__PURE__ */ jsx4(Text, { size: "small", className: "text-ui-fg-muted", children: t("products.media.emptyState.description") })
        ] }),
        canUpdate && /* @__PURE__ */ jsx4(Button, { size: "small", variant: "secondary", asChild: true, children: /* @__PURE__ */ jsx4(Link, { to: "media?view=edit", children: t("products.media.emptyState.action") }) })
@@ -178,7 +178,7 @@ index effda8cc9102ea1906518ec3c9a73fe4f940c3c5..a1934b999a5492ae138abe5c83496bbe
      /* @__PURE__ */ jsx4(CommandBar, { open: canUpdate && !!Object.keys(selection).length, children: /* @__PURE__ */ jsxs3(CommandBar.Bar, { children: [
        /* @__PURE__ */ jsx4(CommandBar.Value, { children: t("general.countSelected", {
          count: Object.keys(selection).length
-@@ -696,7 +700,7 @@ var ProductOrganizationSection = ({
+@@ -697,7 +701,7 @@ var ProductOrganizationSection = ({
        SectionRow,
        {
          title: t("fields.categories"),
@@ -187,11 +187,11 @@ index effda8cc9102ea1906518ec3c9a73fe4f940c3c5..a1934b999a5492ae138abe5c83496bbe
            OrganizationTag,
            {
              label: pcat.name,
-diff --git a/dist/product-sales-channels-O5V667ZD.mjs b/dist/product-sales-channels-O5V667ZD.mjs
-index 181fe9a021ab5fe6c886aef15a79f504c55d5da1..48027f3a36115e791c4ebdb9bdf3b6c5543120a2 100644
---- a/dist/product-sales-channels-O5V667ZD.mjs
-+++ b/dist/product-sales-channels-O5V667ZD.mjs
-@@ -58,17 +58,18 @@ var EditSalesChannelsForm = ({
+diff --git a/dist/product-sales-channels-BT5XX3ZU.mjs b/dist/product-sales-channels-BT5XX3ZU.mjs
+index 882349a7cbade2f5ce2530d08eeb2ed0f625259c..2581297665ec310067fcec2ad43c0f22e3883efe 100644
+--- a/dist/product-sales-channels-BT5XX3ZU.mjs
++++ b/dist/product-sales-channels-BT5XX3ZU.mjs
+@@ -64,17 +64,18 @@ var EditSalesChannelsForm = ({
  }) => {
    const { t } = useTranslation();
    const { handleSuccess } = useRouteModal();

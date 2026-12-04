@@ -337,7 +337,7 @@ const NewFulfillmentOrderPage = () => {
       </div>
 
       {guardMsg ? (
-        <Container className="bg-ui-tag-red-bg/40 p-3 mx-6 my-3 rounded">
+        <Container className="bg-ui-tag-red-bg/40 p-3 mx-6 my-3 rounded-sm">
           <Text size="xsmall" className="text-ui-fg-base">
             {guardMsg}
           </Text>
@@ -389,9 +389,9 @@ const NewFulfillmentOrderPage = () => {
                       setPickerDesignId(d.id)
                       setPickerStep("garment")
                     }}
-                    className="border border-ui-border-base rounded p-2 hover:border-ui-border-strong text-left"
+                    className="border border-ui-border-base rounded-sm p-2 hover:border-ui-border-strong text-left"
                   >
-                    <div className="aspect-square bg-ui-bg-subtle rounded overflow-hidden flex items-center justify-center mb-2">
+                    <div className="aspect-square bg-ui-bg-subtle rounded-sm overflow-hidden flex items-center justify-center mb-2">
                       <img
                         src={d.thumbnail_url}
                         alt={d.name}
@@ -420,7 +420,7 @@ const NewFulfillmentOrderPage = () => {
                   <img
                     src={designById[pickerDesignId]?.thumbnail_url}
                     alt=""
-                    className="h-16 w-16 object-contain rounded border border-ui-border-base"
+                    className="h-16 w-16 object-contain rounded-sm border border-ui-border-base"
                   />
                   <div>
                     <Text weight="plus">
@@ -519,7 +519,7 @@ const NewFulfillmentOrderPage = () => {
                             <img
                               src={r.design_thumbnail_url}
                               alt=""
-                              className="h-8 w-8 object-contain rounded border border-ui-border-base"
+                              className="h-8 w-8 object-contain rounded-sm border border-ui-border-base"
                             />
                           ) : null}
                           <span className="truncate">{r.design_name}</span>
