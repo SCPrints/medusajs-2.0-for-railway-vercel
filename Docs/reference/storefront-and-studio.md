@@ -1,0 +1,160 @@
+# Storefront map, Explore page, print profiles, Studio (customizer) wizard
+
+Reference notes moved out of `CLAUDE.md` on 5 Dec 2026 (unchanged). `CLAUDE.md` keeps the rules and the index of these files. A section name in quotes that is not in this file is in another file in this folder: grep `Docs/reference/` for it.
+
+## Storefront layout map
+
+### Account dashboard sub-pages
+All under [storefront/src/app/[countryCode]/(main)/account/@dashboard/](../../storefront/src/app/[countryCode]/(main)/account/@dashboard/):
+
+| Page | Source | Status |
+| --- | --- | --- |
+| `profile/` | Medusa starter | stock |
+| `addresses/` | Medusa starter | stock |
+| `orders/` | Custom (Medusa starter + tracking + reorder) | custom |
+| `designs/` | Phase 2 (saved designs) | custom |
+| `wishlist/` | Wishlist module | custom |
+| `group-orders/` | Group-order module | custom |
+| `organisations/` | Organisation module | custom |
+
+### Standalone routes outside primary nav
+These routes exist but aren't linked from the main nav. Some are intentional landing pages, some are animation/3D sandboxes kept on hand for reference. Audit before assuming any of them can be safely deleted — `particle-logo/` in particular is active work.
+
+| Path | Notes |
+| --- | --- |
+| `[countryCode]/test/animation-widgets/` | Widget animation sandbox |
+| `[countryCode]/test/button-animations/` | Button interaction tests |
+| `[countryCode]/(main)/particle-logo/`, `particle-threejs/`, `particle-flow/` | Tsparticles + Three.js sandboxes (`particle-logo/` is active work) |
+| `[countryCode]/(main)/old-hero/` | Legacy hero — superseded by current home hero |
+| `[countryCode]/(main)/jungle-scene/`, `space-hero/` | Animation isolation tests |
+| `[countryCode]/(main)/block-hero/`, `city-hero/` | Three.js block/city hero A/B candidates (noindex) |
+| `[countryCode]/(main)/sandbox/` | **Animation Lab** — consolidated index of all 14 animation/dev routes grouped into 5 categories (Wordmark animations, Home hero candidates, Scenes & environments, UI labs, Personal). `noindex,nofollow`. Linked from the footer Quick Links as "Sandbox". |
+
+## Explore — the space-themed catalog map (`/explore`)
+
+A map of the catalog drawn as a solar system in **plain DOM** (no physics, no canvas library): the catalog root is the **sun**, brands are **planets** (logo discs with a teal glow, sized by product count) on the inner orbit, top-level audience categories are **moons** on the next orbit, product types are **beacons**, tags are background **stars** (off by default), and products are **dust** that only appears around the selected planet/moon. Positions are pure maths (`layoutOrbits`: ring radius + evenly spaced angle, satellites on concentric rings around the selected hub), the camera is one CSS transform on the scene, and every change is a CSS transition. The home hero's starfield is painted behind it. Reviewed + rebuilt 2026-10-11 ([Docs/EXPLORE_PAGE_REVIEW_2026_10.md](../EXPLORE_PAGE_REVIEW_2026_10.md)); the react-force-graph version was replaced by the DOM orbit map on 2026-10-13 because the simulation made it feel clunky (drift after every click, 180 KB chunk, blurry canvas logos, pixel hit-testing).
+
+| Component | Path |
+| --- | --- |
+| Backend route (summary via 4 SQL GROUP BYs + 5-min in-process cache; brand/category/type/tag expansions; no prices) | [backend/src/api/store/graph/route.ts](../../backend/src/api/store/graph/route.ts) |
+| Server fetcher (`"use cache: remote"`, tags `graph`/`products`/`categories`) | [storefront/src/lib/data/graph.ts](../../storefront/src/lib/data/graph.ts) |
+| Page (static — deliberately reads NO `searchParams`) | [storefront/src/app/\[countryCode\]/(main)/explore/page.tsx](../../storefront/src/app/[countryCode]/(main)/explore/page.tsx) |
+| Template (HUD, visibility rules, `?focus=` read client-side) | [storefront/src/modules/graph/templates/explore-template.tsx](../../storefront/src/modules/graph/templates/explore-template.tsx) |
+| Layout maths (pure, unit-tested) | [storefront/src/modules/graph/lib/orbit-layout.ts](../../storefront/src/modules/graph/lib/orbit-layout.ts) |
+| DOM renderer (scene transform camera, drag/wheel/pinch, bodies as buttons/links) | [storefront/src/modules/graph/components/orbit-map.tsx](../../storefront/src/modules/graph/components/orbit-map.tsx) |
+| Starfield backdrop (shared with the home space hero) | [storefront/src/modules/graph/components/starfield-backdrop.tsx](../../storefront/src/modules/graph/components/starfield-backdrop.tsx) + [storefront/src/modules/home/components/space-hero/starfield.ts](../../storefront/src/modules/home/components/space-hero/starfield.ts) |
+| Palette, ring radii, HUD surface classes | [storefront/src/modules/graph/lib/style.ts](../../storefront/src/modules/graph/lib/style.ts) |
+| Client expansion hook | [storefront/src/modules/graph/hooks/use-graph-expansion.ts](../../storefront/src/modules/graph/hooks/use-graph-expansion.ts) |
+
+**Rules that keep it fast (don't undo):**
+- The page must stay static: no `searchParams`/`cookies` reads in `page.tsx`. One such read turned the whole body into a per-request dynamic hole whose content never reached the CDN document (React #419 on every load, 30 s fallbacks).
+- Nothing auto-expands on load. Products are fetched only when a hub is clicked (`expandNode`), and only the selected hub's products are rendered.
+- Ring order is **alphabetical**, never by product count: counts change when an expansion merges in, and re-ordering a ring would move every planet under the user (the camera centred on a planet that then slid away). Layout coordinates are rounded to 2 dp so server and client serialise identical inline styles (hydration).
+- Brand logos come from the storefront presentation map by brand handle (`getBrandPresentation`), never from the backend.
+- No graph library: `react-force-graph-2d`/`d3-force` were removed on 2026-10-13. Don't reintroduce a simulation; if a layout needs changing, change `layoutOrbits`. The repo-root `node_modules/` that used to hold those libs is gone and ignored.
+- The route emits no prices (the old min-over-all-price-rows leaked B2B tier prices into the tooltip). Add a `MIN(amount) WHERE price_list_id IS NULL` query if a price is ever wanted.
+
+## Print profiles (printable areas + techniques + sizes per garment)
+
+The single source of truth for **what can be printed where, with which technique (Print/DTF vs Embroidery), at what size** for a garment. Replaces the invisible title/tag regex inference that used to live only in the storefront customizer (the `is*GarmentProduct` helpers + the `allowedPrintSides` memo). Staff assign every product an explicit, editable profile in admin; the customizer reads the resolved profile instead of guessing.
+
+**Data model**: a product references a profile **by handle** on `metadata.print_profile` (so editing a profile propagates to every product on it). A full-custom product instead carries an inline `metadata.print_config` (a `PrintProfileArea[]`) which **wins** over the handle reference. Each area is `{ key, label, methods[], sizes[], max_prints? }` where `key` is a `GarmentSide` (`front`/`back`/`left_sleeve`/`right_sleeve`/`printed_tag`) and `sizes` are `ScpPrintSizeId`s (`up_to_a6`…`oversize`).
+
+**Per-product technique restriction** (`metadata.print_methods`): a lightweight override layered on top of the assigned profile — `["print"]` = print-only garment, `["embroidery"]` = embroidery-only, absent/both = defer to the profile. At resolve time each area's `methods` is intersected with it and emptied areas drop (e.g. a print-only neck tag disappears on an embroidery-only garment). Set via the **Techniques** tickboxes on the product-detail widget (profile mode); `applyMethodFilter` / `sanitizeMethodFilter` apply it in both the backend resolved-preview ([print-profile route](../../backend/src/api/admin/products/[id]/print-profile/route.ts)) and the storefront resolver. This is the "this garment is embroidery-only" control — distinct from editing a shared profile (which changes every product on it) or going full-custom (which re-defines locations).
+
+**Vocabulary is mirrored** backend ([backend/src/lib/print-profile.ts](../../backend/src/lib/print-profile.ts)) ↔ storefront ([storefront/src/modules/customizer/lib/print-profile.ts](../../storefront/src/modules/customizer/lib/print-profile.ts)). The 4 sizes / 2 methods / 5 sides are small + stable; a sync-check script (production-stage pattern) is a clean follow-up if they ever drift.
+
+| Component | Path |
+| --- | --- |
+| Module + model (`areas` jsonb) + migration | [backend/src/modules/print-profile/](../../backend/src/modules/print-profile/) |
+| Vocabulary, `SYSTEM_PROFILES`, backfill classifier | [backend/src/lib/print-profile.ts](../../backend/src/lib/print-profile.ts) |
+| Admin REST (CRUD) | [backend/src/api/admin/print-profiles/route.ts](../../backend/src/api/admin/print-profiles/route.ts) + [\[id\]/route.ts](../../backend/src/api/admin/print-profiles/[id]/route.ts) |
+| Store REST (cached catalog) | [backend/src/api/store/print-profiles/route.ts](../../backend/src/api/store/print-profiles/route.ts) |
+| Per-product assign (GET resolved + POST handle/custom) | [backend/src/api/admin/products/\[id\]/print-profile/route.ts](../../backend/src/api/admin/products/[id]/print-profile/route.ts) |
+| Bulk "Set print profile" action | `set_print_profile` in [backend/src/api/admin/products-manager/bulk/route.ts](../../backend/src/api/admin/products-manager/bulk/route.ts) |
+| Admin CRUD page `/app/print-profiles` | [backend/src/admin/routes/print-profiles/page.tsx](../../backend/src/admin/routes/print-profiles/page.tsx) |
+| Shared area editor (page + widget) | [backend/src/admin/components/print-profile/area-editor.tsx](../../backend/src/admin/components/print-profile/area-editor.tsx) |
+| Product-detail widget | [backend/src/admin/widgets/product-print-profile.tsx](../../backend/src/admin/widgets/product-print-profile.tsx) |
+| Product data column + bulk control | [products-manager-tab.tsx](../../backend/src/admin/routes/product-data/components/products-manager-tab.tsx) + [list route](../../backend/src/api/admin/products-manager/list/route.ts) (`print_profile` field) |
+| Seed system profiles | [backend/src/scripts/seed-print-profiles.ts](../../backend/src/scripts/seed-print-profiles.ts) |
+| Backfill every product | [backend/src/scripts/backfill-print-profiles.ts](../../backend/src/scripts/backfill-print-profiles.ts) |
+| Storefront data layer + resolver + flag | [storefront/src/lib/data/print-profiles.ts](../../storefront/src/lib/data/print-profiles.ts) |
+| Customizer read (`allowedPrintSides` / methods / sizes memos) | [storefront/src/modules/customizer/templates/index.tsx](../../storefront/src/modules/customizer/templates/index.tsx) |
+
+**Seeded system profiles** (`is_system: true` — editable but not deletable): `short-sleeve-garment`, `long-sleeve-garment`, `sleeveless`, `cap-headwear`, `beanie`, `bag-tote`, `puffer-jacket`, `socks` (print-only, front+back, A6). These reproduce the previous hard-coded heuristics as explicit data (e.g. puffer = embroidery-only, beanie = embroidery-only front, sleeves A6 on short-sleeve / A3 on long-sleeve). **Per-area `methods[]`** is how print-vs-embroidery is controlled — set each area's Techniques (Print (DTF) / Embroidery / both) in the profile editor; the customizer's method picker reads `profileMethodsForSide` and enforces it (embroidery-only areas lock the side to embroidery).
+
+**Storefront read is server-side prop-threading** (no client fetch, no flash): the PDP template + standalone `/customizer` page call `getPrintProfileForProduct(product)`, which resolves `metadata.print_profile`/`print_config` against the cached catalog, and pass `printProfile` → `EmbeddedProductCustomizer` → `CustomizerTemplate`. The customizer's `allowedPrintSides` / `availableMethodsForCurrentSide` / `allowedSizesBySide` memos read it, falling back to the legacy `is*GarmentProduct` heuristics when it's null. This works because the in-customizer "Change product" picker **navigates** (server round-trip), so a swapped product always re-resolves server-side.
+
+**Feature flag** `PRINT_PROFILES_ENABLED` (default OFF; `NEXT_PUBLIC_PRINT_PROFILES_ENABLED` alias accepted). When off, `getPrintProfileForProduct` returns null and the customizer stays on the legacy heuristics — so the module + admin can ship before cutover. **Cutover runbook**: (1) `fly deploy` (migration runs via release_command); (2) `medusa exec src/scripts/seed-print-profiles.ts`; (3) `DRY_RUN=1` then real `backfill-print-profiles.ts` (assigns every published product a profile via the same precedence the storefront used to infer — beanie → cap → puffer → sleeveless → bag/front+back → long-sleeve → short-sleeve); (4) verify in admin; (5) set `PRINT_PROFILES_ENABLED=true` on the storefront + redeploy.
+
+**Backfill classifier fixes the `shorts?` bug**: the front+back detection uses `shorts?(?!\s*sleeve)` so the canonical "Short Sleeve" tag is no longer mistaken for the garment "shorts" (the original symptom — short-sleeve tees capped at front+back). The same fix was also applied to the legacy fallback regex in the customizer for the pre-cutover window.
+
+**Phase 2 (deferred)**: custom-named print areas beyond the fixed `GarmentSide` set — needs canvas geometry / placeholder work in the ~8400-line customizer template. Today "full custom" reuses the known side keys.
+
+## Customizer wizard architecture
+
+The customizer lives in one large file: [storefront/src/modules/customizer/templates/index.tsx](../../storefront/src/modules/customizer/templates/index.tsx) (~8400 lines). Understanding the two rendering modes and the wizard state machine is essential before editing it.
+
+### Two rendering modes
+
+| Mode | Trigger | Layout |
+|------|---------|--------|
+| **Standalone** | `/customizer?product=<handle>` | Canvas left (flex-1), wizard sidebar right (`minmax(300px,420px)`) |
+| **Embedded PDP** | `embedded={true}` prop from `EmbeddedProductCustomizer` | Canvas + editor column on left (`lg:col-span-6`), wizard steps column on right (`lg:col-span-3`) within the PDP grid |
+
+The `embedded` prop and `integratedPdpSlots` distinguish the two modes throughout the render. Most canvas logic is shared; only the outer layout grid and step-header rendering differ.
+
+### Wizard step state machine
+
+Four steps controlled by `pdpStep: 1 | 2 | 3 | 4` and per-step done flags:
+
+```
+pdpStep  done flag       Step
+  1      pdpStep1Done    PRODUCT OPTIONS (colour/variant)
+  2      pdpStep2Done    ADD / CHANGE PRINT POSITIONS (side tabs)
+  3      pdpStep3Done    PRINT SIZE (A6 / A4 / A3 / Oversize)
+  4      —               QUANTITY & CHECKOUT
+```
+
+- `pdpStep` = the currently active (expanded) step.
+- A step shows its full UI when `pdpStep === stepNumber`.
+- When `pdpStep > stepNumber && stepNDone === true`, the step collapses to a summary header with a "Change" link (`onClick={() => setPdpStep(N)}`).
+- When `pdpStep < stepNumber`, the step renders as a dimmed `StepPreview` card.
+
+**Critical**: `pdpStep3Done` is a single boolean shared across all print locations. Once any location gets a size, Step 3 is considered done for every subsequent location. If you need per-location size tracking, this is the flag to replace with a `Record<GarmentSide, PrintSize | null>` map.
+
+### Multi-side (print location) flow
+
+- `currentSide: GarmentSide` — whichever side the canvas is currently showing.
+- `sideLayoutsRef` — a `useRef` map of `GarmentSide → Fabric.js JSON`. Saving/loading a side serialises/deserialises the canvas into this ref without a re-render.
+- `switchSide(side)` — saves the current canvas to `sideLayoutsRef`, then loads the target side's JSON.
+- `allowedPrintSides` — derived from `product.metadata.print_sides`; controls which tabs appear in `SideSelector`.
+- `decoratedSides` — sides that have at least one Fabric object. Used to show ✓ on tabs and to build `CustomizerMetadata` at cart-add time.
+
+### Key sub-components
+
+| Component | File | Purpose |
+|-----------|------|---------|
+| `SideSelector` | `components/side-selector.tsx` | Tab row (Front / Back / Left Sleeve…); calls `onSelectSide` on click |
+| `DesignPreviewPopover` | `components/design-preview-popover.tsx` | Pink "Preview design N" pill; shows per-side mockup thumbnails |
+| `InputPanel` | `components/input-panel.tsx` | Left-side "Add to design" panel — file upload, text, "My uploads" |
+| `PricingPanel` | `components/pricing-panel.tsx` | Bulk discount table + unit price calculation |
+| `EmbeddedProductCustomizer` | `components/embedded-product-customizer.tsx` | Server→client bridge for the PDP; passes `integratedPdpSlots` in |
+| `CustomizerGuide` | `components/customizer-guide.tsx` | 4-step coach-mark tour with spotlight overlay; emits `guide_started` / `guide_step_advanced` / `guide_completed` to PostHog |
+| `CanvasStage` | `components/canvas-stage.tsx` | Fabric.js canvas wrapper with drag/drop, paste, file upload |
+| `CustomizerProductPicker` | `components/customizer-product-picker.tsx` | Step 1 product picker (variant + options); portal-rendered to escape transform containing block |
+| `DecorationMethodPicker` | `components/decoration-method-picker.tsx` | Method (print / embroidery / sticker) selector for multi-decoration flows |
+| `EmbroiderySideConfig` | `components/embroidery-side-config.tsx` | Embroidery-specific layout config (different area model from print) |
+| `ManagementPanel` | `components/management-panel.tsx` | "Manage artwork" panel — duplicate / delete sides |
+| `LineItemDesignPreview` | `components/line-item-design-preview.tsx` | Order-history line-item design render |
+| `LineItemMockupPreview` | `components/line-item-mockup-preview.tsx` | Order-history mockup render |
+| `MassApplyDialog` | `components/mass-apply-dialog/` | Bulk apply artwork / size across multiple lines (centred overlay dialog) |
+| `LowResolutionModal` | `components/low-resolution-modal.tsx` | Phase 4 DPI warning + vectorization upsell modal |
+
+**Coach-mark gotcha**: `CustomizerGuide` uses `useLayoutEffect` + scheduled `getBoundingClientRect()` calls (0 / 150 / 350 / 550 ms) to track spotlight position during layout shifts. Portal-renders the spotlight + tooltip to avoid z-index issues, and the picker modal portals to body for the same reason.
+
+### Canvas ↔ wizard data flow
+
+1. Customer places artwork → Fabric.js fires `object:added/modified` → `onCanvasModified` updates `sideLayoutsRef` and recalculates `decoratedSides`.
+2. Customer picks a print size in Step 3 → `setSelectedPrintArea(area)` + `setPdpStep3Done(true)`.
+3. "Add to cart" → `buildCustomizerMetadataBase()` serialises all sides from `sideLayoutsRef` + `selectedPrintArea` + `activeSide` into a `CustomizerMetadata` v2 object, which is stored on the cart line's `metadata`.
