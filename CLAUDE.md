@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 # SC Prints — Medusa.js + Next.js storefront
 
-Custom-print e-commerce platform built on Medusa v2 (`backend/`) and Next.js 15 (`storefront/`). Customers design garments in a Fabric.js canvas, save them to a personal "My Designs" library, re-order from past orders, and see live production status as their job moves through the shop.
+Custom-print e-commerce platform built on Medusa v2 (`backend/`) and Next.js 16 (`storefront/`). Customers design garments in a Fabric.js canvas, save them to a personal "My Designs" library, re-order from past orders, and see live production status as their job moves through the shop.
 
 ## Commands
 
@@ -84,7 +84,7 @@ Migrated off Railway in May 2026 after a multi-day Railway outage. The new stack
 ## Repo layout
 
 - `backend/` — Medusa v2.23.2 server. Custom modules in `src/modules/`. Custom routes in `src/api/`. Admin widgets in `src/admin/widgets/`. Email templates (Resend) in `src/modules/email-notifications/templates/`.
-- `storefront/` — Next.js 15 App Router. Country-code prefixed routes (`[countryCode]`). Customer account dashboard at `account/@dashboard/`. Fabric.js customizer at `/customizer`.
+- `storefront/` — Next.js 16 App Router. Country-code prefixed routes (`[countryCode]`). Customer account dashboard at `account/@dashboard/`. Fabric.js customizer at `/customizer`.
 - `scripts/` — Repo-level utilities (CSV transforms + the production-stage sync check).
 
 The two apps are sibling packages, **not** a workspace — separate `node_modules`, separate `tsconfig.json`. Code that needs to live in both must be hand-mirrored (see "Production-stage sync" below).
@@ -479,7 +479,7 @@ Tier system overrides the quantity-ladder with a flat rate via Medusa price-list
 
 **No free shipping, for anyone**: SC Prints doesn't offer free delivery. The tag-based free-shipping perk (`FREE_SHIPPING_TAGS`, the "Free shipping on this order" checkout banner, `order.metadata.applied_perks`) was removed on 28 Nov 2026. Don't bring it back, and don't offer free delivery in quotes. Older orders may still carry an empty `applied_perks`; nothing reads it.
 
-**Sync risk**: backend and storefront tier constants must agree. Consider a sync-check script following the production-stage pattern.
+**Sync**: backend and storefront tier constants must agree; `pnpm check-customer-tiers-sync` checks it.
 
 ### Chatbot (pre-sale AI assistant)
 Claude Haiku-powered storefront widget answering decoration/pricing questions. Session-persistent via `sessionStorage`.
@@ -543,7 +543,7 @@ Per-method (screen / DTF / embroidery / UV-DTF) live price + rush calculators. U
 | DTF gang-sheet builder | [storefront/src/app/[countryCode]/(main)/dtf-builder/page.tsx](storefront/src/app/[countryCode]/(main)/dtf-builder/page.tsx) |
 | BYO (bring-your-own garments) | [storefront/src/app/[countryCode]/(main)/byo/page.tsx](storefront/src/app/[countryCode]/(main)/byo/page.tsx) |
 
-**Sync risk**: pricing constants live in TS files on both sides. If you bump a price band, also update the chatbot system prompt and the customizer pricing-panel — three places, no shared source of truth yet.
+**Sync risk**: pricing constants live in TS files on both sides. If you bump a price band, also update the storefront mirror (`pnpm check-sync` catches DTF, embroidery, screen and Supacolour drift) and the chatbot system prompt, which nothing checks.
 
 ### Guides (static content pages)
 Reference docs (CMYK ↔ DTF colour chart, etc.) live as TS data + page templates.
@@ -950,14 +950,14 @@ The MinIO module name is historical — we run against Cloudflare R2 in producti
 | `MEILISEARCH_HOST` | Base URL of the Meilisearch instance. Production: self-hosted on Fly at `https://sc-prints-meili-v157.fly.dev` (v1.57). Staging: `https://sc-prints-search-staging.fly.dev`. | unset — Search Module not registered, search bar broken |
 | `MEILISEARCH_ADMIN_KEY` | Master key (or scoped admin key). Required for the Search Module to write the index. | unset |
 
-**How indexing works (since Medusa 2.21.2, 2026-10):** Medusa's **Search Module** owns the index; `@rokmohar/medusa-plugin-meilisearch` 2.4.x is its Meilisearch provider (registered in `modules` in [backend/medusa-config.js](backend/medusa-config.js)). The index is declared in [backend/src/search/products.ts](backend/src/search/products.ts) and the document is built by `toProductSearchDocument` in [backend/src/lib/search-product-document.ts](backend/src/lib/search-product-document.ts) (unit-tested). `db:migrate` creates/migrates the index, boot seeds it when its declaration changed or it's empty, and events keep it fresh — product/variant/category/tag/type events from the plugin, plus price, inventory-item, inventory-level and reservation events routed in `products.ts` so `min_price_aud` and `in_stock` stay current. **No custom freshness job.**
+**How indexing works (since Medusa 2.21.2, 2026-10):** Medusa's **Search Module** owns the index; `@rokmohar/medusa-plugin-meilisearch` 2.5.x is its Meilisearch provider (registered in `modules` in [backend/medusa-config.js](backend/medusa-config.js)). The index is declared in [backend/src/search/products.ts](backend/src/search/products.ts) and the document is built by `toProductSearchDocument` in [backend/src/lib/search-product-document.ts](backend/src/lib/search-product-document.ts) (unit-tested). `db:migrate` creates/migrates the index, boot seeds it when its declaration changed or it's empty, and events keep it fresh — product/variant/category/tag/type events from the plugin, plus price, inventory-item, inventory-level and reservation events routed in `products.ts` so `min_price_aud` and `in_stock` stay current. **No custom freshness job.**
 
 - **Versioned index names.** Each build is a separate Meili index (`products_v1`, `products_v2`, …) and the module swaps the active one in Postgres (`search_index` / `search_index_version`). Anything querying Meili directly must ask which is live: `activeSearchIndexName()` ([search-index.ts](backend/src/lib/search-index.ts)) on the backend, `GET /store/search-index` → `{ products: "products_vN" }` for the storefront (`getProductIndexName()` in [search-client.ts](storefront/src/lib/search-client.ts), falls back to `products`). Never hard-code `products`.
 - **Reindex** = `cd /app/.medusa/server && npx medusa exec src/scripts/reindex-meilisearch.js`: builds a fresh version, catches up, then swaps. A failed or interrupted build leaves the live version untouched, which is why the old orphan-sweep guard patch is gone. A changed index declaration rebuilds itself on deploy; code-only changes to the document (e.g. `toProductSearchDocument`) need this script.
 - **`in_stock`** mirrors the store API's `inventory_quantity`: stocked minus reserved at the sales channels' stock locations, divided by `required_quantity`. `query.graph` has no `inventory_quantity`, so before 2026-10 every product indexed as in stock.
 - **Relevance (2026-10-28):** searchable fields are weighted title → type name → category names → brand → tags → colours (from "Colour / Size" variant titles) → material → description → SKU. Synonyms live in [search-synonyms.ts](backend/src/lib/search-synonyms.ts) (tee/t-shirt/tshirt, hoodie/hood, hi vis/hi viz/hv, …). Ranking rules: `sort` first (an explicit price sort is strict), then words → typo → proximity → attribute → `popularity:desc` → exactness (staples beat literal-title matches, e.g. "hoodie" → Supply Hood). `popularity` = staple boost (`product.metadata.search_boost`: `true` or 1-9, set by staff in the product's metadata) × 100k + units sold in 90 days (`metadata.sales_90d`, written nightly by [refresh-search-popularity.ts](backend/src/jobs/refresh-search-popularity.ts); one-off fill: `npx medusa exec src/scripts/refresh-search-popularity.js`). `/results/[query]` filters, sorts and pages inside Meili (`searchProducts` in [listing-search.ts](storefront/src/lib/data/listing-search.ts)) with every word required first, relaxing only on zero hits; its brand/type dropdowns are Meili facets of the current results.
 - **`batch_size: 25`** is deliberate: seeding runs in the web process, and 200-product pages of stock levels blocked the event loop for over a minute (lost the seed lock on staging).
-- **Compatibility is exact per Medusa minor:** plugin 2.4.x supports Medusa 2.22.x only (2.3.x was 2.21.x) and needs Meilisearch server ≥ 1.20. Check the plugin's README table before any Medusa bump.
+- **Compatibility is exact per Medusa minor:** plugin 2.5.x supports Medusa 2.23.x only (2.4.x was 2.22.x, 2.3.x was 2.21.x) and needs Meilisearch server ≥ 1.20. Check the plugin's README table before any Medusa bump.
 
 #### Listing via search (Meili as the listing engine)
 
@@ -1701,7 +1701,7 @@ These routes exist but aren't linked from the main nav. Some are intentional lan
 
 - **Backend**: `cd backend && pnpm test` — Jest with `@swc/jest`. Existing tests in `src/services/customizer-render/__tests__/` and `src/lib/__tests__/`.
 - **Storefront**: `cd storefront && pnpm test` — Jest with `@swc/jest`. Test files colocated as `*.spec.ts` next to source.
-- **Sync checks**: `pnpm check-sync` runs all four — `check-production-stage-sync`, `check-customer-tiers-sync`, `check-dtf-pricing-sync`, `check-embroidery-pricing-sync`. Wire into CI to catch hand-mirror drift.
+- **Sync checks**: `pnpm check-sync` runs all seven (production stage, customer tiers, DTF / embroidery / screen / Supacolour pricing, print geometry). CI runs it (`.github/workflows/sync-checks.yml`).
 - **E2E**: `cd storefront && pnpm test-studio` — Playwright journeys in `e2e-studio/` (the Medusa starter suite in `e2e/` was deleted 5 Dec 2026: it could not run).
 - **Portal checks**: `pnpm test:portal` (repo root) — 438 API checks of the organisation portal (members, tiers, range, on-account checkout, cost centres, POs, approvals, held stock, allowances, group orders, team stores, passwords) against a throwaway copy: embedded Postgres + a local backend with every live key blanked ([scripts/portal-e2e/](scripts/portal-e2e/), ~8 min, stops if port 9000 is busy). **Run it before every backend deploy that touches portal code, and add a check with every portal bug fix.** When behaviour changes on purpose, change the check in the same commit: four had gone stale within three days.
 - **Portal browser journey**: [storefront/e2e-studio/portal.spec.ts](storefront/e2e-studio/portal.spec.ts) runs with the Studio journeys (every deploy + nightly): sign in → organisation → Our range → cart → checkout up to Review. It never places the order. Needs GitHub secrets `PORTAL_TEST_EMAIL` / `PORTAL_TEST_PASSWORD` (skips without them) and the permanent test organisation "SC Prints Portal Test" (on account, one saved address, one range design): never delete it.
@@ -1834,9 +1834,7 @@ When a global unsubscribe lands, the public route ALSO flips `customer.metadata.
 
 **Activating the suppression check**: ship the migration, then flip `EMAIL_SUPPRESSION_TABLE_ENABLED=true`. With the flag off, the helper falls back to consent-only and the table is just a passive admin record.
 
-**Footer + List-Unsubscribe header** on existing marketing templates is intentionally deferred to a Phase 8 follow-up — closing the consent gaps on NPS / reorder-reminder + the suppression table + admin surface is the load-bearing compliance work. The template footer that surfaces the URL to recipients comes next.
-
-**Storefront preference center page** is also deferred to a follow-up — for v1 the one-click link writes a global suppression and that's enough opt-out cover.
+**Footer + List-Unsubscribe header** are live on the four marketing emails (cart reminder, reorder reminder, win-back, NPS): the senders set the header and the templates carry the link. The storefront page is `/email-preferences`.
 
 ### Activity timeline (Phase 9)
 The `customer-journey` widget now also surfaces `audit_log` rows where `entity = "customer"`. The audit source is rendered as a purple "Activity" badge alongside the existing Order / NPS / Tag / Design / Browse sources. Each source is independently capped at 200 events so high-volume signals (Resend opens/clicks, automation fires) can't crowd out the orders and design history staff actually need.
@@ -1919,7 +1917,7 @@ All audit items from the original review have been resolved. See "Fixed" below f
 ## Operational notes
 
 - **MinIO retention is load-bearing for re-order.** If lifecycle policies GC `customer_original_files` URLs, re-order will display fine but **add-to-cart will fail to re-render print PNGs**. Set retention to indefinite for these objects, or move them to a permanent bucket on order placement.
-- **Customizer template size** ([storefront/src/modules/customizer/templates/index.tsx](storefront/src/modules/customizer/templates/index.tsx)) is ~5500 lines. New canvas-related work should consider whether it can live in a separate component before adding to this file. Pure utilities (fabric helpers, file readers, variant resolvers) already live under `lib/` — keep that pattern.
+- **Customizer template size** ([storefront/src/modules/customizer/templates/index.tsx](storefront/src/modules/customizer/templates/index.tsx)) is ~8400 lines. New canvas-related work should consider whether it can live in a separate component before adding to this file. Pure utilities (fabric helpers, file readers, variant resolvers) already live under `lib/` — keep that pattern.
 - **Hand-written migration**: the Phase 2 migration ([Migration20260507000000.ts](backend/src/modules/designs/migrations/Migration20260507000000.ts)) was hand-written to match what `npx medusa db:generate designs` produces. If you'd rather have the auto-generated one, delete it and run the generator before `db:migrate`.
 - **Migrations run as a Fly release command, not on boot.** [backend/fly.toml](backend/fly.toml) `[deploy] release_command` runs `cd .medusa/server && npx medusa db:migrate --execute-safe-links --execute-safe-search` once per deploy (it also syncs module links and search indexes; the safe flags stop it prompting, see the upgrade runbook) on a 4 GB release machine with a 15m timeout (the 256 MB default OOMs) — out of the hot path of the booting machines. The container's `start` script ([backend/package.json](backend/package.json)) is just `cd .medusa/server && npx medusa start --verbose`. Mikro-ORM holds an advisory lock during migrate, so the release command is safe to re-run. **Do not move migrations back into the per-machine start script** — that's a 2-4 min penalty on every machine boot (including Fly suspend/resume), and pre-migration code can race against post-migration schema while replicas restart.
 
@@ -2068,11 +2066,11 @@ The single source of truth for **what can be printed where, with which technique
 
 **Backfill classifier fixes the `shorts?` bug**: the front+back detection uses `shorts?(?!\s*sleeve)` so the canonical "Short Sleeve" tag is no longer mistaken for the garment "shorts" (the original symptom — short-sleeve tees capped at front+back). The same fix was also applied to the legacy fallback regex in the customizer for the pre-cutover window.
 
-**Phase 2 (deferred)**: custom-named print areas beyond the fixed `GarmentSide` set — needs canvas geometry / placeholder work in the ~5500-line customizer template. Today "full custom" reuses the known side keys.
+**Phase 2 (deferred)**: custom-named print areas beyond the fixed `GarmentSide` set — needs canvas geometry / placeholder work in the ~8400-line customizer template. Today "full custom" reuses the known side keys.
 
 ## Customizer wizard architecture
 
-The customizer lives in one large file: [storefront/src/modules/customizer/templates/index.tsx](storefront/src/modules/customizer/templates/index.tsx) (~5500 lines). Understanding the two rendering modes and the wizard state machine is essential before editing it.
+The customizer lives in one large file: [storefront/src/modules/customizer/templates/index.tsx](storefront/src/modules/customizer/templates/index.tsx) (~8400 lines). Understanding the two rendering modes and the wizard state machine is essential before editing it.
 
 ### Two rendering modes
 
