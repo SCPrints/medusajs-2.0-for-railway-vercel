@@ -60,7 +60,7 @@ Migrated off Railway in May 2026 after a multi-day Railway outage. The new stack
 
 | Service | Provider | Region | Address / app | Cost |
 | --- | --- | --- | --- | --- |
-| Backend (Medusa server + admin SPA) | Fly.io | Sydney (`syd`) | `api.scprints.com.au` (Fly app `sc-prints-backend`; `.fly.dev` still resolves) | shared-cpu-4x · 4GB · ~$22/mo |
+| Backend (Medusa server + admin SPA) | Fly.io | Sydney (`syd`) | `api.scprints.com.au` (Fly app `sc-prints-backend`; `.fly.dev` still resolves) | one performance-2x · 4GB machine (checked 5 Dec 2026; the old shared-cpu-4x ~$22/mo figure is out of date) |
 | Storefront (Next.js) | Vercel | global (Sydney edge) | `scprints.com.au` + `www.` (live; old `.vercel.app` 301s here) | **Pro plan** (NOT Hobby — unrestricted cron schedules + usage-billed image optimization apply) |
 | Postgres 18 | DigitalOcean Managed Postgres | SYD1 | `sc-prints-db-do-user-37546044-0.i.db.ondigitalocean.com:25060` (cluster `sc-prints-db`, Basic 1 vCPU / 2 GB / 30 GiB, primary only, user `doadmin`, db `defaultdb`) | ~$30/mo |
 | File storage (S3-compatible) | Cloudflare R2 | Oceania | bucket `sc-prints-media`, public dev URL `https://pub-4b98c1b8d55d4d9597ff5cfac6aa611a.r2.dev` | free tier |
@@ -71,7 +71,7 @@ Migrated off Railway in May 2026 after a multi-day Railway outage. The new stack
 | Analytics | PostHog Cloud US, GA4, Google Search Console | — | reads via service account (DWD impersonates `info@scprints.com.au`) | free / per-event |
 
 **Deploy pipeline:**
-- **Backend**: `cd backend && fly deploy --app sc-prints-backend` from a clean working tree. The Dockerfile bakes `BACKEND_PUBLIC_URL=https://api.scprints.com.au` into the admin SPA at build time so the SPA hits the right backend from the browser. fly.toml's `release_command` runs `db:migrate` once per deploy (not on every boot) — it syncs module links too, so no separate `db:sync-links`. `min_machines_running = 1` keeps it warm.
+- **Backend**: `cd backend && fly deploy --app sc-prints-backend` from a clean working tree. The Dockerfile bakes `BACKEND_PUBLIC_URL=https://api.scprints.com.au` into the admin SPA at build time so the SPA hits the right backend from the browser. fly.toml's `release_command` runs `db:migrate` once per deploy (not on every boot) — it syncs module links too, so no separate `db:sync-links`. `min_machines_running = 1` keeps it warm. `strategy = 'bluegreen'` (5 Dec 2026) starts the new machine and waits for `/health` before stopping the old one; with one machine the default stopped it first and gave shoppers ~1 min of 503s per deploy.
 - **Storefront**: `git push origin master` — Vercel auto-deploys.
 - **Meilisearch**: `cd meilisearch && fly deploy --app sc-prints-meili-v157`. Image-only deploy (no Dockerfile), pulls `getmeili/meilisearch:v1.57.0`. Upgrading the server: build a new app beside the old one and let the Search Module seed it (the index is derived data), rather than migrating Meili's files in place.
 

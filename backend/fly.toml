@@ -5,6 +5,9 @@ primary_region = 'syd'
   dockerfile = "Dockerfile"
 
 [deploy]
+  # Start the new machine and wait for /health before stopping the old one: the default
+  # (stop, then start) gave shoppers ~1 min of 503s on every deploy with our single machine.
+  strategy = 'bluegreen'
   # Run migrations once per deploy, not on every boot.
   # This moves the 2-4 minute migration step out of the hot path.
   # db:migrate already syncs links (skip with --skip-links), so a separate

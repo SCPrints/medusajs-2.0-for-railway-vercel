@@ -5,6 +5,7 @@ import { captureEvent } from "../lib/posthog"
 import { revalidateStorefrontTags } from "../lib/storefront-revalidate"
 import repairAsColourImages from "../scripts/repair-ascolour-images"
 import scrapeAsColourWebsiteImages from "../scripts/scrape-ascolour-website-images"
+import repairGildanImages from "../scripts/repair-gildan-images"
 
 /**
  * Weekly supplier-image SELF-HEAL.
@@ -33,6 +34,9 @@ import scrapeAsColourWebsiteImages from "../scripts/scrape-ascolour-website-imag
  * Off by default; opt in with `IMAGE_AUTO_REPAIR_ENABLED=true`. Scoped to AS
  * Colour today because that's the only supplier with both observed rot and a
  * recovery source — extend per supplier as their rot patterns emerge.
+ * Gildan added Dec 2026: their image host re-uploads photos under new
+ * addresses and drops the old ones (Nov + Dec 2026), so products the audit
+ * flagged are re-scraped from gildanbrands.com.au.
  */
 export default async function repairSupplierImagesJob(container: MedusaContainer) {
   const logger = container.resolve(ContainerRegistrationKeys.LOGGER)
@@ -66,17 +70,38 @@ export default async function repairSupplierImagesJob(container: MedusaContainer
     )
   }
 
+  let gildanFailed = false
+  try {
+    const pg = container.resolve(ContainerRegistrationKeys.PG_CONNECTION) as any
+    const rows: Array<{ handle: string }> = await pg("product")
+      .select("handle")
+      .whereNull("deleted_at")
+      .whereRaw("metadata->>'source' = 'gildan'")
+      .whereRaw("metadata->'image_audit'->>'status' = 'broken'")
+    if (rows.length) {
+      // --no-cache: a cached scrape holds the very addresses that died.
+      await repairGildanImages({
+        container,
+        args: ["--apply", "--no-cache", `--handles=${rows.map((r) => r.handle).join(",")}`],
+      } as any)
+    }
+  } catch (err: any) {
+    gildanFailed = true
+    logger.error(`repair-supplier-images: Gildan step failed: ${err?.message ?? err}`)
+  }
+
   // Purge even after a partial failure — whichever step ran may have written.
   const purged = await revalidateStorefrontTags(["products"], logger)
 
   const seconds = Math.round((Date.now() - startedAt) / 1000)
   logger.info(
-    `repair-supplier-images: done in ${seconds}s (repair=${repairFailed ? "FAILED" : "ok"}, scrape=${scrapeFailed ? "FAILED" : "ok"}, cache-purge=${purged ? "ok" : "skipped/failed"})`
+    `repair-supplier-images: done in ${seconds}s (repair=${repairFailed ? "FAILED" : "ok"}, scrape=${scrapeFailed ? "FAILED" : "ok"}, gildan=${gildanFailed ? "FAILED" : "ok"}, cache-purge=${purged ? "ok" : "skipped/failed"})`
   )
   captureEvent("system", "supplier_images_self_heal_completed", {
     duration_seconds: seconds,
     repair_failed: repairFailed,
     scrape_failed: scrapeFailed,
+    gildan_failed: gildanFailed,
     cache_purged: purged,
   })
 }

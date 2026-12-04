@@ -36,7 +36,8 @@
  *
  * Production (Fly):
  *   fly ssh console --app sc-prints-backend
- *   cd /app/.medusa/server && npx medusa exec src/scripts/repair-gildan-images.js -- --apply
+ *   cd /app/.medusa/server && GILDAN_REPAIR_APPLY=1 GILDAN_REPAIR_NO_CACHE=1 GILDAN_REPAIR_ALL=1 npx medusa exec src/scripts/repair-gildan-images.js
+ *   (Use the env vars: `-- --flags` did not reach the script on Fly, Dec 2026.)
  *
  * Flags / env:
  *   --apply | GILDAN_REPAIR_APPLY=1   persist changes (otherwise dry run)
@@ -282,7 +283,9 @@ export default async function repairGildanImages({ container, args }: ExecArgs) 
     }
     const addedCount = Math.max(0, mergedImages.length - existingUrls.length)
     const anyGainedFront = variantWrites.some((w) => w.gainedFront)
-    const improved = addedCount > 0 || anyGainedFront
+    // A product the weekly audit flagged still has dead photos to drop, even when nothing new is added.
+    const flaggedBroken = (p.metadata as any)?.image_audit?.status === "broken"
+    const improved = addedCount > 0 || anyGainedFront || flaggedBroken
 
     logger.info(
       `  ${p.handle} (${styleParent}): ${coloursMatched} colours matched, +${addedCount} images, ${variantWrites.length} variant writes${
