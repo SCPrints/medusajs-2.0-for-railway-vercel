@@ -1,4 +1,4 @@
-import { holdStillStocked, planCatalogSync, type FeedItem, type OurProduct } from "../plan"
+import { holdStillStocked, isAsColourGarmentCode, planCatalogSync, type FeedItem, type OurProduct } from "../plan"
 
 const feed = (code: string, extra: Partial<FeedItem> = {}): FeedItem => ({
   code,
@@ -111,5 +111,13 @@ describe("holdStillStocked", () => {
     expect(held.map((p) => p.code)).toEqual(["ST2000"])
     // A discontinued flag wins over stock; no code means we can't ask, so the normal rule applies.
     expect(hide.map((p) => p.code)).toEqual(["ST3000", "OLD1", null])
+  })
+})
+
+describe("isAsColourGarmentCode", () => {
+  it("keeps garment styles, drops relabels, deals, gift cards and shop fittings", () => {
+    for (const c of ["5001", "1105", "5171C", "5401S", "3006"]) expect(isAsColourGarmentCode(c)).toBe(true)
+    for (const c of ["RLP1", "RLP18", "GWP2", "9990", "9994", "CARBON_CLICK", "WRAPPED_GIFTCARD", "6840-POS"])
+      expect(isAsColourGarmentCode(c)).toBe(false)
   })
 })

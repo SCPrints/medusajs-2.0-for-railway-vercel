@@ -47,7 +47,7 @@ import {
   mapLimit,
   stockBySkuFrom,
 } from "../../lib/legendlife-catalog"
-import { holdStillStocked, planCatalogSync, type FeedItem, type HideReason, type OurProduct } from "./plan"
+import { holdStillStocked, isAsColourGarmentCode, planCatalogSync, type FeedItem, type HideReason, type OurProduct } from "./plan"
 
 export type CatalogSyncMode = "off" | "report" | "apply"
 
@@ -115,12 +115,14 @@ const SUPPLIERS: Supplier[] = [
     label: "AS Colour",
     module: ASCOLOUR_MODULE,
     fetchFeed: async (svc: AsColourService) =>
-      (await svc.fetchAllProducts()).map((p: any) => ({
-        code: String(p.styleCode),
-        handle: asColourHandle(p.styleName, p.styleCode),
-        name: String(p.styleName ?? p.styleCode).replace(/\s*\|\s*\d+[A-Z]*\s*$/, "").trim(),
-        discontinued: /S$/.test(String(p.styleCode ?? "")),
-      })),
+      (await svc.fetchAllProducts())
+        .filter((p: any) => isAsColourGarmentCode(String(p.styleCode)))
+        .map((p: any) => ({
+          code: String(p.styleCode),
+          handle: asColourHandle(p.styleName, p.styleCode),
+          name: String(p.styleName ?? p.styleCode).replace(/\s*\|\s*\d+[A-Z]*\s*$/, "").trim(),
+          discontinued: /S$/.test(String(p.styleCode ?? "")),
+        })),
     ourCode: (row) => row.metadata?.ascolour?.styleCode ?? null,
     importCodes: async (container, svc, items) => {
       const r = await importAsColourStyles(container, svc, items.map((f) => f.code), ProductStatus.DRAFT)

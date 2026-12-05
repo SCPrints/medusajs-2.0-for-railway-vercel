@@ -56,6 +56,11 @@ const UNPRINTABLE =
 
 export const isUnprintable = (name: string) => UNPRINTABLE.test(name)
 
+// AS Colour's feed also lists relabel services (RLP1-18), bundle deals (99xx),
+// gift cards, carbon offsets and shop fittings (6840-POS). Every real garment
+// is four digits starting 1-8 plus optional letters (checked 5 Dec 2026: 590 of 622).
+export const isAsColourGarmentCode = (code: string) => /^[1-8]\d{3}[A-Z]*$/.test(code)
+
 export function planCatalogSync(feed: FeedItem[], ours: OurProduct[]): CatalogSyncPlan {
   if (!feed.length) {
     return { toAdd: [], toHide: [], hideBlockedReason: "The supplier returned no products, so nothing was changed." }
