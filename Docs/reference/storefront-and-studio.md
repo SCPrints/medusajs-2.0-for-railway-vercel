@@ -145,7 +145,6 @@ pdpStep  done flag       Step
 | `CustomizerProductPicker` | `components/customizer-product-picker.tsx` | Step 1 product picker (variant + options); portal-rendered to escape transform containing block |
 | `DecorationMethodPicker` | `components/decoration-method-picker.tsx` | Method (print / embroidery / sticker) selector for multi-decoration flows |
 | `EmbroiderySideConfig` | `components/embroidery-side-config.tsx` | Embroidery-specific layout config (different area model from print) |
-| `ManagementPanel` | `components/management-panel.tsx` | "Manage artwork" panel — duplicate / delete sides |
 | `LineItemDesignPreview` | `components/line-item-design-preview.tsx` | Order-history line-item design render |
 | `LineItemMockupPreview` | `components/line-item-mockup-preview.tsx` | Order-history mockup render |
 | `MassApplyDialog` | `components/mass-apply-dialog/` | Bulk apply artwork / size across multiple lines (centred overlay dialog) |
@@ -155,6 +154,6 @@ pdpStep  done flag       Step
 
 ### Canvas ↔ wizard data flow
 
-1. Customer places artwork → Fabric.js fires `object:added/modified` → `onCanvasModified` updates `sideLayoutsRef` and recalculates `decoratedSides`.
-2. Customer picks a print size in Step 3 → `setSelectedPrintArea(area)` + `setPdpStep3Done(true)`.
-3. "Add to cart" → `buildCustomizerMetadataBase()` serialises all sides from `sideLayoutsRef` + `selectedPrintArea` + `activeSide` into a `CustomizerMetadata` v2 object, which is stored on the cart line's `metadata`.
+1. Customer places artwork → Fabric.js fires `object:added/modified` → `syncHandlers` (in the template) refreshes the layers and the DPI warning and calls `saveCurrentSide()`, which updates `sideLayoutsRef`; `decoratedSides` is recalculated from it.
+2. Customer picks a print size → `setScpPrintSizeBySide` records it for the current side and `setScpPrintSizeChosen(true)` marks the choice as made.
+3. "Add to cart" → `buildCustomizerMetadataBase()` serialises all sides from `sideLayoutsRef` + the per-side print size + `activeSide` into a `CustomizerMetadata` v2 object, which is stored on the cart line's `metadata`.

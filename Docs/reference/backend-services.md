@@ -83,6 +83,11 @@ All schedules in UTC. Hours shown also as AEST (+10) since the studio is in NSW.
 | `0 17 * * 0` | Mon 03:00 | [audit-product-images.ts](../../backend/src/jobs/audit-product-images.ts) | HEAD-check every product thumbnail + gallery image; flag dead URLs as `metadata.image_audit.status = "broken"` (gated by `IMAGE_AUDIT_ENABLED`) |
 | `0 19 * * 0` | Mon 05:00 | [repair-supplier-images.ts](../../backend/src/jobs/repair-supplier-images.ts) | Self-heal supplier CDN rot: AS Colour repair + website scrape + storefront cache purge (gated by `IMAGE_AUTO_REPAIR_ENABLED`) |
 | `0 22 * * *` | daily 08:00 (runs on 2nd only) | [send-monthly-digest.ts](../../backend/src/jobs/send-monthly-digest.ts) | Internal monthly performance digest. Daily cron gated to the 2nd in-handler — a monthly `0 22 2 * *` cron overflows Node's setTimeout (>24.85 days → 1ms → tight loop). |
+| `* * * * *` | every minute | [watch-backend-health.ts](../../backend/src/jobs/watch-backend-health.ts) | Backend health alarms: a restart without a deploy (usually out of memory), and memory above 80 % of the machine (sampled every 2 s, 30-minute cooldown). Emails `OPS_ALERT_EMAIL` |
+| `5 * * * *` | hourly :05 | [close-team-stores.ts](../../backend/src/jobs/close-team-stores.ts) | Team-store housekeeping: open approved stores at `opens_at`, close open ones at `closes_at` (run quote, summary emails, under-minimum flag). No-op until `TEAM_STORES_ENABLED` |
+| `0 */4 * * *` | every 4 h | [sync-auspost-tracking.ts](../../backend/src/jobs/sync-auspost-tracking.ts) | Poll AusPost tracking into `fulfillment.metadata.parcels[]`; on the first tracking event runs `createOrderShipmentWorkflow`, which marks the order shipped (no-op without `AUSPOST_API_KEY`) |
+| `0 7 * * *` | 17:00 | [audit-order-pricing.ts](../../backend/src/jobs/audit-order-pricing.ts) | Read-only pricing audit of the last 48 h of orders: stamps `order.metadata.pricing_audit`, sends `order_pricing_audit_flagged` to PostHog (always on, no emails) |
+| `30 21 * * *` | 07:30 (08:30 in summer) | [send-staff-jobs-today.ts](../../backend/src/jobs/send-staff-jobs-today.ts) | Weekday "Your jobs today" email to each admin who owns open jobs. Off with `STAFF_JOBS_EMAIL_ENABLED=false` |
 
 Cron jobs that depend on optional integrations (AS Colour, FashionBiz, AP, AusPost, PostHog, Google) no-op silently when their token/key env vars are unset.
 
@@ -105,3 +110,24 @@ Cron jobs that depend on optional integrations (AS Colour, FashionBiz, AP, AusPo
 | [abandoned-cart-mark-converted.ts](../../backend/src/subscribers/abandoned-cart-mark-converted.ts) | `order.placed` | Stamp `converted_at` on matching abandoned_cart_followups |
 | [newsletter-sync-on-customer-created.ts](../../backend/src/subscribers/newsletter-sync-on-customer-created.ts) | `customer.created` | Back-fill `marketing_consent_email` from pre-existing newsletter row |
 | [invite-created.ts](../../backend/src/subscribers/invite-created.ts) | `invite.created` + `invite.resent` | Send SC-Prints-branded admin invite email |
+| [auth-password-reset.ts](../../backend/src/subscribers/auth-password-reset.ts) | `auth.password_reset` | Email the password-reset link (customers and staff). Never logs the token |
+| [customer-created-send-verification.ts](../../backend/src/subscribers/customer-created-send-verification.ts) | `customer.created` | Send the confirm-your-email link to new sign-ups flagged `email_verification_required` |
+| [automation-on-customer-created.ts](../../backend/src/subscribers/automation-on-customer-created.ts) | `customer.created` | Evaluate automation rules for new customers (gated by `AUTOMATION_EXPANDED_TRIGGERS_ENABLED`) |
+| [automation-on-order-delivered.ts](../../backend/src/subscribers/automation-on-order-delivered.ts) | `PRODUCTION_STAGE_EVENT` | Evaluate automation rules when a job reaches `delivered` |
+| [customer-email-fill-walkin-jobs.ts](../../backend/src/subscribers/customer-email-fill-walkin-jobs.ts) | `customer.updated` | When staff add a real email to a walk-in customer, copy it onto their orders and quotes |
+| [fulfillment-on-order-placed.ts](../../backend/src/subscribers/fulfillment-on-order-placed.ts) | `order.placed` | Fulfilment orders: reserve held stock on the organisation's inventory |
+| [fulfillment-on-order-cancelled.ts](../../backend/src/subscribers/fulfillment-on-order-cancelled.ts) | `order.canceled` | Fulfilment orders: release the held-stock reservation |
+| [fulfillment-on-shipment-created.ts](../../backend/src/subscribers/fulfillment-on-shipment-created.ts) | `shipment.created` | Fulfilment orders: take shipped held stock off on-hand and reserved |
+| [order-artwork-clear-change-request.ts](../../backend/src/subscribers/order-artwork-clear-change-request.ts) | `ARTWORK_STAGE_EVENT` | Close the "Revise the proof" task once a proof goes back to the customer or is approved |
+| [order-edit-carry-customizer-design.ts](../../backend/src/subscribers/order-edit-carry-customizer-design.ts) | `order-edit.confirmed` | Carry `metadata.customizerDesign` onto the new line when staff swap a garment in Edit Order |
+| [order-placed-fill-customer.ts](../../backend/src/subscribers/order-placed-fill-customer.ts) | `order.placed` | Fill the customer's blank name / phone / company and first address from the order |
+| [order-placed-mark-organisation-cart.ts](../../backend/src/subscribers/order-placed-mark-organisation-cart.ts) | `order.placed` | Mark the organisation cart `ordered` so it leaves Drafts & approvals |
+| [order-placed-stamp-owner.ts](../../backend/src/subscribers/order-placed-stamp-owner.ts) | `order.placed` | Stamp the order's owner (the customer's owner, else the next in the rotation) |
+| [order-placed-stamp-po-number.ts](../../backend/src/subscribers/order-placed-stamp-po-number.ts) | `order.placed` | Clean `po_number` from the cart onto the order (trimmed, max 60 characters) |
+| [order-placed-stamp-team-order.ts](../../backend/src/subscribers/order-placed-stamp-team-order.ts) | `order.placed` | Clean a team order's roster, packing and personalisation details onto the order |
+| [order-placed-stamp-team-store.ts](../../backend/src/subscribers/order-placed-stamp-team-store.ts) | `order.placed` | Stamp `team_store_id` (+ title, closing date) on a team-store order |
+| [product-cache-invalidate.ts](../../backend/src/subscribers/product-cache-invalidate.ts) | `product.created` / `updated` / `deleted` | Purge the storefront's product cache tags |
+| [product-category-cache-invalidate.ts](../../backend/src/subscribers/product-category-cache-invalidate.ts) | `product-category.created` / `updated` / `deleted` | Purge the storefront's `categories` cache tag |
+| [product-created-pricing-class.ts](../../backend/src/subscribers/product-created-pricing-class.ts) | `product.created` | Set a new product's decoration pricing class from its fabric (never overwrites one) |
+| [quote-on-order-placed.ts](../../backend/src/subscribers/quote-on-order-placed.ts) | `order.placed` | Quote → order loop: stamp `quote.metadata.order_id`, move a still-`quoted` quote to `accepted`, add a quote event and audit rows |
+| [quote-on-order-cancelled.ts](../../backend/src/subscribers/quote-on-order-cancelled.ts) | `order.canceled` | Append a cancellation event to the quote; the quote stays `accepted` |
