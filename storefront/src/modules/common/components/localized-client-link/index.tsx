@@ -13,7 +13,7 @@ import { phCapture } from "@lib/posthog"
  */
 const NAVIGATION_STALL_MS = 5000
 
-const watchForStalledNavigation = (targetHref: string) => {
+export const watchForStalledNavigation = (targetHref: string) => {
   if (typeof window === "undefined") return
   const from = window.location.href
   const target = new URL(targetHref, window.location.origin)
@@ -21,8 +21,13 @@ const watchForStalledNavigation = (targetHref: string) => {
   if (target.pathname + target.search === window.location.pathname + window.location.search) {
     return
   }
-  window.setTimeout(() => {
-    if (window.location.href !== from) return
+  const started = Date.now()
+  // Checked often, not once at the end: a visitor who goes A → B → back to A inside the
+  // window arrived, and was reported as stalled (a portal customer, 3 Dec 2026).
+  const timer = window.setInterval(() => {
+    if (window.location.href !== from) return window.clearInterval(timer)
+    if (Date.now() - started < NAVIGATION_STALL_MS) return
+    window.clearInterval(timer)
     phCapture("navigation_stalled", {
       href: target.pathname + target.search,
       from_path: window.location.pathname,
@@ -30,7 +35,7 @@ const watchForStalledNavigation = (targetHref: string) => {
       online: navigator.onLine,
       visibility: document.visibilityState,
     })
-  }, NAVIGATION_STALL_MS)
+  }, 250)
 }
 
 /**

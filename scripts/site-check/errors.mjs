@@ -68,6 +68,13 @@ async function hogql(query) {
 }
 
 const since = `timestamp > now() - INTERVAL ${HOURS} HOUR`
+// Triple-clicking a text box selects its text to retype it; PostHog counts that as a
+// rage click (a customer fixing their checkout address, 2 Dec 2026). Not frustration.
+// PostHog drops the type attribute; hidden inputs (sr-only / aria-hidden) are file pickers
+// and styled checkboxes, so those stay in.
+const notTextFieldRageclick = `NOT (event = '$rageclick'
+    AND match(splitByChar(';', elements_chain)[1], '^(input|textarea)')
+    AND NOT match(splitByChar(';', elements_chain)[1], 'sr-only|aria-hidden'))`
 const posthogQueries = {
   exceptions: `SELECT properties.$exception_types AS type, properties.$exception_values AS message,
       count() AS n, uniq(person_id) AS people, groupUniqArray(3)(properties.$pathname) AS paths
@@ -75,7 +82,7 @@ const posthogQueries = {
     GROUP BY type, message ORDER BY n DESC LIMIT 30`,
   rageclicks: `SELECT properties.$pathname AS path, arrayStringConcat(elements_chain_texts, ' / ') AS clicked,
       count() AS n, uniq(person_id) AS people
-    FROM events WHERE event = '$rageclick' AND ${since}
+    FROM events WHERE event = '$rageclick' AND ${since} AND ${notTextFieldRageclick}
     GROUP BY path, clicked ORDER BY n DESC LIMIT 30`,
   stalled: `SELECT properties.$pathname AS path, count() AS n, uniq(person_id) AS people
     FROM events WHERE event = 'navigation_stalled' AND ${since}
@@ -87,7 +94,7 @@ const posthogQueries = {
 const portalQuery = `SELECT event, properties.$pathname AS path,
       coalesce(toString(properties.$exception_values), arrayStringConcat(elements_chain_texts, ' / ')) AS detail,
       count() AS n, uniq(person_id) AS people
-    FROM events WHERE event IN ('$exception', '$rageclick', 'navigation_stalled') AND ${since}
+    FROM events WHERE event IN ('$exception', '$rageclick', 'navigation_stalled') AND ${since} AND ${notTextFieldRageclick}
       AND match(toString(properties.$pathname), '^/[a-z]{2}/(account|checkout|allowance)(/|$)')
     GROUP BY event, path, detail ORDER BY n DESC LIMIT 30`
 const unjson = (s) => {
