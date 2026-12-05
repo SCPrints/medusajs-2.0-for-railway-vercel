@@ -121,7 +121,8 @@ export async function makeImage(
   page: Page,
   opts: { width: number; height: number; type?: "image/png" | "image/jpeg"; noise?: number }
 ): Promise<Buffer> {
-  const bytes: number[] = await page.evaluate(
+  // Base64, not an array of numbers: a 9 MB file as ~9 million numbers kills the page.
+  const base64: string = await page.evaluate(
     async ({ width, height, type, noise, rgb }) => {
       const c = document.createElement("canvas")
       c.width = width
@@ -136,11 +137,16 @@ export async function makeImage(
         x.putImageData(img, Math.round(width * 0.1), Math.round(height * 0.1))
       }
       const blob: Blob = await new Promise((r) => c.toBlob((b) => r(b!), type, 0.92))
-      return Array.from(new Uint8Array(await blob.arrayBuffer()))
+      const dataUrl: string = await new Promise((r) => {
+        const reader = new FileReader()
+        reader.onload = () => r(reader.result as string)
+        reader.readAsDataURL(blob)
+      })
+      return dataUrl.slice(dataUrl.indexOf(",") + 1)
     },
     { width: opts.width, height: opts.height, type: opts.type ?? "image/png", noise: opts.noise ?? 0, rgb: ART_RGB }
   )
-  return Buffer.from(bytes)
+  return Buffer.from(base64, "base64")
 }
 
 /** Decode an image URL in the page (via the storefront's CORS proxy) and measure the artwork colour in it. */
