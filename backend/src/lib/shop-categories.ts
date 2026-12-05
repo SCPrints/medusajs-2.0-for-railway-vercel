@@ -750,7 +750,11 @@ function inferSubsForAudience(
     if (KW_QUARTER_ZIP.test(title) && has("quarter-zips")) subs.add("quarter-zips")
     if (KW_ZIPUP_HOOD.test(title) && has("zip-hoodies")) subs.add("zip-hoodies")
     if (hasActiveFit(title, tags) && has("active-hoods")) subs.add("active-hoods")
-    if (/\bcrew\b/i.test(title) && has("crewnecks")) subs.add("crewnecks")
+    // "Crew" also names crew-neck tees and Biz Collection's Crew range (polos, hoodies), so
+    // the title only counts for a sweatshirt or an untyped product.
+    if (/\bcrew\b/i.test(title) && (normalizedType === "sweatshirts" || !normalizedType) && has("crewnecks")) {
+      subs.add("crewnecks")
+    }
   }
 
   // Polos variants

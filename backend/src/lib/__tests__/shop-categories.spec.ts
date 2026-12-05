@@ -586,3 +586,26 @@ describe("TREE structure invariants", () => {
     )
   })
 })
+
+describe("'Crew' in a title means a crewneck sweatshirt only for sweatshirts", () => {
+  // Live products, 5 Dec 2026: Biz Collection's Crew range and crew-neck tees were all
+  // listed under Crewneck Sweatshirts.
+  it.each([
+    ["Mens Crew Short Sleeve Polo", "Polos", "biz-collection", "mens-polos"],
+    ["Mens Crew Hoodie", "Hoodies", "biz-collection", "mens-hoodies"],
+    ["Men's Cotton Crew", "T-Shirts", "next-level-apparel", "mens-t-shirts"],
+    ["Men's Crew Softshell", "Jackets", "stormtech", "mens-softshell-jackets"],
+  ])("%s (%s) stays out of crewnecks", (title, typeValue, brandHandle, expected) => {
+    const handles = resolveCategoryHandles(ctx({ title, typeValue, brandHandle }))
+    expect(handles).toContain(expected)
+    expect(handles).not.toContain("mens-crewnecks")
+  })
+
+  it.each([
+    ["Thread Lab Core Crew", "Sweatshirts"],
+    ["Kids Crew Neck Sloppy Joes", null],
+  ])("%s (%s) is a crewneck", (title, typeValue) => {
+    const handles = resolveCategoryHandles(ctx({ title, typeValue }))
+    expect(handles.some((h) => h.endsWith("-crewnecks"))).toBe(true)
+  })
+})
