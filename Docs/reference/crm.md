@@ -7,6 +7,8 @@ Reference notes moved out of `CLAUDE.md` on 5 Dec 2026 (unchanged). `CLAUDE.md` 
 Subscriber-driven and cron-driven nudges to keep customers engaged. **Every send-based cron is gated behind an `*_ENABLED=true` flag** so accidental boots don't spam customers.
 
 ### Abandoned cart reminders
+
+**Status (5 Dec 2026): OFF and not working.** The storefront call that records abandoned carts (`fetch("/api/abandoned-cart")` in `cart-engagement`) was removed on 21 Apr 2026 (e62aab9b), so nothing fills `abandoned_cart_followups`; the table does not exist in the production database and no reminder has ever been sent from it. The flag was ON until 5 Dec, logging an error every morning; it is now `ABANDONED_CART_REMINDERS_ENABLED=false` (Fly v559). To bring the feature back, record carts again first (or build candidates from open carts, `findOpenCarts`), then turn the flag on.
 Daily cron at `15 23 * * *` UTC scans carts in the 6-72h window and sends a single reminder if consent allows. Marks converted on order placement.
 
 | Component | Path |
