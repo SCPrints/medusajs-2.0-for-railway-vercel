@@ -21,6 +21,7 @@ type PostHogResponse = {
   topPath: string | null
   topPathViews: number
   windowDays: number
+  projectUrl: string | null
   error?: string
 }
 
@@ -243,6 +244,25 @@ export const OperationalTiles = () => {
               ) : null}
             </>
           )}
+          {posthog?.projectUrl ? (
+            <div className="flex gap-x-3 mt-1">
+              {[
+                ["Session replays", "/replay"],
+                ["Insights", "/insights"],
+              ].map(([label, path]) => (
+                <a
+                  key={path}
+                  href={`${posthog.projectUrl}${path}`}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  style={{ color: PALETTE.teal700 }}
+                  className="text-xs underline"
+                >
+                  {label} →
+                </a>
+              ))}
+            </div>
+          ) : null}
         </div>
       </div>
     </Container>

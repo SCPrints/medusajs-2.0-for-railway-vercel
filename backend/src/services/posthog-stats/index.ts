@@ -13,6 +13,8 @@ export type PostHogStats = {
   topPath: string | null
   topPathViews: number
   windowDays: number
+  /** Where staff open the project in PostHog; null without a project id. */
+  projectUrl: string | null
   error?: string
 }
 
@@ -24,7 +26,21 @@ function emptyStats(days: number): PostHogStats {
     topPath: null,
     topPathViews: 0,
     windowDays: days,
+    projectUrl: posthogProjectUrl(hostBase(), POSTHOG_PROJECT_ID),
   }
+}
+
+/**
+ * The page staff open in a browser. PostHog Cloud takes events on
+ * us.i.posthog.com but its app lives on us.posthog.com; a self-hosted host
+ * is used as it is.
+ */
+export function posthogProjectUrl(
+  host: string,
+  projectId: string | undefined
+): string | null {
+  if (!projectId) return null
+  return `${host.replace(".i.posthog.com", ".posthog.com")}/project/${projectId}`
 }
 
 function hostBase(): string {
@@ -113,6 +129,7 @@ export async function fetchPostHogStats(days = 7): Promise<PostHogStats> {
       topPath: (top[0] as string | null) ?? null,
       topPathViews: Number(top[1] ?? 0),
       windowDays: days,
+      projectUrl: posthogProjectUrl(hostBase(), POSTHOG_PROJECT_ID),
     }
   } catch (err: any) {
     return {
@@ -122,6 +139,7 @@ export async function fetchPostHogStats(days = 7): Promise<PostHogStats> {
       topPath: null,
       topPathViews: 0,
       windowDays: days,
+      projectUrl: posthogProjectUrl(hostBase(), POSTHOG_PROJECT_ID),
       error: err?.message ?? String(err),
     }
   }
