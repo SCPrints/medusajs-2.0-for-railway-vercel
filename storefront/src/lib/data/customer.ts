@@ -180,7 +180,7 @@ export const addCustomerAddress = async (
   const headers = await awaitedAuthHeaders()
   return sdk.store.customer
     .createAddress(address, {}, headers)
-    .then(({ customer }) => {
+    .then(() => {
       updateTag("customer")
       return { success: true, error: null }
     })

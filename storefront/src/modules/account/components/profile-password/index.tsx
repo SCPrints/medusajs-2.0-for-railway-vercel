@@ -13,7 +13,7 @@ type MyInformationProps = {
   customer: HttpTypes.StoreCustomer
 }
 
-const ProfileName: React.FC<MyInformationProps> = ({ customer }) => {
+const ProfileName: React.FC<MyInformationProps> = () => {
   const [successState, setSuccessState] = React.useState(false)
 
   const [state, formAction] = useFormState(changePassword, {

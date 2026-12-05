@@ -66,7 +66,6 @@ const variantHasConfiguredPrice = (variant?: HttpTypes.StoreProductVariant) => {
 
 export default function ProductActions({
   product: productProp,
-  region,
   disabled,
   hideInlinePurchaseControls = false,
   tier = null,

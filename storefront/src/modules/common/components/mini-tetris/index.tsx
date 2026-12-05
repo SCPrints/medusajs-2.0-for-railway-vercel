@@ -589,7 +589,6 @@ const TETRIS_SIZES = {
  * easeOutCubic, and briefly lifts a blue-glow text-shadow on increase. Inline
  * because the flash semantics are specific to this HUD. */
 const SHADOW_BASE = "0 0 12px rgba(61,207,194,0.45), 0 0 30px rgba(61,207,194,0.25)"
-const SHADOW_PEAK = "0 0 22px rgba(61,207,194,0.85), 0 0 60px rgba(61,207,194,0.45)"
 const SHADOW_FLASH_MS = 700
 
 function easeOutCubic(t: number): number {

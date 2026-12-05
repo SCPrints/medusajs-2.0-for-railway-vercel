@@ -62,7 +62,7 @@ export function formationStartY(wave: number): number {
 }
 
 /** Centre x of the alien at column c, row r within the formation. */
-export function alienCx(state: GameState, c: number, r: number): number {
+export function alienCx(state: GameState, c: number, _r: number): number {
   return state.formationX + c * ALIEN_HSPACE
 }
 export function alienCy(state: GameState, c: number, r: number): number {

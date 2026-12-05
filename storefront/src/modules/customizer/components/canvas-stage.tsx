@@ -42,7 +42,6 @@ function CanvasStage({
   garmentImageFallbacks = [],
   garmentTitle,
   printSideKey = "front",
-  printArea,
   outOfBoundsWarning,
   dpiWarning,
   sizeWarning = null,

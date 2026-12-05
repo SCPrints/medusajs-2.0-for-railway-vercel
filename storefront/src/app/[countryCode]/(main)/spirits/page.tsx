@@ -56,10 +56,8 @@ const ArrowRightIcon = ({ className }: { className?: string }) => (
   </svg>
 )
 
-export default async function SpiritsHubPage({ params }: Props) {
+export default async function SpiritsHubPage(_props: Props) {
   notFound()
-
-  const { countryCode } = await params
 
   return (
     <>

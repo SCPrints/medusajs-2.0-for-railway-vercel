@@ -56,14 +56,6 @@ const PIECE_TRANSITION_MS = 560
 const PIECE_MAX_LAG_CELLS = 1.2
 /** Max bonus lag (cells) added on top of the base clamp during rapid movement. */
 const PIECE_VELOCITY_LAG_BONUS = 1.5
-/** Block "blob": each filled cell renders as a SOLID core rect + fizzy fringe of
- * coloured particles on the rim. Core gives readable shape; fringe gives organic
- * fluid edges that smoothly track sub-pixel motion of the active piece. */
-const BLOCK_CORE_HALF_FRAC = 0.4
-/** Number of fringe particles per cell — light dusting on the cell perimeter. */
-const BLOCK_FRINGE_PARTICLES_PER_CELL = 32
-/** Fringe particles' jitter spread inside a cell (fraction of cell halfsize). */
-const BLOCK_FRINGE_HALF_FRAC = 0.55
 /** Water-drop ripple: radial wave expanding outward from the impact point on lock.
  * Pushes particles radially outward with amplitude that decays with distance. */
 const RIPPLE_SPEED = 6

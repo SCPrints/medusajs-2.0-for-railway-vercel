@@ -100,7 +100,8 @@ export default function HatBriefBuilder({ id }: { id?: string }) {
   const toggleTrim = (tid: string) =>
     setTrims((prev) => {
       const next = new Set(prev)
-      next.has(tid) ? next.delete(tid) : next.add(tid)
+      if (next.has(tid)) next.delete(tid)
+      else next.add(tid)
       return next
     })
 

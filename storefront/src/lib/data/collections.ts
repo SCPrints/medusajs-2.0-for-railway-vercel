@@ -13,7 +13,7 @@ export async function retrieveCollection(id: string) {
 }
 
 export async function getCollectionsList(
-  offset: number = 0,
+  _offset: number = 0,
   limit: number = 100
 ): Promise<{ collections: HttpTypes.StoreCollection[]; count: number }> {
   "use cache: remote"

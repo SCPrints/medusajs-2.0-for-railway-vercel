@@ -181,7 +181,7 @@ function pickAlienToFire(state: GameState): { c: number; r: number } | null {
 
 /** Step the formation: try to advance horizontally; if any extreme alien
  * would clip the wall, drop one row and reverse direction instead. */
-function stepFormation(state: GameState, sink: EventSink): void {
+function stepFormation(state: GameState, _sink: EventSink): void {
   const { minC, maxC, maxR, aliveCount } = formationBounds(state)
   if (aliveCount === 0) return
   const dx = state.formationDir * ALIEN_STEP_X

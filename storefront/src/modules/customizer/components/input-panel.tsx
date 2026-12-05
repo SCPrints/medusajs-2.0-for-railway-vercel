@@ -90,7 +90,6 @@ function InputPanel({
   uploads,
   onReuseUpload,
   onAddText,
-  onAddCurvedText,
   onRemoveSelectedImage,
   canRemoveImage,
   onDeleteUpload,

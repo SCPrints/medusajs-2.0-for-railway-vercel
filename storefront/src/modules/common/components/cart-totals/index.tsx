@@ -21,8 +21,6 @@ const CartTotals: React.FC<CartTotalsProps> = ({ totals }) => {
   const {
     currency_code,
     total,
-    subtotal,
-    item_subtotal,
     tax_total,
     shipping_total,
     shipping_subtotal,

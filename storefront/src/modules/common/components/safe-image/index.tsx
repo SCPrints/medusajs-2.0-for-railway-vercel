@@ -76,7 +76,7 @@ export default function SafeImage(props: ImageProps) {
         />
       }
     >
-      <Image {...props} />
+      <Image {...props} alt={props.alt} />
     </NextImageErrorBoundary>
   )
 }

@@ -74,8 +74,6 @@ const TUNING = {
 
 // Fabric background: deep navy weave so bright thread pops.
 const FABRIC_BASE = "#20203a"
-const FABRIC_DARK = "#191930"
-const FABRIC_LIGHT = "#27274a"
 
 // Brand thread palette — stitch colour lerps through these left→right across art.
 const THREAD_STOPS: Array<[number, number, number]> = [
@@ -88,7 +86,6 @@ const THREAD_STOPS: Array<[number, number, number]> = [
 // ─── Math helpers ─────────────────────────────────────────────────────────────
 const clamp01 = (v: number) => (v < 0 ? 0 : v > 1 ? 1 : v)
 const lerp = (a: number, b: number, t: number) => a + (b - a) * t
-const rand = (a: number, b: number) => a + Math.random() * (b - a)
 const easeInOut = (t: number) =>
   t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2
 
@@ -549,7 +546,6 @@ export default function EmbroideryStitchHero({ className, style }: Props) {
       // Phase boundaries on the cycle clock.
       const stitchEnd = TUNING.stitchSeconds
       const holdEnd = stitchEnd + TUNING.holdSeconds
-      const dissolveEnd = holdEnd + TUNING.dissolveSeconds
 
       let phase: Phase = "stitch"
       if (t >= holdEnd) phase = "dissolve"

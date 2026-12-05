@@ -29,7 +29,7 @@ type Props = {
 const MobileMegaMenu = ({ audiences }: Props) => {
   return (
     <Popover className="small:hidden h-full">
-      {({ open, close }) => (
+      {({ close }) => (
         <>
           <Popover.Button
             data-testid="mobile-nav-menu-button"

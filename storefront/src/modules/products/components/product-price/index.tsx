@@ -181,7 +181,6 @@ export default function ProductPrice({
       : 1
 
   const scaledTierMinor = (tier: BulkTier) => Math.round(tier.amount * bulkMinorScale)
-  const baseTierAmount = scaledTierMinor(bulkTiers[0] ?? { min_quantity: 1, amount: activeUnitAmount })
 
   const tierLabel = tier ? tier.name.slice(TIER_GROUP_NAME_PREFIX.length) : null
 

@@ -22,11 +22,9 @@ type PrintGarmentSide =
 
 /** Short-sleeve side-view mockups (`public/placeholders/customizer/`). */
 const SLEEVE_PLACEHOLDER_LEFT_SHORT = "/placeholders/customizer/left-sleeve-placeholder.svg"
-const SLEEVE_PLACEHOLDER_RIGHT_SHORT = "/placeholders/customizer/left-sleeve-placeholder.svg"
 
 /** Long-sleeve side-view mockups. */
 const SLEEVE_PLACEHOLDER_LEFT_LONG = "/placeholders/customizer/left-sleeve-long-placeholder.svg"
-const SLEEVE_PLACEHOLDER_RIGHT_LONG = "/placeholders/customizer/left-sleeve-long-placeholder.svg"
 
 /**
  * Generic BACK photo (4:5, transparent) for tops whose supplier has no back

@@ -19,7 +19,7 @@ type DiscountCodeProps = {
 const DiscountCode: React.FC<DiscountCodeProps> = ({ cart }) => {
   const [isOpen, setIsOpen] = React.useState(false)
 
-  const { items = [], promotions = [] } = cart
+  const { promotions = [] } = cart
   const [message, setMessage] = React.useState<string | null>(null)
   // The codes already on the cart (automatic promotions have none).
   const appliedCodes = promotions.map((p) => p.code).filter((c): c is string => !!c)

@@ -416,7 +416,6 @@ function spawnFlyby(w: number, h: number, shipDefs: ShipDef[]): Flyby {
   const def = shipDefs[Math.floor(Math.random() * shipDefs.length)]
   const fromRight = Math.random() > 0.5
   const speed = randomBetween(0.18, 0.32)
-  const angle = randomBetween(0.05, 0.22)  // shallow diagonal
   const vx = fromRight ? -speed : speed
   const vy = randomBetween(-0.06, 0.12)
   const margin = def.sprite.width * def.scale + 20
