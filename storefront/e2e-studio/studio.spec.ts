@@ -62,9 +62,10 @@ test("a 600 dpi A3 file uploads and saves", async ({ page, baseURL }) => {
   // <project>-<hash>.vercel.app URL the upload falls back to the relay and 413s.
   test.skip(/^https:\/\/[^/]+(?<!-projects)\.vercel\.app/.test(baseURL ?? ""), "short preview URL: backend CORS blocks the direct upload")
   await openStudio(page)
-  // 38×48 cm at 600 dpi, with ~4 MB of noise so it is as heavy as a real file.
-  const big = await makeImage(page, { width: 8976, height: 11339, noise: 1_100_000 })
-  expect(big.length).toBeGreaterThan(3_500_000)
+  // 38×48 cm at 600 dpi, with ~9 MB of noise: heavier than the 8 MB cap customers
+  // had until 5 Dec 2026 (one shrank her art to fit and it printed at ~50 dpi).
+  const big = await makeImage(page, { width: 8976, height: 11339, noise: 2_400_000 })
+  expect(big.length).toBeGreaterThan(8 * 1024 * 1024)
   const saved = page.waitForResponse((r) => r.url().includes("/upload-original") && r.request().method() === "POST", {
     timeout: 120_000,
   })
