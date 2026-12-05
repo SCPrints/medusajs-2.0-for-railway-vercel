@@ -39,8 +39,11 @@ export function classifyDpi(dpi: number): DpiSeverity {
  */
 export function getFabricImageSourceWidthPx(image: any): number | null {
   if (!image || image.type !== "image") return null
-  const direct = image._element?.naturalWidth ?? image._originalElement?.naturalWidth
-  if (typeof direct === "number" && direct > 0) return direct
+  const natural = image._element?.naturalWidth ?? image._originalElement?.naturalWidth
+  // A new upload's element is a ≤2000px copy; `sourceWidthPx` is stamped with
+  // the real file's width. The larger is right: a stale stamp is never bigger.
+  const direct = Math.max(Number(natural) || 0, Number(image.sourceWidthPx) || 0)
+  if (direct > 0) return direct
   const width = image.width
   if (typeof width === "number" && width > 0) return width
   return null

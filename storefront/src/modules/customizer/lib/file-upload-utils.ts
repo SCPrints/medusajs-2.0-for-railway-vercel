@@ -53,9 +53,10 @@ const CANVAS_RASTER_JPEG_QUALITY = 0.85
 export const normalizeRasterDataUrl = async (
   file: File,
   fallbackDataUrl: string
-): Promise<string> => {
-  if (typeof window === "undefined") return fallbackDataUrl
-  if (typeof createImageBitmap !== "function") return fallbackDataUrl
+): Promise<{ dataUrl: string; sourceScale: number }> => {
+  const fallback = { dataUrl: fallbackDataUrl, sourceScale: 1 }
+  if (typeof window === "undefined") return fallback
+  if (typeof createImageBitmap !== "function") return fallback
   try {
     const bitmap = await createImageBitmap(file, { imageOrientation: "from-image" })
     try {
@@ -69,21 +70,25 @@ export const normalizeRasterDataUrl = async (
       canvas.width = targetW
       canvas.height = targetH
       const ctx = canvas.getContext("2d")
-      if (!ctx) return fallbackDataUrl
+      if (!ctx) return fallback
       ctx.drawImage(bitmap, 0, 0, targetW, targetH)
 
       // JPEGs (typical iPhone camera output) re-encode as JPEG so the payload
       // stays small. PNGs are preserved as PNG to keep any transparency intact
       // — logo work depends on this.
       const isPng = file.type === "image/png"
-      return isPng
-        ? canvas.toDataURL("image/png")
-        : canvas.toDataURL("image/jpeg", CANVAS_RASTER_JPEG_QUALITY)
+      return {
+        dataUrl: isPng
+          ? canvas.toDataURL("image/png")
+          : canvas.toDataURL("image/jpeg", CANVAS_RASTER_JPEG_QUALITY),
+        // Real file px per copy px, so size checks can measure the real file.
+        sourceScale: bitmap.width / targetW,
+      }
     } finally {
       bitmap.close?.()
     }
   } catch {
-    return fallbackDataUrl
+    return fallback
   }
 }
 

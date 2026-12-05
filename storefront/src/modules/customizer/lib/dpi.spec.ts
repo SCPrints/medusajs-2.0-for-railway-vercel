@@ -63,6 +63,13 @@ describe("getFabricImageSourceWidthPx", () => {
     expect(getFabricImageSourceWidthPx(image)).toBe(4000)
   })
 
+  it("uses the stamped real-file width over the shrunk canvas copy", () => {
+    const image = { ...fakeImage({ naturalWidth: 2000, fabricWidth: 2000 }), sourceWidthPx: 8976 }
+    expect(getFabricImageSourceWidthPx(image)).toBe(8976)
+    // A stale smaller stamp never undercuts the real element.
+    expect(getFabricImageSourceWidthPx({ ...image, sourceWidthPx: 500 })).toBe(2000)
+  })
+
   it("falls back to Fabric width when _element is missing", () => {
     const image = fakeImage({ naturalWidth: undefined, fabricWidth: 1200 })
     expect(getFabricImageSourceWidthPx(image)).toBe(1200)

@@ -389,6 +389,8 @@ type SessionUploadAsset = {
   dataUrl: string
   /** Hosted copy of the exact bytes the customer uploaded (MinIO/S3); optional if storage failed. */
   originalStorageUrl?: string
+  /** Real file px per `dataUrl` px (the canvas copy is capped at 2000 px); absent = 1. */
+  sourceScale?: number
 }
 
 /**
@@ -3586,6 +3588,7 @@ export default function CustomizerTemplate({
      * earlier sessions / orders).
      */
     uploadId?: string
+    sourceScale?: number
   }) => {
     if (asset.type === "image/svg+xml") {
       const svg = asset.svgText ?? ""
@@ -3620,8 +3623,9 @@ export default function CustomizerTemplate({
     }
     imageObject.set({
       customizerLabel: asset.name || "Image",
-      sourceWidthPx: getSourceWidthPx(imageObject),
-      sourceHeightPx: getSourceHeightPx(imageObject),
+      // The canvas holds a ≤2000px copy; stamp the real file's size for the DPI check.
+      sourceWidthPx: Math.round(getSourceWidthPx(imageObject) * (asset.sourceScale ?? 1)),
+      sourceHeightPx: Math.round(getSourceHeightPx(imageObject) * (asset.sourceScale ?? 1)),
       ...(asset.uploadId ? { customizerUploadId: asset.uploadId } : {}),
     })
     if (effectivePrintSizeIdForArea === "oversize") {
@@ -3787,7 +3791,7 @@ export default function CustomizerTemplate({
       // for the canvas + print render so what-you-see-is-what-gets-printed.
       const originalPromise = uploadCustomerOriginalUnchanged(file)
       const rawDataUrl = await readFileAsDataUrl(file)
-      const dataUrl = await normalizeRasterDataUrl(file, rawDataUrl)
+      const { dataUrl, sourceScale } = await normalizeRasterDataUrl(file, rawDataUrl)
       const originalStorageUrl = await originalPromise
       const nextAsset: SessionUploadAsset = {
         // Same-file re-upload keeps its existing tray id (see SVG branch).
@@ -3801,6 +3805,7 @@ export default function CustomizerTemplate({
         type: dataUrl.startsWith("data:image/png") ? "image/png" : file.type,
         dataUrl,
         ...(originalStorageUrl ? { originalStorageUrl } : {}),
+        ...(sourceScale > 1 ? { sourceScale } : {}),
       }
       setSessionUploads((current) => [nextAsset, ...current.filter((entry) => entry.dataUrl !== dataUrl)])
       // The library keeps the customer's ORIGINAL file type; the tray entry's
@@ -3811,6 +3816,7 @@ export default function CustomizerTemplate({
         type: nextAsset.type,
         dataUrl,
         uploadId: nextAsset.id,
+        sourceScale: nextAsset.sourceScale,
       })
       if (!originalStorageUrl) warnArchiveFailed(nextAsset.name)
     } catch (error) {
@@ -3943,6 +3949,8 @@ export default function CustomizerTemplate({
         // rehydration) when the inline copy wasn't persisted.
         dataUrl: asset.dataUrl || asset.originalStorageUrl,
         uploadId: asset.id,
+        // The hosted original is full size already.
+        sourceScale: asset.dataUrl ? asset.sourceScale : undefined,
       })
     } catch (error) {
       setUploadError(error instanceof Error ? error.message : "Could not reuse uploaded image.")
@@ -6102,6 +6110,7 @@ export default function CustomizerTemplate({
         name: entry.name,
         previewUrl: entry.dataUrl || entry.originalStorageUrl || "",
         type: entry.type,
+        sourceScale: entry.dataUrl ? entry.sourceScale : undefined,
       })),
     [sessionUploads]
   )

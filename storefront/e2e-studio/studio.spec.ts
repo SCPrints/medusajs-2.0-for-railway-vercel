@@ -74,6 +74,10 @@ test("a 600 dpi A3 file uploads and saves", async ({ page, baseURL }) => {
 
   expect((await saved).status()).toBe(200)
   await expect(page.getByText(ARCHIVE_FAILED)).toHaveCount(0)
+  // The tile judges the real file, not the 2000 px canvas copy (it said "sharp up to about 16 cm").
+  const check = page.getByTestId("artwork-check").first()
+  await check.scrollIntoViewIfNeeded()
+  await expect(check).toContainText("Print-ready")
 })
 
 test("an SVG with live text warns about fonts", async ({ page }) => {

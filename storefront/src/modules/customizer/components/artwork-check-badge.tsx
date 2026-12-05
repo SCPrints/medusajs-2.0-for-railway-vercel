@@ -8,7 +8,16 @@ import { checkArtwork, type ArtworkCheck } from "../lib/artwork-check"
  * Green tick or amber note for one picture. Measures the image once, when it
  * scrolls into view (the browser already has it or fetches it for the tile anyway).
  */
-const ArtworkCheckBadge = ({ url, mimeType }: { url: string; mimeType: string }) => {
+const ArtworkCheckBadge = ({
+  url,
+  mimeType,
+  sourceScale = 1,
+}: {
+  url: string
+  mimeType: string
+  /** Real file px per px of `url` when `url` is the Studio's shrunk canvas copy. */
+  sourceScale?: number
+}) => {
   const ref = useRef<HTMLDivElement>(null)
   const [result, setResult] = useState<ArtworkCheck | null>(null)
 
@@ -25,8 +34,8 @@ const ArtworkCheckBadge = ({ url, mimeType }: { url: string; mimeType: string })
         setResult(
           checkArtwork({
             mimeType,
-            widthPx: img.naturalWidth,
-            heightPx: img.naturalHeight,
+            widthPx: Math.round(img.naturalWidth * sourceScale),
+            heightPx: Math.round(img.naturalHeight * sourceScale),
             hasTransparency: mimeType === "image/jpeg" ? false : null,
           })
         )
@@ -38,7 +47,7 @@ const ArtworkCheckBadge = ({ url, mimeType }: { url: string; mimeType: string })
       gone = true
       io.disconnect()
     }
-  }, [url, mimeType])
+  }, [url, mimeType, sourceScale])
 
   return (
     <div ref={ref} className="px-1.5 pb-1 text-[11px] leading-snug" data-testid="artwork-check">

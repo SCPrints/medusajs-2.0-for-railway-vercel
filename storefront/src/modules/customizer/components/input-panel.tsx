@@ -35,7 +35,7 @@ const TEXT_COLOR_SWATCHES = [
 
 type InputPanelProps = {
   onUploadFile: (file: File) => Promise<void>
-  uploads: Array<{ id: string; name: string; previewUrl: string; type: string }>
+  uploads: Array<{ id: string; name: string; previewUrl: string; type: string; sourceScale?: number }>
   onReuseUpload: (uploadId: string) => Promise<void>
   onAddText: (input: { text: string; color: string; fontFamily: string; letterSpacing: number }) => void
   onAddCurvedText: (input: { text: string; color: string; radius: number }) => void
@@ -359,7 +359,7 @@ function InputPanel({
                     <p className="truncate px-1.5 py-1 text-[11px] text-ui-fg-subtle group-hover:text-ui-fg-base">
                       {upload.name}
                     </p>
-                    <ArtworkCheckBadge url={upload.previewUrl} mimeType={upload.type} />
+                    <ArtworkCheckBadge url={upload.previewUrl} mimeType={upload.type} sourceScale={upload.sourceScale} />
                   </button>
 
                   {onDeleteUpload ? (
