@@ -294,7 +294,6 @@ Per-method (screen / DTF / embroidery / UV-DTF) live price + rush calculators. U
 | Backend embroidery pricing | [backend/src/lib/embroidery-pricing.ts](../../backend/src/lib/embroidery-pricing.ts) |
 | Backend DTF pricing | [backend/src/lib/scp-dtf-print-pricing.ts](../../backend/src/lib/scp-dtf-print-pricing.ts) |
 | Cart-decoration serialiser | [storefront/src/lib/util/cart-decorations.ts](../../storefront/src/lib/util/cart-decorations.ts) |
-| DTF gang-sheet builder | [storefront/src/app/[countryCode]/(main)/dtf-builder/page.tsx](../../storefront/src/app/[countryCode]/(main)/dtf-builder/page.tsx) |
 | BYO (bring-your-own garments) | [storefront/src/app/[countryCode]/(main)/byo/page.tsx](../../storefront/src/app/[countryCode]/(main)/byo/page.tsx) |
 
 **Sync risk**: pricing constants live in TS files on both sides. If you bump a price band, also update the storefront mirror (`pnpm check-sync` catches DTF, embroidery, screen and Supacolour drift) and the chatbot system prompt, which nothing checks.
