@@ -56,7 +56,7 @@
     "@stripe/stripe-js": "^10.3.0",
     "@tsparticles/react": "4.6.0",
     "@tsparticles/slim": "4.6.0",
-    "axios": "^1.21.1",
+    "axios": "^1.22.0",
     "botid": "1.5.14",
     "canvas-confetti": "^1.9.4",
     "fabric": "^7.4.0",
