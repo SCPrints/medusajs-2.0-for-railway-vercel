@@ -350,3 +350,17 @@ describe("FashionBiz industry field names the garment (Biz Care, Dec 2026)", () 
     expect(applyTitleFallbacks(r, "", []).productType).toBe(type)
   })
 })
+
+describe("FashionBiz industry is skipped when vague or mixed", () => {
+  // Real tags, industry and titles from FashionBiz's API, 5 Dec 2026.
+  it.each([
+    // Three garments listed: tags decide.
+    ["zt475", ["hi vis non taped", "long sleeve", "industrial", "outerwear"], "Hi Visibility Fleece, Shirt;Shirt;Hoodie", "Unisex Hi Vis Crew Sweatshirt", "Sweatshirts"],
+    // "Accessories" covers caps as well as buttons: the title decides.
+    ["ch238", ["hospitality"], "Accessories", "Chef Cap", "Headwear"],
+    ["zv697", ["unisex", "industrial"], "Hi Visibility Vest", "Unisex Hi Vis NSW Rail Vest", "Jackets"],
+  ])("%s → %s", (slug, tags, industry, title, type) => {
+    const r = classifyFashionBizProduct({ slug, tags, industry } as any)
+    expect(applyTitleFallbacks(r, title, []).productType).toBe(type)
+  })
+})

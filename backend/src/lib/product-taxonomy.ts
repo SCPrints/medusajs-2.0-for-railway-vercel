@@ -996,14 +996,15 @@ export function classifyFashionBizProduct(
   const rawTags = product.tags ?? []
 
   const sleeveDescriptor = /^(short|long|3\/4)\s+sleeve(s)?$/i
-  // `industry` names the garment ("Tunic", "Cardigan", "High Visibility Polo;Polo"; the plain
-  // value is listed last). Tags are looser: a cardigan is tagged "knitwear", a tunic "shirts".
-  let productType: string | null =
-    (product.industry ?? "")
-      .split(/[;,]/)
-      .reverse()
-      .map((s) => inferTypeFromTitle(s))
-      .find(Boolean) ?? null
+  // `industry` names the garment ("Tunic", "Cardigan", "High Visibility Polo;Polo") where tags
+  // are looser (a cardigan is tagged "knitwear"). Used only when every value names the same
+  // garment: "Hi Visibility Fleece, Shirt;Shirt;Hoodie" is a sweatshirt, and "Accessories"
+  // covers chef caps as well as buttons.
+  const industryTypes = new Set(
+    (product.industry ?? "").split(/[;,]/).map((s) => inferTypeFromTitle(s)).filter(Boolean)
+  )
+  industryTypes.delete("Accessories")
+  let productType: string | null = industryTypes.size === 1 ? [...industryTypes][0]! : null
   // A tag naming two garments ("shirts and polos") is a category, not the
   // garment: used only when no other tag names one.
   let mixedCategoryType: string | null = null
