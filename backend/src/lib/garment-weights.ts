@@ -47,6 +47,7 @@ export const GARMENT_WEIGHT_GRAMS_BY_TYPE: Record<string, number> = {
   Vests: 400,
   // Bottoms
   Shorts: 250,
+  Skirts: 300,
   "Track Pants": 450,
   Trackpants: 450,
   "Casual Pants": 450,

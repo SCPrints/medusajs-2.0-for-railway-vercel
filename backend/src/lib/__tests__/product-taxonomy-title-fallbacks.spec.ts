@@ -333,3 +333,20 @@ describe("short sleeve is sleeve length, not Shorts", () => {
     expect(isShortSleeveMistype("Polos", "Mens Short Sleeve Polo")).toBe(false)
   })
 })
+
+describe("FashionBiz industry field names the garment (Biz Care, Dec 2026)", () => {
+  // Real tags + industry from FashionBiz's API, 5 Dec 2026.
+  it.each([
+    ["cs950ls", ["aged care", "veterinary", "short sleeve", "daisy print", "shirts", "shirting and tops", "healthwear", "women"], "Tunic", "Tunics"],
+    ["ck045lc", ["knitwear", "women", "cardigans", "dentistry", "healthwear", "women"], "Cardigan", "Cardigans"],
+    ["cl145ls", ["bottoms", "skirts", "separates", "women"], "Functional Skirt", "Skirts"],
+    ["cl956ls", ["nursing", "allied health", "bottoms", "cargo", "separates", "women"], "Functional Skirt", "Skirts"],
+    ["rgs307l", ["skirt", "female", "suiting", "women"], "Business Skirt", "Skirts"],
+    ["cl957ls", ["nursing", "allied health", "bottoms", "cargo", "separates", "women"], "Functional Short", "Shorts"],
+    ["zh320", ["male", "industrial", "shirts and polos", "men"], "High Visibility Polo;Polo", "Polos"],
+    ["cst152ms", ["scrubs", "men"], null, "Scrub Tops"],
+  ])("%s → %s", (slug, tags, industry, type) => {
+    const r = classifyFashionBizProduct({ slug, tags, industry } as any)
+    expect(applyTitleFallbacks(r, "", []).productType).toBe(type)
+  })
+})

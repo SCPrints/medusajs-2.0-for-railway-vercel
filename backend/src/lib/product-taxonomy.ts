@@ -175,6 +175,10 @@ export const PRODUCT_TYPE_ALIASES: Record<string, string> = {
   // Shorts
   "shorts": "Shorts",
   "skorts": "Shorts", // JB's Wear (Podium sport skorts)
+  "skort": "Shorts",
+  // FashionBiz industry "Business Skirt" / "Functional Skirt", Biz Corporates tag "skirts".
+  "skirt": "Skirts",
+  "skirts": "Skirts",
   "short": "Shorts",
   "board short": "Shorts",
   "board shorts": "Shorts",
@@ -992,11 +996,18 @@ export function classifyFashionBizProduct(
   const rawTags = product.tags ?? []
 
   const sleeveDescriptor = /^(short|long|3\/4)\s+sleeve(s)?$/i
-  let productType: string | null = null
+  // `industry` names the garment ("Tunic", "Cardigan", "High Visibility Polo;Polo"; the plain
+  // value is listed last). Tags are looser: a cardigan is tagged "knitwear", a tunic "shirts".
+  let productType: string | null =
+    (product.industry ?? "")
+      .split(/[;,]/)
+      .reverse()
+      .map((s) => inferTypeFromTitle(s))
+      .find(Boolean) ?? null
   // A tag naming two garments ("shirts and polos") is a category, not the
   // garment: used only when no other tag names one.
   let mixedCategoryType: string | null = null
-  for (const t of rawTags) {
+  for (const t of productType ? [] : rawTags) {
     if (!t?.trim()) continue
     const key = t.trim().toLowerCase()
     // "Short Sleeve" is sleeve length; its "short" token would read as Shorts.
