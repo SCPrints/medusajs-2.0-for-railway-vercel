@@ -8,6 +8,7 @@ import {
   getBrandPresentation,
 } from "@modules/brands/data/brands"
 import LocalizedClientLink from "@modules/common/components/localized-client-link"
+import { optimisedLogoSrc } from "@modules/brands/lib/optimised-logo"
 
 
 export async function generateStaticParams() {
@@ -99,7 +100,7 @@ async function BrandsContent() {
                     {logoSrc ? (
                       // eslint-disable-next-line @next/next/no-img-element
                       <img
-                        src={logoSrc}
+                        src={optimisedLogoSrc(logoSrc)}
                         alt=""
                         style={presentation.logoFilterClass ? { filter: `${presentation.logoFilterClass} drop-shadow(0 1px 2px rgba(0,0,0,0.08))` } : { filter: "drop-shadow(0 1px 2px rgba(0,0,0,0.08))" }}
                         className={presentation.logoClass ?? DEFAULT_LOGO_CLASS}

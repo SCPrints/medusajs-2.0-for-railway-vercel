@@ -15,6 +15,8 @@ import {
 import type { GraphNode, GraphPayload } from "../../../types/graph"
 import { layoutOrbits, linkEndId, type Placed } from "../lib/orbit-layout"
 import { SPACE } from "../lib/style"
+import SafeImage from "@modules/common/components/safe-image"
+import { optimisedLogoSrc } from "@modules/brands/lib/optimised-logo"
 
 /**
  * The catalog as a solar system, in plain DOM. Positions come from
@@ -339,7 +341,8 @@ function Body({ placed: p, logo, isSelected, isHovered, dimClass, countryCode, o
           className="block h-full w-full overflow-hidden rounded-full border bg-[#1F2833] transition-[transform,border-color,box-shadow] duration-200 group-hover:scale-125"
           style={{ borderColor: isHovered ? SPACE.cyan : "rgba(197,198,199,0.5)", boxShadow: isHovered ? `0 0 ${r}px ${SPACE.cyan}` : undefined }}
         >
-          {node.thumbnail ? <img src={node.thumbnail} alt="" loading="lazy" decoding="async" className="h-full w-full object-cover" /> : null}
+          {/* Through the optimiser: these were 1280px supplier photos (~100 KB each, 120 per brand) shown at 38px. */}
+          {node.thumbnail ? <SafeImage src={node.thumbnail} alt="" width={96} height={96} quality={50} className="h-full w-full object-cover" /> : null}
         </span>
         <span className={`${LABEL} max-w-[calc(180px/var(--k))] truncate text-white! opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100`}>
           {node.label}
@@ -374,7 +377,7 @@ function Body({ placed: p, logo, isSelected, isHovered, dimClass, countryCode, o
           boxShadow: `0 0 ${lit ? r * 1.4 : r * 0.7}px ${lit ? r * 0.5 : r * 0.2}px rgba(69,162,158,${lit ? 0.6 : 0.35})`,
         }}
       >
-        {logo ? <img src={logo} alt="" className="h-[70%] w-[70%] object-contain" draggable={false} /> : <span className="text-[calc(10px/var(--k))] font-semibold text-[#0B0C10]">{node.label.slice(0, 2)}</span>}
+        {logo ? <img src={optimisedLogoSrc(logo)} alt="" className="h-[70%] w-[70%] object-contain" draggable={false} /> : <span className="text-[calc(10px/var(--k))] font-semibold text-[#0B0C10]">{node.label.slice(0, 2)}</span>}
       </span>
     )
   } else if (node.kind === "type") {

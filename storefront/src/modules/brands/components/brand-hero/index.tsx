@@ -2,6 +2,7 @@ import Image from "next/image"
 
 import LocalizedClientLink from "@modules/common/components/localized-client-link"
 import BrandHeroVideo from "./video"
+import { optimisedLogoSrc } from "../../lib/optimised-logo"
 
 type ChildBrand = {
   id: string
@@ -55,7 +56,7 @@ function LogoChip({
     >
       {/* eslint-disable-next-line @next/next/no-img-element */}
       <img
-        src={logoSrc}
+        src={optimisedLogoSrc(logoSrc)}
         alt={`${name} logo`}
         className="h-9 w-auto max-w-[180px] object-contain small:h-11"
         loading="eager"
