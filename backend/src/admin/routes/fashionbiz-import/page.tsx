@@ -15,6 +15,7 @@ import {
   toast,
 } from "@medusajs/ui"
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
+import { adminUrl } from "../../lib/sdk"
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -48,11 +49,6 @@ type ImportResult = {
 }
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
-
-const adminUrl = (path: string) => {
-  const base = (import.meta.env.VITE_BACKEND_URL ?? "").replace(/\/$/, "")
-  return `${base}${path.startsWith("/") ? path : `/${path}`}`
-}
 
 const PAGE_SIZES = [25, 50, 100] as const
 
@@ -255,6 +251,25 @@ const FashionBizImportPage = () => {
   const canPrev = offset > 0 && !loading
   const canNext = !loading && total > 0 && offset + products.length < total
 
+
+  const pager = (extra = "") => (
+    <div className={`flex items-center justify-between gap-4 px-6 py-4 ${extra}`}>
+      <Text size="small" className="text-ui-fg-muted">
+        Page {pageIndex + 1} of {pageCount}
+      </Text>
+      <div className="flex gap-2">
+        <Button variant="secondary" size="small" disabled={!canPrev}
+          onClick={() => setOffset(Math.max(0, offset - pageSize))}>
+          Previous
+        </Button>
+        <Button variant="secondary" size="small" disabled={!canNext}
+          onClick={() => setOffset(offset + pageSize)}>
+          Next
+        </Button>
+      </div>
+    </div>
+  )
+
   return (
     <div className="flex flex-col gap-6 p-8">
       {/* Header */}
@@ -398,22 +413,7 @@ const FashionBizImportPage = () => {
           </div>
         ) : (
           <>
-            {/* Pagination (top) */}
-            <div className="flex items-center justify-between gap-4 px-6 py-4 border-b border-ui-border-base">
-              <Text size="small" className="text-ui-fg-muted">
-                Page {pageIndex + 1} of {pageCount}
-              </Text>
-              <div className="flex gap-2">
-                <Button variant="secondary" size="small" disabled={!canPrev}
-                  onClick={() => setOffset(Math.max(0, offset - pageSize))}>
-                  Previous
-                </Button>
-                <Button variant="secondary" size="small" disabled={!canNext}
-                  onClick={() => setOffset(offset + pageSize)}>
-                  Next
-                </Button>
-              </div>
-            </div>
+            {pager("border-b border-ui-border-base")}
             <div className="overflow-x-auto px-6 py-2">
               <Table>
                 <Table.Header>
@@ -484,22 +484,7 @@ const FashionBizImportPage = () => {
               </Table>
             </div>
 
-            {/* Pagination */}
-            <div className="flex items-center justify-between gap-4 px-6 py-4">
-              <Text size="small" className="text-ui-fg-muted">
-                Page {pageIndex + 1} of {pageCount}
-              </Text>
-              <div className="flex gap-2">
-                <Button variant="secondary" size="small" disabled={!canPrev}
-                  onClick={() => setOffset(Math.max(0, offset - pageSize))}>
-                  Previous
-                </Button>
-                <Button variant="secondary" size="small" disabled={!canNext}
-                  onClick={() => setOffset(offset + pageSize)}>
-                  Next
-                </Button>
-              </div>
-            </div>
+            {pager()}
           </>
         )}
       </Container>

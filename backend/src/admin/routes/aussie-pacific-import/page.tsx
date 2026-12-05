@@ -12,6 +12,7 @@ import {
   toast,
 } from "@medusajs/ui"
 import { useCallback, useEffect, useMemo, useState } from "react"
+import { adminUrl } from "../../lib/sdk"
 
 type CatalogProduct = {
   style_code: string
@@ -29,11 +30,6 @@ type ImportResult = {
   imported: string[]
   skipped: string[]
   errors: Array<{ style_code: string; error: string }>
-}
-
-const adminUrl = (path: string) => {
-  const base = (import.meta.env.VITE_BACKEND_URL ?? "").replace(/\/$/, "")
-  return `${base}${path.startsWith("/") ? path : `/${path}`}`
 }
 
 const PAGE_SIZES = [25, 50, 100] as const

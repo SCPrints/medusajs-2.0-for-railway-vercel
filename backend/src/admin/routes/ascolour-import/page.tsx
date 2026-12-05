@@ -15,6 +15,7 @@ import {
   toast,
 } from "@medusajs/ui"
 import { useCallback, useEffect, useMemo, useState } from "react"
+import { adminUrl } from "../../lib/sdk"
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -34,11 +35,6 @@ type ImportResult = {
 }
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
-
-const adminUrl = (path: string) => {
-  const base = (import.meta.env.VITE_BACKEND_URL ?? "").replace(/\/$/, "")
-  return `${base}${path.startsWith("/") ? path : `/${path}`}`
-}
 
 const PAGE_SIZES = [25, 50, 100] as const
 

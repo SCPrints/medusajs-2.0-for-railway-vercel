@@ -1,4 +1,5 @@
 import { HelpTooltip } from "../../../components/reports/help-tooltip"
+import { fmtDate, fmtDateTime } from "./format"
 import {
   Badge,
   Button,
@@ -58,18 +59,6 @@ type SendResult = {
   display_id: number
   status: "queued" | "sending" | "done" | "error"
   error?: string
-}
-
-const fmtDate = (iso: string | null | undefined) => {
-  if (!iso) return "—"
-  const t = Date.parse(iso)
-  return Number.isFinite(t) ? new Date(t).toLocaleDateString() : "—"
-}
-
-const fmtDateTime = (iso: string | null | undefined) => {
-  if (!iso) return "—"
-  const t = Date.parse(iso)
-  return Number.isFinite(t) ? new Date(t).toLocaleString() : "—"
 }
 
 const itemsSummary = (items: OrderItem[]) =>

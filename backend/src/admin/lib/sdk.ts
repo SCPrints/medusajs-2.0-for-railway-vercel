@@ -7,3 +7,9 @@ export const sdk = new Medusa({
     type: "session",
   },
 })
+
+/** Absolute backend URL for a raw `fetch` (the SDK client resolves its own). */
+export const adminUrl = (path: string) => {
+  const base = (import.meta.env.VITE_BACKEND_URL ?? "").replace(/\/$/, "")
+  return `${base}${path.startsWith("/") ? path : `/${path}`}`
+}

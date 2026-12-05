@@ -1,4 +1,5 @@
 import { HelpTooltip } from "../../../components/reports/help-tooltip"
+import { fmtDate, fmtDateTime } from "./format"
 import { Badge, Button, Container, Heading, Text } from "@medusajs/ui"
 import { ArrowPath } from "@medusajs/icons"
 import { useCallback, useEffect, useState } from "react"
@@ -31,18 +32,6 @@ type SentOrder = PendingOrder & {
 type DropshipData = {
   pending: PendingOrder[]
   sent: SentOrder[]
-}
-
-const fmtDate = (iso: string | null | undefined) => {
-  if (!iso) return "—"
-  const t = Date.parse(iso)
-  return Number.isFinite(t) ? new Date(t).toLocaleDateString() : "—"
-}
-
-const fmtDateTime = (iso: string | null | undefined) => {
-  if (!iso) return "—"
-  const t = Date.parse(iso)
-  return Number.isFinite(t) ? new Date(t).toLocaleString() : "—"
 }
 
 const itemsSummary = (items: LineSummary[]) =>

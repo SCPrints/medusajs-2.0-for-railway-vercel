@@ -23,16 +23,11 @@ import {
 import {
   resolveBrandValues,
   resolveBrandIdForValue,
-  type BrandClient,
+  makeBrandClient,
 } from "../../../lib/spreadsheet-sync-brands"
 import { parseCsv, readCsvFile } from "../../../lib/csv-import"
-import { sdk } from "../../../lib/sdk"
+import { sdk, adminUrl } from "../../../lib/sdk"
 import { AppLink } from "../../../lib/nav"
-
-const adminFetchPath = (path: string) => {
-  const base = (import.meta.env.VITE_BACKEND_URL ?? "").replace(/\/$/, "")
-  return `${base}${path.startsWith("/") ? path : `/${path}`}`
-}
 
 const mergeVariantGarmentMetadata = (
   existing: Record<string, unknown> | undefined,
@@ -222,43 +217,26 @@ const SpreadsheetSyncUpdatePage = () => {
     !syncing
 
   const onSync = useCallback(async () => {
-    if (!rawCsvText) {
+    // The file is already parsed and the batch built (buildOutcome); don't redo it here.
+    if (!fileAnalysis || fileAnalysis.preview.validationErrors.length > 0) {
       return
     }
-
-    let parsed = parseCsv(rawCsvText)
-    parsed = applySpreadsheetHeaderAliases(parsed)
-    const pre = computeProductUpdatePreview(parsed)
-    if (pre.validationErrors.length > 0) {
-      return
-    }
-    const enabled = new Set(enabledList)
-    const {
-      updates: allToUpdate,
-      errors,
-      brandValueByProductId,
-    } = buildBatchUpdatesFromParsedCsv(parsed, {
-      enabledCsvKeys: enabled,
-    })
-    const vg = buildVariantGarmentDataByProductId(parsed, enabled)
-    if (errors.length > 0 || vg.errors.length > 0) {
+    if (buildOutcome.buildErrors.length > 0) {
       return
     }
     /**
      * Strip out products the staff unchecked in the preview list. Same semantics as the create
      * flow: skipped products are filtered out before the batch update call so no metadata,
-     * variants, or brand links change for them.
+     * variants, or brand links change for them. Copies, so the memo stays whole.
      */
-    const toUpdate = (allToUpdate as Array<Record<string, unknown> & { id?: string }>).filter(
-      (u) => !skippedProductIds.has(String(u.id ?? ""))
+    const keep = (id: string) => !skippedProductIds.has(id)
+    const toUpdate = (buildOutcome.updates as Array<Record<string, unknown> & { id?: string }>).filter(
+      (u) => keep(String(u.id ?? ""))
     )
-    /** Also drop variant garment work and brand updates for skipped products. */
-    for (const id of [...vg.byProduct.keys()]) {
-      if (skippedProductIds.has(id)) vg.byProduct.delete(id)
-    }
-    for (const id of [...brandValueByProductId.keys()]) {
-      if (skippedProductIds.has(id)) brandValueByProductId.delete(id)
-    }
+    const vg = { byProduct: new Map([...buildOutcome.variantGarmentByProduct].filter(([id]) => keep(id))) }
+    const brandValueByProductId = new Map(
+      [...buildOutcome.brandValueByProductId].filter(([id]) => keep(id))
+    )
     if (toUpdate.length === 0 && vg.byProduct.size === 0 && brandValueByProductId.size === 0) {
       return
     }
@@ -283,6 +261,22 @@ const SpreadsheetSyncUpdatePage = () => {
     const isRetryableBatchError = (e: unknown): boolean => {
       const msg = e instanceof Error ? e.message : String(e)
       return msg === "Failed to fetch" || msg === "Load failed" || msg.includes("NetworkError")
+    }
+
+    /** Up to 3 tries on a network blip, 2 s apart, logging each retry. */
+    const withRetry = async <T,>(label: string, fn: () => Promise<T>): Promise<T> => {
+      const maxAttempts = 3
+      for (let attempt = 1; ; attempt++) {
+        try {
+          return await fn()
+        } catch (e) {
+          if (!isRetryableBatchError(e) || attempt === maxAttempts) throw e
+          const msg = e instanceof Error ? e.message : String(e)
+          log.push(`${label} failed (${msg}). Retrying (${attempt}/${maxAttempts}) in 2s…`)
+          setSyncLog([...log])
+          await new Promise((r) => setTimeout(r, 2000))
+        }
+      }
     }
 
     /**
@@ -316,29 +310,9 @@ const SpreadsheetSyncUpdatePage = () => {
           batchIdx++
           log.push(`Batch ${batchIdx}/${batches.length}: updating ${chunk.length} product(s)...`)
 
-          const maxAttempts = 3
-          let resp: BatchProductResp | undefined
-          for (let attempt = 1; attempt <= maxAttempts; attempt++) {
-            try {
-              resp = (await sdk.admin.product.batch(
-                { update: chunk as never },
-                { fields: "id,handle,title" }
-              )) as BatchProductResp
-              break
-            } catch (e) {
-              if (!isRetryableBatchError(e) || attempt === maxAttempts) {
-                throw e
-              }
-              const msg = e instanceof Error ? e.message : String(e)
-              log.push(`  Request failed (${msg}). Retrying (${attempt}/${maxAttempts}) in 2s…`)
-              setSyncLog([...log])
-              await new Promise((r) => setTimeout(r, 2000))
-            }
-          }
-
-          if (!resp) {
-            throw new Error("Product batch returned no response after retries.")
-          }
+          const resp = (await withRetry("  Request", () =>
+            sdk.admin.product.batch({ update: chunk as never }, { fields: "id,handle,title" })
+          )) as BatchProductResp
 
           const updated = resp.updated ?? resp.products ?? []
           for (const p of updated) {
@@ -366,25 +340,10 @@ const SpreadsheetSyncUpdatePage = () => {
           vIdx++
           log.push(`  Variants ${vIdx}/${variantEntries.length}: product ${productId} (${skuMap.size} SKU row(s) in file)…`)
 
-          const maxAttempts = 3
           type RetrieveResp = { product?: { variants?: Array<{ id: string; sku?: string | null; metadata?: Record<string, unknown> }> } }
-          let retrieved: RetrieveResp | undefined
-          for (let attempt = 1; attempt <= maxAttempts; attempt++) {
-            try {
-              retrieved = (await sdk.admin.product.retrieve(productId, {
-                fields: "id,variants.id,variants.sku,variants.metadata",
-              })) as RetrieveResp
-              break
-            } catch (e) {
-              if (!isRetryableBatchError(e) || attempt === maxAttempts) {
-                throw e
-              }
-              const msg = e instanceof Error ? e.message : String(e)
-              log.push(`    Retrieve failed (${msg}). Retrying (${attempt}/${maxAttempts}) in 2s…`)
-              setSyncLog([...log])
-              await new Promise((r) => setTimeout(r, 2000))
-            }
-          }
+          const retrieved = (await withRetry("    Retrieve", () =>
+            sdk.admin.product.retrieve(productId, { fields: "id,variants.id,variants.sku,variants.metadata" })
+          )) as RetrieveResp
 
           const variants = retrieved?.product?.variants ?? []
           const batchUpdates: Array<{ id: string; metadata: Record<string, unknown> }> = []
@@ -413,24 +372,9 @@ const SpreadsheetSyncUpdatePage = () => {
             continue
           }
 
-          for (let attempt = 1; attempt <= maxAttempts; attempt++) {
-            try {
-              await sdk.admin.product.batchVariants(
-                productId,
-                { update: batchUpdates as never },
-                { fields: "id,sku" }
-              )
-              break
-            } catch (e) {
-              if (!isRetryableBatchError(e) || attempt === maxAttempts) {
-                throw e
-              }
-              const msg = e instanceof Error ? e.message : String(e)
-              log.push(`    batchVariants failed (${msg}). Retrying (${attempt}/${maxAttempts}) in 2s…`)
-              setSyncLog([...log])
-              await new Promise((r) => setTimeout(r, 2000))
-            }
-          }
+          await withRetry("    batchVariants", () =>
+            sdk.admin.product.batchVariants(productId, { update: batchUpdates as never }, { fields: "id,sku" })
+          )
 
           log.push(`    Updated garment metadata on ${batchUpdates.length} variant(s).`)
           setSyncLog([...log])
@@ -449,23 +393,7 @@ const SpreadsheetSyncUpdatePage = () => {
         }
         log.push(`Resolving ${distinctValues.length} product brand(s)…`)
         try {
-          const brandClient: BrandClient = {
-            list: ({ limit, offset }) =>
-              fetch(
-                adminFetchPath(`/admin/brands?limit=${limit ?? 200}&offset=${offset ?? 0}`),
-                { credentials: "include" }
-              ).then((r) => r.json()),
-            create: (body) =>
-              fetch(adminFetchPath("/admin/brands"), {
-                method: "POST",
-                credentials: "include",
-                headers: { "Content-Type": "application/json" },
-                body: JSON.stringify(body),
-              }).then(async (r) => {
-                if (!r.ok) throw new Error(`HTTP ${r.status}`)
-                return r.json()
-              }),
-          }
+          const brandClient = makeBrandClient(adminUrl)
           const resolution = await resolveBrandValues(brandClient, distinctValues)
           resolution.createdLog.forEach((m) => log.push(m))
           let okN = 0
@@ -477,7 +405,7 @@ const SpreadsheetSyncUpdatePage = () => {
               continue
             }
             try {
-              const r = await fetch(adminFetchPath(`/admin/products/${productId}/brand`), {
+              const r = await fetch(adminUrl(`/admin/products/${productId}/brand`), {
                 method: "POST",
                 credentials: "include",
                 headers: { "Content-Type": "application/json" },
@@ -505,7 +433,7 @@ const SpreadsheetSyncUpdatePage = () => {
         const ids = Array.from(updatedProductIds)
         log.push(`Running taxonomy backfill on ${ids.length} updated product(s)…`)
         try {
-          const r = await fetch(adminFetchPath("/admin/taxonomy-audit/backfill"), {
+          const r = await fetch(adminUrl("/admin/taxonomy-audit/backfill"), {
             method: "POST",
             credentials: "include",
             headers: { "Content-Type": "application/json" },
@@ -539,7 +467,7 @@ const SpreadsheetSyncUpdatePage = () => {
     } finally {
       setSyncing(false)
     }
-  }, [rawCsvText, enabledList, skippedProductIds])
+  }, [fileAnalysis, buildOutcome, skippedProductIds])
 
   return (
     <div className="flex flex-col gap-6 p-8">

@@ -14,6 +14,7 @@ import { useCallback, useEffect, useRef, useState } from "react"
 import { HelpTooltip } from "../../../../components/reports/help-tooltip"
 import { LookbookProductPicker } from "../../../../components/lookbook/product-picker"
 import { LOOKBOOK_INDUSTRY_TAGS, slugifyJob } from "../../../../../lib/lookbook-job-slug"
+import { readAsDataUrl } from "../../../../lib/read-file"
 
 type Item = {
   id: string
@@ -29,18 +30,6 @@ type Item = {
   is_published: boolean
   weight: number
 }
-
-const fileToDataUrl = (file: File): Promise<string> =>
-  new Promise((resolve, reject) => {
-    const r = new FileReader()
-    r.onload = () => {
-      const v = r.result
-      if (typeof v === "string") resolve(v)
-      else reject(new Error("FileReader returned non-string"))
-    }
-    r.onerror = reject
-    r.readAsDataURL(file)
-  })
 
 const PAGE_SIZE = 24
 
@@ -182,7 +171,7 @@ const LookbookPage = () => {
         weight: Number.isFinite(weight) ? weight : 0,
       }
       if (form.file) {
-        const dataUrl = await fileToDataUrl(form.file)
+        const dataUrl = await readAsDataUrl(form.file)
         payload.image_data_base64 = dataUrl
         payload.image_filename = form.file.name
         payload.image_mime_type = form.file.type

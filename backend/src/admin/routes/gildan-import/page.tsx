@@ -12,6 +12,8 @@ import {
 } from "@medusajs/ui"
 import { useCallback, useMemo, useRef, useState } from "react"
 import { HelpTooltip } from "../../components/reports/help-tooltip"
+import { adminUrl } from "../../lib/sdk"
+import { readAsDataUrl } from "../../lib/read-file"
 
 type ImportResponse = {
   ok: boolean
@@ -33,22 +35,11 @@ type ImportResponse = {
   error?: string
 }
 
-const adminUrl = (path: string) => {
-  const base = (import.meta.env.VITE_BACKEND_URL ?? "").replace(/\/$/, "")
-  return `${base}${path.startsWith("/") ? path : `/${path}`}`
+const readFileAsBase64 = async (file: File): Promise<string> => {
+  const dataUrl = await readAsDataUrl(file)
+  const idx = dataUrl.indexOf(",")
+  return idx >= 0 ? dataUrl.slice(idx + 1) : dataUrl
 }
-
-const readFileAsBase64 = (file: File): Promise<string> =>
-  new Promise((resolve, reject) => {
-    const reader = new FileReader()
-    reader.onerror = () => reject(reader.error ?? new Error("read failed"))
-    reader.onload = () => {
-      const dataUrl = reader.result as string
-      const idx = dataUrl.indexOf(",")
-      resolve(idx >= 0 ? dataUrl.slice(idx + 1) : dataUrl)
-    }
-    reader.readAsDataURL(file)
-  })
 
 const GildanImportPage = () => {
   const [file, setFile] = useState<File | null>(null)

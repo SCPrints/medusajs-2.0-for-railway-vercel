@@ -37,7 +37,7 @@ import {
 import {
   resolveBrandValues,
   resolveBrandIdForValue,
-  type BrandClient,
+  makeBrandClient,
 } from "../../../lib/spreadsheet-sync-brands"
 import {
   groupRowsByProduct,
@@ -46,13 +46,8 @@ import {
 } from "../../../lib/spreadsheet-sync-preview"
 import type { TierMoneyMinor } from "../../../lib/spreadsheet-money"
 import { parseCsv, readCsvFile } from "../../../lib/csv-import"
-import { sdk } from "../../../lib/sdk"
+import { sdk, adminUrl } from "../../../lib/sdk"
 import { AppLink } from "../../../lib/nav"
-
-const adminFetchPath = (path: string) => {
-  const base = (import.meta.env.VITE_BACKEND_URL ?? "").replace(/\/$/, "")
-  return `${base}${path.startsWith("/") ? path : `/${path}`}`
-}
 
 type TierApplyResult = { variant_id: string; ok: boolean; message?: string }
 type TierViolation = {
@@ -289,15 +284,8 @@ const SpreadsheetSyncPage = () => {
     !syncing
 
   const onSync = useCallback(async () => {
-    if (!rawCsvText) {
-      return
-    }
-
-    const rawParsed = parseCsv(rawCsvText)
-    const { readyParsed: toSync } = normalizeSpreadsheetForImport(rawParsed, {
-      defaultShippingProfileId,
-      format: importFormat,
-    })
+    // Already parsed + normalised by the `normalized` memo; don't redo it here.
+    const toSync = readyParsed
     if (!toSync) {
       return
     }
@@ -468,23 +456,7 @@ const SpreadsheetSyncPage = () => {
       if (includedBrandValues.length) {
         log.push(`Resolving ${includedBrandValues.length} product brand(s)…`)
         try {
-          const brandClient: BrandClient = {
-            list: ({ limit, offset }) =>
-              fetch(
-                adminFetchPath(`/admin/brands?limit=${limit ?? 200}&offset=${offset ?? 0}`),
-                { credentials: "include" }
-              ).then((r) => r.json()),
-            create: (body) =>
-              fetch(adminFetchPath("/admin/brands"), {
-                method: "POST",
-                credentials: "include",
-                headers: { "Content-Type": "application/json" },
-                body: JSON.stringify(body),
-              }).then(async (r) => {
-                if (!r.ok) throw new Error(`HTTP ${r.status}`)
-                return r.json()
-              }),
-          }
+          const brandClient = makeBrandClient(adminUrl)
           brandResolution = await resolveBrandValues(brandClient, includedBrandValues)
           brandResolution.createdLog.forEach((m) => log.push(m))
           log.push(
@@ -560,7 +532,7 @@ const SpreadsheetSyncPage = () => {
       if (createdProductIds.length) {
         log.push(`Running taxonomy backfill on ${createdProductIds.length} new product(s)…`)
         try {
-          const r = await fetch(adminFetchPath("/admin/taxonomy-audit/backfill"), {
+          const r = await fetch(adminUrl("/admin/taxonomy-audit/backfill"), {
             method: "POST",
             credentials: "include",
             headers: { "Content-Type": "application/json" },
@@ -593,7 +565,7 @@ const SpreadsheetSyncPage = () => {
         for (const { product_id, brand_id } of brandLinkPayload) {
           try {
             const r = await fetch(
-              adminFetchPath(`/admin/products/${product_id}/brand`),
+              adminUrl(`/admin/products/${product_id}/brand`),
               {
                 method: "POST",
                 credentials: "include",
@@ -619,7 +591,7 @@ const SpreadsheetSyncPage = () => {
         let tc = 0
         for (const tchunk of tierChunks) {
           tc++
-          const res = await fetch(adminFetchPath("/admin/spreadsheet-sync/apply-variant-tier-prices"), {
+          const res = await fetch(adminUrl("/admin/spreadsheet-sync/apply-variant-tier-prices"), {
             method: "POST",
             credentials: "include",
             headers: { "Content-Type": "application/json" },
@@ -687,12 +659,10 @@ const SpreadsheetSyncPage = () => {
       setSyncing(false)
     }
   }, [
-    rawCsvText,
-    defaultShippingProfileId,
+    readyParsed,
     defaultCollectionId,
     newCollectionTitle,
     newCollectionHandle,
-    importFormat,
     skippedHandles,
     forceBelowCost,
   ])

@@ -1,4 +1,5 @@
 import { HelpTooltip } from "../../../components/reports/help-tooltip"
+import { fmtDate, fmtDateTime } from "./format"
 import {
   Badge,
   Button,
@@ -74,18 +75,6 @@ type SendResult = {
 }
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
-
-const fmtDate = (iso: string | null | undefined) => {
-  if (!iso) return "—"
-  const t = Date.parse(iso)
-  return Number.isFinite(t) ? new Date(t).toLocaleDateString() : "—"
-}
-
-const fmtDateTime = (iso: string | null | undefined) => {
-  if (!iso) return "—"
-  const t = Date.parse(iso)
-  return Number.isFinite(t) ? new Date(t).toLocaleString() : "—"
-}
 
 /**
  * Flag an order as fulfilled from our own stock (or undo it). Keeps orders we

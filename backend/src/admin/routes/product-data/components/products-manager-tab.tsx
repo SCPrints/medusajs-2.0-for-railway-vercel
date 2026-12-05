@@ -201,6 +201,25 @@ const ACTION_LABELS: Record<BulkActionKey, string> = {
 
 /* ─────────────── component ─────────────── */
 
+/** One run of the bulk route; throws with the status and body on failure. */
+async function postBulk(
+  productIds: string[],
+  action: string,
+  payload: Record<string, unknown>
+): Promise<BulkResult> {
+  const res = await fetch("/admin/products-manager/bulk", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    credentials: "include",
+    body: JSON.stringify({ product_ids: productIds, action, payload }),
+  })
+  if (!res.ok) {
+    const text = await res.text().catch(() => "")
+    throw new Error(`HTTP ${res.status}: ${text.slice(0, 200)}`)
+  }
+  return (await res.json()) as BulkResult
+}
+
 const ProductsManagerTab = () => {
   const prompt = usePrompt()
 
@@ -529,21 +548,7 @@ const ProductsManagerTab = () => {
       }
       setLastBulk({ action: key, payload })
       try {
-        const res = await fetch("/admin/products-manager/bulk", {
-          method: "POST",
-          headers: { "content-type": "application/json" },
-          credentials: "include",
-          body: JSON.stringify({
-            product_ids: ids,
-            action: key,
-            payload,
-          }),
-        })
-        if (!res.ok) {
-          const text = await res.text().catch(() => "")
-          throw new Error(`HTTP ${res.status}: ${text.slice(0, 200)}`)
-        }
-        const data = (await res.json()) as BulkResult
+        const data = await postBulk(ids, key, payload)
         const okCount = data.succeeded.length
         const failCount = data.failed.length
         if (failCount === 0) {
@@ -577,20 +582,8 @@ const ProductsManagerTab = () => {
       patch(status)
       setSavingIds((prev) => new Set(prev).add(id))
       try {
-        const res = await fetch("/admin/products-manager/bulk", {
-          method: "POST",
-          headers: { "content-type": "application/json" },
-          credentials: "include",
-          body: JSON.stringify({
-            product_ids: [id],
-            action: "change_status",
-            payload: { status },
-          }),
-        })
-        const data = res.ok ? ((await res.json()) as BulkResult) : null
-        if (!data || data.failed.length) {
-          throw new Error(data?.failed[0]?.error ?? `HTTP ${res.status}`)
-        }
+        const data = await postBulk([id], "change_status", { status })
+        if (data.failed.length) throw new Error(data.failed[0].error)
       } catch (err: any) {
         patch(before)
         toast.error(`Couldn't update that product: ${err?.message ?? err}`)
@@ -622,21 +615,7 @@ const ProductsManagerTab = () => {
     // (a stale non-delete action must not be re-applied to the failed rows).
     setLastBulk({ action: "delete", payload: {} })
     try {
-      const res = await fetch("/admin/products-manager/bulk", {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        credentials: "include",
-        body: JSON.stringify({
-          product_ids: ids,
-          action: "delete",
-          payload: {},
-        }),
-      })
-      if (!res.ok) {
-        const text = await res.text().catch(() => "")
-        throw new Error(`HTTP ${res.status}: ${text.slice(0, 200)}`)
-      }
-      const data = (await res.json()) as BulkResult
+      const data = await postBulk(ids, "delete", {})
       setBulkResult(data)
       if (data.failed.length === 0) {
         toast.success(`Deleted ${data.succeeded.length} product(s).`)
@@ -709,17 +688,7 @@ const ProductsManagerTab = () => {
       const ids = bulkResult.failed.map((f) => f.id)
       if (ids.length === 0) return
       try {
-        const res = await fetch("/admin/products-manager/bulk", {
-          method: "POST",
-          headers: { "content-type": "application/json" },
-          credentials: "include",
-          body: JSON.stringify({ product_ids: ids, action, payload }),
-        })
-        if (!res.ok) {
-          const text = await res.text().catch(() => "")
-          throw new Error(`HTTP ${res.status}: ${text.slice(0, 200)}`)
-        }
-        const data = (await res.json()) as BulkResult
+        const data = await postBulk(ids, action, payload)
         setBulkResult(data)
         if (data.failed.length === 0) {
           toast.success(`Retry succeeded for ${data.succeeded.length}.`)

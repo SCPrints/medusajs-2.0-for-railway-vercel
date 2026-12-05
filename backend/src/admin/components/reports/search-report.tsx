@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react
 import { HelpTooltip, type HelpContent } from "./help-tooltip"
 import { PALETTE } from "../../lib/reports/palette"
 import { pctTrend, type Trend } from "../../lib/reports/trend"
+import { adminUrl } from "../../lib/sdk"
 
 export type GscRow = {
   key: string
@@ -36,11 +37,6 @@ export type SeoSummary = {
 
 type Envelope = { status: SeoSummary["status"]; summary: SeoSummary | null }
 
-const adminFetchPath = (path: string) => {
-  const base = (import.meta.env.VITE_BACKEND_URL ?? "").replace(/\/$/, "")
-  return `${base}${path.startsWith("/") ? path : `/${path}`}`
-}
-
 /** The cached Search Console + page-speed summary (daily cron, or Refresh now). */
 export const useSeoSummary = () => {
   const [envelope, setEnvelope] = useState<Envelope | null>(null)
@@ -51,7 +47,7 @@ export const useSeoSummary = () => {
   const request = useCallback(async (path: string, init?: RequestInit) => {
     setError(null)
     try {
-      const res = await fetch(adminFetchPath(path), { credentials: "include", ...init })
+      const res = await fetch(adminUrl(path), { credentials: "include", ...init })
       if (!res.ok) throw new Error(`HTTP ${res.status} ${await res.text()}`)
       setEnvelope((await res.json()) as Envelope)
     } catch (err: any) {

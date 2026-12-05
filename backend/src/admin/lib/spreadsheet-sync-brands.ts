@@ -12,6 +12,7 @@
  */
 
 import { brandValueKey, slugifyBrandHandle } from "../../lib/brand-handle"
+import { fetchAllPaginated } from "./csv-export"
 
 export type BrandRecord = {
   id: string
@@ -32,17 +33,26 @@ export type BrandClient = {
   }): Promise<{ brand: BrandRecord }>
 }
 
-async function fetchAllBrands(client: BrandClient): Promise<BrandRecord[]> {
-  const PAGE = 200
-  const all: BrandRecord[] = []
-  let offset = 0
-  while (true) {
-    const resp = await client.list({ limit: PAGE, offset })
-    all.push(...resp.brands)
-    offset += resp.brands.length
-    if (resp.brands.length < PAGE || offset >= resp.count) break
-  }
-  return all
+/** The real client over the admin `/admin/brands` routes. `url` is `adminUrl` (kept a parameter so this file stays SDK-free for its tests). */
+export const makeBrandClient = (url: (path: string) => string): BrandClient => ({
+  list: ({ limit, offset }) =>
+    fetch(url(`/admin/brands?limit=${limit ?? 200}&offset=${offset ?? 0}`), {
+      credentials: "include",
+    }).then((r) => r.json()),
+  create: (body) =>
+    fetch(url("/admin/brands"), {
+      method: "POST",
+      credentials: "include",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+    }).then(async (r) => {
+      if (!r.ok) throw new Error(`HTTP ${r.status}`)
+      return r.json()
+    }),
+})
+
+function fetchAllBrands(client: BrandClient): Promise<BrandRecord[]> {
+  return fetchAllPaginated((q: { limit: number; offset: number }) => client.list(q), "brands", {}, 200)
 }
 
 export type BrandResolution = {

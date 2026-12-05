@@ -12,6 +12,7 @@ import { useCallback, useEffect, useRef, useState } from "react"
 
 import { HelpTooltip } from "../../../components/reports/help-tooltip"
 import { withWidgetBoundary } from "../../../components/widget-error-boundary"
+import { readAsDataUrl } from "../../../lib/read-file"
 
 type ProductionPhoto = {
   id: string
@@ -24,18 +25,6 @@ type ProductionPhoto = {
 }
 
 const MAX_FILE_BYTES = 8 * 1024 * 1024
-
-const fileToBase64 = (file: File): Promise<string> =>
-  new Promise((resolve, reject) => {
-    const reader = new FileReader()
-    reader.onload = () => {
-      const result = reader.result
-      if (typeof result === "string") resolve(result)
-      else reject(new Error("FileReader returned non-string result"))
-    }
-    reader.onerror = reject
-    reader.readAsDataURL(file)
-  })
 
 const MAX_EDGE_PX = 2000
 
@@ -109,7 +98,7 @@ const OrderProductionPhotosWidget = ({
         toast.error("Photo exceeds 8 MB limit")
         return
       }
-      const dataUrl = await fileToBase64(file)
+      const dataUrl = await readAsDataUrl(file)
       const res = await fetch(`/admin/orders/${orderId}/production-photos`, {
         method: "POST",
         credentials: "include",

@@ -5,6 +5,8 @@
  * Kept SDK-agnostic via a minimal interface so the resolution logic stays unit-testable.
  */
 
+import { fetchAllPaginated } from "./csv-export"
+
 export type CategoryRecord = {
   id: string
   name: string
@@ -44,23 +46,14 @@ export function categoryPathKey(segments: string[]): string {
 }
 
 /** Pull every category from Medusa, paging through `list`. Stops once `count` is exhausted. */
-async function fetchAllCategories(client: CategoryClient): Promise<CategoryRecord[]> {
-  const PAGE = 200
-  const all: CategoryRecord[] = []
-  let offset = 0
-  while (true) {
-    const resp = await client.list({
-      limit: PAGE,
-      offset,
-      fields: "id,name,handle,parent_category_id",
-    })
-    all.push(...resp.product_categories)
-    offset += resp.product_categories.length
-    if (resp.product_categories.length < PAGE || offset >= resp.count) {
-      break
-    }
-  }
-  return all
+function fetchAllCategories(client: CategoryClient): Promise<CategoryRecord[]> {
+  return fetchAllPaginated(
+    (q: { limit: number; offset: number }) =>
+      client.list({ ...q, fields: "id,name,handle,parent_category_id" }),
+    "product_categories",
+    {},
+    200
+  )
 }
 
 type ResolveCategoryPathsResult = {

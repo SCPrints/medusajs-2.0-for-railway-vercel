@@ -6,6 +6,68 @@ import { useCallback, useEffect, useRef, useState } from "react"
 
 import { HelpTooltip } from "../../../components/reports/help-tooltip"
 import type { RevisedProof } from "../../../../api/admin/orders/[id]/revised-proof/route"
+import { readAsDataUrl } from "../../../lib/read-file"
+
+/**
+ * Draft + save state for one per-side text field: POSTs
+ * `{ line_item_id, side, [field]: value }` and flashes "saved" for 2.5 s.
+ * The draft re-syncs when the persisted value changes (e.g. after a reload).
+ */
+function useSavedField(
+  persisted: string,
+  path: string,
+  lineItemId: string,
+  side: string,
+  field: string,
+  onSaved: (value: string) => void
+) {
+  const [draft, setDraft] = useState<string>(persisted)
+  const [saving, setSaving] = useState(false)
+  const [saved, setSaved] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+
+  useEffect(() => {
+    setDraft(persisted)
+  }, [persisted])
+
+  const save = useCallback(async () => {
+    const next = draft.trim()
+    setSaving(true)
+    setError(null)
+    setSaved(false)
+    try {
+      const res = await fetch(path, {
+        method: "POST",
+        credentials: "include",
+        headers: { "Content-Type": "application/json", Accept: "application/json" },
+        body: JSON.stringify({ line_item_id: lineItemId, side, [field]: next }),
+      })
+      const body = await res.json().catch(() => ({}))
+      if (!res.ok) throw new Error(body?.error ?? `HTTP ${res.status}`)
+      onSaved(next)
+      setSaved(true)
+      setTimeout(() => setSaved(false), 2500)
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Save failed")
+    } finally {
+      setSaving(false)
+    }
+  }, [draft, path, lineItemId, side, field, onSaved])
+
+  return { draft, setDraft, saving, saved, error, save }
+}
+
+/** Hands a blob to the browser's native Save dialog. */
+function saveBlob(blob: Blob, fileName: string) {
+  const objectUrl = URL.createObjectURL(blob)
+  const a = document.createElement("a")
+  a.href = objectUrl
+  a.download = fileName
+  document.body.appendChild(a)
+  a.click()
+  document.body.removeChild(a)
+  setTimeout(() => URL.revokeObjectURL(objectUrl), 10_000)
+}
 
 /** Fetches a cross-origin URL as a blob and triggers a native Save dialog. */
 function triggerBlobDownload(url: string, fileName: string): Promise<void> {
@@ -14,16 +76,7 @@ function triggerBlobDownload(url: string, fileName: string): Promise<void> {
       if (!r.ok) throw new Error(`HTTP ${r.status}`)
       return r.blob()
     })
-    .then((blob) => {
-      const objectUrl = URL.createObjectURL(blob)
-      const a = document.createElement("a")
-      a.href = objectUrl
-      a.download = fileName
-      document.body.appendChild(a)
-      a.click()
-      document.body.removeChild(a)
-      setTimeout(() => URL.revokeObjectURL(objectUrl), 10_000)
-    })
+    .then((blob) => saveBlob(blob, fileName))
 }
 
 function DownloadLink({
@@ -128,14 +181,6 @@ const BARE_LINE_SIDES = [
   { side: "right_sleeve", label: "Right sleeve" },
 ]
 const MAX_MOCKUP_BYTES = 8 * 1024 * 1024 // revised-proof route's limit
-
-const readAsDataUrl = (file: File) =>
-  new Promise<string>((resolve, reject) => {
-    const reader = new FileReader()
-    reader.onload = () => resolve(String(reader.result))
-    reader.onerror = () => reject(new Error("Couldn't read the file"))
-    reader.readAsDataURL(file)
-  })
 
 /**
  * Lines with no customizerDesign (customer-supplied garments, service lines)
@@ -520,75 +565,26 @@ const SideProofCard = ({
 
   // Studio note (per side) — shown to the customer under this mockup on the
   // approval page. Persisted independently of revised proofs.
-  const [noteDraft, setNoteDraft] = useState<string>(studioNote)
-  const [noteSaving, setNoteSaving] = useState(false)
-  const [noteSaved, setNoteSaved] = useState(false)
-  const [noteError, setNoteError] = useState<string | null>(null)
-
-  // Re-sync the draft if the persisted note changes (e.g. after a reload).
-  useEffect(() => {
-    setNoteDraft(studioNote)
-  }, [studioNote])
-
-  const handleSaveNote = useCallback(async () => {
-    const next = noteDraft.trim()
-    setNoteSaving(true)
-    setNoteError(null)
-    setNoteSaved(false)
-    try {
-      const res = await fetch(adminMockupNotePath(orderId), {
-        method: "POST",
-        credentials: "include",
-        headers: { "Content-Type": "application/json", Accept: "application/json" },
-        body: JSON.stringify({ line_item_id: lineItemId, side: art.side, note: next }),
-      })
-      const body = await res.json().catch(() => ({}))
-      if (!res.ok) throw new Error(body?.error ?? `HTTP ${res.status}`)
-      onStudioNoteSaved(next)
-      setNoteSaved(true)
-      setTimeout(() => setNoteSaved(false), 2500)
-    } catch (err) {
-      setNoteError(err instanceof Error ? err.message : "Save failed")
-    } finally {
-      setNoteSaving(false)
-    }
-  }, [noteDraft, orderId, lineItemId, art.side, onStudioNoteSaved])
+  const {
+    draft: noteDraft,
+    setDraft: setNoteDraft,
+    saving: noteSaving,
+    saved: noteSaved,
+    error: noteError,
+    save: handleSaveNote,
+  } = useSavedField(studioNote, adminMockupNotePath(orderId), lineItemId, art.side, "note", onStudioNoteSaved)
 
   // Print dimension (per side) — overrides the order-time print-size band on
   // BOTH the Mockup PDF and the customer approval page. Free text so it can
   // hold a measured size ("8.75×3.5cm") or a format note ("A3 format").
-  const [dimDraft, setDimDraft] = useState<string>(printDimension)
-  const [dimSaving, setDimSaving] = useState(false)
-  const [dimSaved, setDimSaved] = useState(false)
-  const [dimError, setDimError] = useState<string | null>(null)
-
-  useEffect(() => {
-    setDimDraft(printDimension)
-  }, [printDimension])
-
-  const handleSaveDimension = useCallback(async () => {
-    const next = dimDraft.trim()
-    setDimSaving(true)
-    setDimError(null)
-    setDimSaved(false)
-    try {
-      const res = await fetch(adminPrintDimensionPath(orderId), {
-        method: "POST",
-        credentials: "include",
-        headers: { "Content-Type": "application/json", Accept: "application/json" },
-        body: JSON.stringify({ line_item_id: lineItemId, side: art.side, dimension: next }),
-      })
-      const body = await res.json().catch(() => ({}))
-      if (!res.ok) throw new Error(body?.error ?? `HTTP ${res.status}`)
-      onPrintDimensionSaved(next)
-      setDimSaved(true)
-      setTimeout(() => setDimSaved(false), 2500)
-    } catch (err) {
-      setDimError(err instanceof Error ? err.message : "Save failed")
-    } finally {
-      setDimSaving(false)
-    }
-  }, [dimDraft, orderId, lineItemId, art.side, onPrintDimensionSaved])
+  const {
+    draft: dimDraft,
+    setDraft: setDimDraft,
+    saving: dimSaving,
+    saved: dimSaved,
+    error: dimError,
+    save: handleSaveDimension,
+  } = useSavedField(printDimension, adminPrintDimensionPath(orderId), lineItemId, art.side, "dimension", onPrintDimensionSaved)
 
   // Default to latest proof, or "original"
   const [selected, setSelected] = useState<string>(
@@ -1177,15 +1173,7 @@ const OrderCustomizerDownloadsWidget = ({ data }: DetailWidgetProps<AdminOrder>)
         const body = await res.json().catch(() => ({})) as { message?: string }
         throw new Error(body?.message || `HTTP ${res.status}`)
       }
-      const blob = await res.blob()
-      const url = URL.createObjectURL(blob)
-      const a = document.createElement("a")
-      a.href = url
-      a.download = `artwork-approval-${data?.display_id ?? orderId}.pdf`
-      document.body.appendChild(a)
-      a.click()
-      document.body.removeChild(a)
-      setTimeout(() => URL.revokeObjectURL(url), 5000)
+      saveBlob(await res.blob(), `artwork-approval-${data?.display_id ?? orderId}.pdf`)
     } catch (e) {
       setPdfError(e instanceof Error ? e.message : "Failed to generate PDF")
     } finally {

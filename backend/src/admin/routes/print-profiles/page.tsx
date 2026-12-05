@@ -21,6 +21,7 @@ import {
   areaSummary,
   type Area,
 } from "../../components/print-profile/area-editor"
+import { slugifyBundleHandle } from "../../lib/bundle-handle"
 
 type Profile = {
   id: string
@@ -37,13 +38,6 @@ type Draft = {
   description: string
   areas: Area[]
 }
-
-const slugify = (s: string) =>
-  s
-    .toLowerCase()
-    .trim()
-    .replace(/[^a-z0-9]+/g, "-")
-    .replace(/^-+|-+$/g, "")
 
 const BLANK_DRAFT: Draft = { name: "", handle: "", description: "", areas: [] }
 
@@ -86,7 +80,7 @@ const ProfileDrawer = ({
 
   useEffect(() => {
     if (!edit && draft.name && !draft.handle) {
-      setDraft((d) => ({ ...d, handle: slugify(d.name) }))
+      setDraft((d) => ({ ...d, handle: slugifyBundleHandle(d.name) }))
     }
   }, [draft.name, draft.handle, edit])
 

@@ -7,6 +7,8 @@
  * Kept SDK-agnostic via a minimal interface so the resolution logic stays unit-testable.
  */
 
+import { fetchAllPaginated } from "./csv-export"
+
 export type TagRecord = {
   id: string
   value: string
@@ -28,19 +30,13 @@ export function tagValueKey(value: string): string {
 }
 
 /** Pull every product tag from Medusa, paging through `list`. */
-async function fetchAllTags(client: TagClient): Promise<TagRecord[]> {
-  const PAGE = 200
-  const all: TagRecord[] = []
-  let offset = 0
-  while (true) {
-    const resp = await client.list({ limit: PAGE, offset, fields: "id,value" })
-    all.push(...resp.product_tags)
-    offset += resp.product_tags.length
-    if (resp.product_tags.length < PAGE || offset >= resp.count) {
-      break
-    }
-  }
-  return all
+function fetchAllTags(client: TagClient): Promise<TagRecord[]> {
+  return fetchAllPaginated(
+    (q: { limit: number; offset: number }) => client.list({ ...q, fields: "id,value" }),
+    "product_tags",
+    {},
+    200
+  )
 }
 
 /**

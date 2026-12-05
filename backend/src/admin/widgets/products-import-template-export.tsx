@@ -1,6 +1,6 @@
 import { defineWidgetConfig } from "@medusajs/admin-sdk"
 import { Button, Container, Text } from "@medusajs/ui"
-import { Component, type ReactNode, useCallback, useState } from "react"
+import { useCallback, useState } from "react"
 
 import { buildCsv, downloadCsv, fetchAllPaginated } from "../lib/csv-export"
 import {
@@ -9,50 +9,15 @@ import {
   PRODUCT_IMPORT_EXPORT_LIST_FIELDS,
 } from "../lib/product-import-template-csv"
 import { sdk } from "../lib/sdk"
+import { withWidgetBoundary } from "../components/widget-error-boundary"
 
-const todayStamp = (): string => {
-  const d = new Date()
-  const y = d.getFullYear()
-  const m = String(d.getMonth() + 1).padStart(2, "0")
-  const day = String(d.getDate()).padStart(2, "0")
-  return `${y}-${m}-${day}`
-}
+const todayStamp = (): string => new Date().toLocaleDateString("en-CA") // YYYY-MM-DD, local date
 
 type ProductListQuery = {
   limit: number
   offset: number
   fields: string
   order: string
-}
-
-/** Prevent a widget render failure from blanking the core Products table (Medusa mounts list widgets above the table). */
-class ProductsImportTemplateExportBoundary extends Component<
-  { children: ReactNode },
-  { error: Error | null }
-> {
-  state: { error: Error | null } = { error: null }
-
-  static getDerivedStateFromError(error: Error) {
-    return { error }
-  }
-
-  render() {
-    if (this.state.error) {
-      return (
-        <Container className="mt-4 divide-y p-0">
-          <div className="px-6 py-4">
-            <Text size="small" weight="plus" className="text-ui-fg-error">
-              Export widget error
-            </Text>
-            <Text size="small" className="mt-1 text-ui-fg-muted">
-              {this.state.error.message}
-            </Text>
-          </div>
-        </Container>
-      )
-    }
-    return this.props.children
-  }
 }
 
 const ProductsImportTemplateExportInner = () => {
@@ -137,18 +102,9 @@ const ProductsImportTemplateExportInner = () => {
   )
 }
 
-/** Medusa passes `data` for detail widgets; product list has no row context (`data` is undefined). */
-const ProductsImportTemplateExport = (props: { data?: unknown }) => {
-  void props.data
-  return (
-    <ProductsImportTemplateExportBoundary>
-      <ProductsImportTemplateExportInner />
-    </ProductsImportTemplateExportBoundary>
-  )
-}
-
 export const config = defineWidgetConfig({
   zone: "product.list.after",
 })
 
-export default ProductsImportTemplateExport
+// The boundary stops a render failure blanking the core Products table below it.
+export default withWidgetBoundary(ProductsImportTemplateExportInner, "products-import-template-export")

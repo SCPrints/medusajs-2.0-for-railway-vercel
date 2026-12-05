@@ -11,6 +11,7 @@ import {
   toast,
 } from "@medusajs/ui"
 import { useCallback, useEffect, useState } from "react"
+import { readAsDataUrl } from "../../../lib/read-file"
 
 export type OrganisationDesign = {
   id: string
@@ -32,22 +33,12 @@ type Upload = {
   data_base64: string
 }
 
-const readFileAsBase64 = (file: File): Promise<Upload> =>
-  new Promise((resolve, reject) => {
-    const reader = new FileReader()
-    reader.onload = () => {
-      const result = reader.result as string
-      // Strip the data: prefix; backend handles either form anyway.
-      const base64 = result.replace(/^data:[^;]+;base64,/, "")
-      resolve({
-        filename: file.name,
-        mime_type: file.type || "application/octet-stream",
-        data_base64: base64,
-      })
-    }
-    reader.onerror = () => reject(reader.error)
-    reader.readAsDataURL(file)
-  })
+const readFileAsBase64 = async (file: File): Promise<Upload> => ({
+  filename: file.name,
+  mime_type: file.type || "application/octet-stream",
+  // Strip the data: prefix; backend handles either form anyway.
+  data_base64: (await readAsDataUrl(file)).replace(/^data:[^;]+;base64,/, ""),
+})
 
 type EditorState = {
   open: boolean
