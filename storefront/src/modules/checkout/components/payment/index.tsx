@@ -148,9 +148,15 @@ const Payment = ({
       // up the new payment session on its own.
       if (needsPaymentInit) {
         await orThrow(
-          initiatePaymentSession(cart, {
-            provider_id: selectedPaymentMethod,
-          })
+          initiatePaymentSession(
+            {
+              id: cart.id,
+              payment_collection: cart.payment_collection && {
+                id: cart.payment_collection.id,
+              },
+            },
+            { provider_id: selectedPaymentMethod }
+          )
         )
 
         // For Stripe we early-return here so the user can fill in the

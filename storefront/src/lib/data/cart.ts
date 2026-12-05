@@ -1119,15 +1119,20 @@ function actionError(error: unknown): { error: string } {
   return { error: "Something went wrong. Please try again." }
 }
 
+/**
+ * Takes only the two ids the SDK reads. The whole cart (every line's design
+ * data) used to ride along as the action argument, and a big cart could pass
+ * the server-action body limit (413).
+ */
 export async function initiatePaymentSession(
-  cart: HttpTypes.StoreCart,
+  cart: { id: string; payment_collection?: { id: string } | null },
   data: {
     provider_id: string
     context?: Record<string, unknown>
   }
 ) {
   return sdk.store.payment
-    .initiatePaymentSession(cart, data, {}, await getAuthHeaders())
+    .initiatePaymentSession(cart as HttpTypes.StoreCart, data, {}, await getAuthHeaders())
     .then((resp) => {
       updateTag("cart")
       return resp
