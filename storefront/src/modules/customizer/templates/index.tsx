@@ -170,10 +170,8 @@ import { trimTransparentEdges } from "@modules/customizer/lib/trim-transparent"
 import {
   variantHasConfiguredPrice,
   getSizeOption,
-  getNonSizeOptions,
   uniqueSizesForVariant,
   variantBySizeForReference,
-  findVariantAfterOptionChange,
 } from "@modules/customizer/lib/variant-size-resolver"
 import { useProductOptionsOptional } from "@modules/products/context/product-options-context"
 import { useCustomizeModeOptional } from "@modules/products/context/customize-mode-context"
@@ -415,13 +413,6 @@ const fetchArtworkText = async (url: string): Promise<string> => {
     return await viaProxy.text()
   }
 }
-
-const ExpandCollapsePlus = () => (
-  <span className="relative h-5 w-5">
-    <span className="absolute inset-y-[31.75%] left-[48%] right-1/2 w-[1.5px] rounded-full bg-ui-fg-subtle transition-all duration-300 group-open:rotate-90" />
-    <span className="absolute inset-x-[31.75%] bottom-1/2 top-[48%] h-[1.5px] rounded-full bg-ui-fg-subtle transition-all duration-300 group-open:left-1/2 group-open:right-1/2 group-open:rotate-90" />
-  </span>
-)
 
 function HelpTip({ text }: { text: string }) {
   const [open, setOpen] = useState(false)
@@ -1271,7 +1262,7 @@ export default function CustomizerTemplate({
       const fallback = allowedSizesForCurrentSide[allowedSizesForCurrentSide.length - 1]
       if (fallback) setScpPrintSizeId(fallback)
     }
-  }, [allowedSizesForCurrentSide, scpPrintSizeId])
+  }, [allowedSizesForCurrentSide, scpPrintSizeId, setScpPrintSizeId])
   const pdpHasVariantOptions = (selectedProduct.variants?.length ?? 0) > 1
   /**
    * When the side only allows one size (hats → A6, short-sleeve sleeves → A6,
@@ -1576,21 +1567,6 @@ export default function CustomizerTemplate({
     return false
   }, [selectedProduct, selectedVariant, variantTintHexForRender])
 
-  const nonSizeOptions = useMemo(
-    () => (selectedProduct ? getNonSizeOptions(selectedProduct) : []),
-    [selectedProduct]
-  )
-
-  const handleNonSizeOptionChange = (optionId: string, value: string) => {
-    if (!selectedProduct || !selectedVariant) {
-      return
-    }
-    const next = findVariantAfterOptionChange(selectedProduct, selectedVariant, optionId, value)
-    if (next) {
-      setActiveVariantId(next.id)
-    }
-  }
-
   const currencyCode =
     (selectedVariant as any)?.calculated_price?.currency_code ??
     (selectedVariant as any)?.prices?.[0]?.currency_code ??
@@ -1611,19 +1587,6 @@ export default function CustomizerTemplate({
     () => (tierUnitCents != null ? [] : resolveVariantBulkPricingTiers(selectedVariant)),
     [selectedVariant, tierUnitCents]
   )
-
-  const productBrand = useMemo(() => {
-    const sub = selectedProduct?.subtitle
-    if (typeof sub === "string" && sub.trim()) {
-      return sub.trim()
-    }
-    const meta = selectedProduct?.metadata as Record<string, unknown> | undefined
-    const brand = meta?.brand
-    if (typeof brand === "string" && brand.trim()) {
-      return brand.trim()
-    }
-    return null
-  }, [selectedProduct])
 
   // Display-only artwork shrink so prints read at true size on the photo.
   // Applied as a Fabric viewport zoom (not a CSS scale on the layer) so the
@@ -2254,7 +2217,7 @@ export default function CustomizerTemplate({
     return () => {
       cancelled = true
     }
-  }, [editLineItemId, editingHydrated])
+  }, [editLineItemId, editingHydrated, setScpPrintSizeId])
 
   // Phase 2 design-group edit hydration. Runs once when ?edit_group=<id>
   // is on the URL. Finds every cart line in the group, materialises:
@@ -6027,7 +5990,7 @@ export default function CustomizerTemplate({
   const stableOnScpPrintSizeIdChange = useCallback((id: ScpPrintSizeId) => {
     setScpPrintSizeId(id)
     setScpPrintSizeChosen(true)
-  }, [])
+  }, [setScpPrintSizeId])
 
   // Lifted out of the bulkMode render branch (a conditional early-return where
   // hooks can't live) so the props handed to the memoised <BulkOrderGrid/> have
@@ -6609,7 +6572,7 @@ export default function CustomizerTemplate({
     // expands the section (and jumps the underlying wizard step so the full UI
     // inside renders).
     const AssemblyCollapsedHeader = ({
-      num,
+      num: _num,
       title,
       status,
       done,
