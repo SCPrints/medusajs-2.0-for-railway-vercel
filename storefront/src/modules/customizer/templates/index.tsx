@@ -200,11 +200,9 @@ import { confirmDialog } from "@modules/common/lib/confirm-dialog"
 import { FabricImage } from "fabric"
 
 const DESIGN_SIDES: GarmentSide[] = ["front", "back", "left_sleeve", "right_sleeve", "printed_tag"]
+const MAX_UPLOAD_SIZE = 8 * 1024 * 1024
 // Backend body cap is 32MB of base64 (~24MB file); leave headroom.
-const MAX_UPLOAD_SIZE = 20 * 1024 * 1024
-// A customer's vector drawing rides whole in the cart payload, and a big one
-// fails at add-to-cart, so their SVGs stay at the old limit.
-const CUSTOMER_MAX_SVG_SIZE = 8 * 1024 * 1024
+const STAFF_MAX_UPLOAD_SIZE = 20 * 1024 * 1024
 const SESSION_UPLOADS_KEY = "customizer_uploads_v1"
 /** "Try it on another garment" hands the design to the next product page. */
 const CARRY_DESIGN_KEY = "scp:carry-design"
@@ -3734,12 +3732,9 @@ export default function CustomizerTemplate({
       return
     }
 
-    // PNG/JPG take the backend's real ceiling for everyone: the canvas copy is
-    // shrunk to 2000px and the original goes straight to the backend for print
-    // (at 8MB a customer shrank her art to fit and it printed at ~50 dpi).
-    const staffMode = isQuoteMode || isPOSMode || isAdminProofMode
-    const maxUpload =
-      file.type === "image/svg+xml" && !staffMode ? CUSTOMER_MAX_SVG_SIZE : MAX_UPLOAD_SIZE
+    // Staff (quote / POS / proof) get the backend's real ceiling; customers
+    // keep 8MB so a phone doesn't choke on a huge canvas image.
+    const maxUpload = isQuoteMode || isPOSMode || isAdminProofMode ? STAFF_MAX_UPLOAD_SIZE : MAX_UPLOAD_SIZE
     if (file.size > maxUpload) {
       setUploadError(`File is too large. Maximum size is ${maxUpload / 1024 / 1024}MB.`)
       return
