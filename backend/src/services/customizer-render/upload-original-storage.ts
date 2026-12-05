@@ -3,7 +3,10 @@ import { ulid } from "ulid"
 
 import { getMinioConfig } from "./service"
 
-const MAX_BYTES = 8 * 1024 * 1024
+// Same ceiling as the Studio's upload cap (MAX_UPLOAD_SIZE in the storefront's
+// customizer template). At 8 MB here, staff files of 8-20 MB (allowed in the
+// Studio since 9 Nov 2026) got a 500 and were never archived for print.
+const MAX_BYTES = 20 * 1024 * 1024
 
 const MIME_TO_EXT: Record<string, string> = {
   "image/png": ".png",
