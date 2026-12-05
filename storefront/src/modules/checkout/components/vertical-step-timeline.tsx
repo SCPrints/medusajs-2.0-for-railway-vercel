@@ -1,7 +1,6 @@
 "use client"
 
 import { motion, useReducedMotion } from "framer-motion"
-import { useId } from "react"
 import { useInView } from "react-intersection-observer"
 
 import type { VerticalTimelineStep } from "@lib/util/checkout-progress"
@@ -10,35 +9,19 @@ type Props = {
   steps: VerticalTimelineStep[]
   /** Accessible name for the step list (e.g. "Checkout steps") */
   listAriaLabel: string
-  title?: string
-  caption?: string
 }
 
 export default function VerticalStepTimeline({
   steps,
   listAriaLabel,
-  title,
-  caption,
 }: Props) {
   const reducedMotionPref = useReducedMotion()
   const reducedMotion = reducedMotionPref ?? false
-  const captionId = useId()
   const { ref, inView } = useInView({ threshold: 0.25, triggerOnce: true })
 
   return (
     <div ref={ref} className="space-y-3">
-      {title ? (
-        <p className="text-xs font-semibold uppercase tracking-[0.16em] text-brand">
-          {title}
-        </p>
-      ) : null}
-      {caption ? (
-        <p id={captionId} className="text-xs text-ui-fg-subtle">
-          {caption}
-        </p>
-      ) : null}
       <ol
-        aria-describedby={caption ? captionId : undefined}
         aria-label={listAriaLabel}
         className="m-0 max-w-sm list-none space-y-0 p-0"
       >

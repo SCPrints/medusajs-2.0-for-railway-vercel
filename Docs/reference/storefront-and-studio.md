@@ -28,7 +28,7 @@ These routes exist but aren't linked from the main nav. Some are intentional lan
 | `[countryCode]/(main)/old-hero/` | Legacy hero — superseded by current home hero |
 | `[countryCode]/(main)/jungle-scene/`, `space-hero/` | Animation isolation tests |
 | `[countryCode]/(main)/block-hero/`, `city-hero/` | Three.js block/city hero A/B candidates (noindex) |
-| `[countryCode]/(main)/sandbox/` | **Animation Lab** — consolidated index of all 14 animation/dev routes grouped into 5 categories (Wordmark animations, Home hero candidates, Scenes & environments, UI labs, Personal). `noindex,nofollow`. Linked from the footer Quick Links as "Sandbox". |
+| `[countryCode]/(main)/sandbox/` | **Animation Lab** — consolidated index of all 14 animation/dev routes grouped into 5 categories (Wordmark animations, Home hero candidates, Scenes & environments, UI labs, Personal). `noindex,nofollow`. Not linked from the site (footer link removed 5 Dec 2026); open it by URL. |
 
 ## Explore — the space-themed catalog map (`/explore`)
 
@@ -96,6 +96,8 @@ The single source of truth for **what can be printed where, with which technique
 The customizer lives in one large file: [storefront/src/modules/customizer/templates/index.tsx](../../storefront/src/modules/customizer/templates/index.tsx) (~8400 lines). Understanding the two rendering modes and the wizard state machine is essential before editing it.
 
 ### Two rendering modes
+
+**`/customizer` is staff-only since 5 Dec 2026.** It renders the chromeless staff editor for the admin "Create revised proof", a quote's "Design in Studio", the POS till and team-store design links (`adminProof`, `quote_id`+`qsig`, `pos_session`). Any other visit (old bookmarks, the `?reorder=` / `?design=` fallbacks when a line has no handle) is redirected to `/products/<handle>` with the same params, where the Studio auto-opens. The old customer split-tabs layout (`PdpSplitTabs`) is deleted. Don't link customers to `/customizer`; link to a product or `/store`.
 
 | Mode | Trigger | Layout |
 |------|---------|--------|

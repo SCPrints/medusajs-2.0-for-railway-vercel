@@ -96,12 +96,8 @@ const Payment = ({
   const stripeSessionReady =
     stripeSelected && stripeReady && activeSession?.provider_id === selectedPaymentMethod
 
-  const paidByGiftcard =
-    cart?.gift_cards && cart?.gift_cards?.length > 0 && cart?.total === 0
-
   const paymentReady =
-    (activeSession && (cart?.shipping_methods?.length ?? 0) > 0) ||
-    paidByGiftcard
+    activeSession && (cart?.shipping_methods?.length ?? 0) > 0
 
   const createQueryString = useCallback(
     (name: string, value: string) => {
@@ -230,7 +226,7 @@ const Payment = ({
           {orgOptions.length ? (
             <OrgOrder options={orgOptions} value={orgSel} onChange={setOrgSel} />
           ) : null}
-          {!paidByGiftcard && availablePaymentMethods?.length && (
+          {availablePaymentMethods?.length && (
             <>
               <RadioGroup
                 value={selectedPaymentMethod}
@@ -305,20 +301,6 @@ const Payment = ({
             </>
           )}
 
-          {paidByGiftcard && (
-            <div className="flex flex-col w-1/3">
-              <Text className="txt-medium-plus text-ui-fg-base mb-1">
-                Payment method
-              </Text>
-              <Text
-                className="txt-medium text-ui-fg-subtle"
-                data-testid="payment-method-summary"
-              >
-                Gift card
-              </Text>
-            </div>
-          )}
-
           <ErrorMessage
             error={error}
             data-testid="payment-method-error-message"
@@ -332,7 +314,7 @@ const Payment = ({
             isLoading={isLoading}
             disabled={
               (stripeSelected && stripeSessionReady && !paymentElementComplete) ||
-              (!selectedPaymentMethod && !paidByGiftcard) ||
+              !selectedPaymentMethod ||
               !!needsApproval
             }
             data-testid="submit-payment-button"
@@ -382,18 +364,6 @@ const Payment = ({
                   </Text>
                 </div>
               </div>
-            </div>
-          ) : paidByGiftcard ? (
-            <div className="flex flex-col w-1/3">
-              <Text className="txt-medium-plus text-ui-fg-base mb-1">
-                Payment method
-              </Text>
-              <Text
-                className="txt-medium text-ui-fg-subtle"
-                data-testid="payment-method-summary"
-              >
-                Gift card
-              </Text>
             </div>
           ) : null}
         </div>

@@ -139,12 +139,6 @@ export default async function LocationPage({ params }: Props) {
             Get a quote for {location.suburb}
           </LocalizedClientLink>
           <LocalizedClientLink
-            href="/customizer"
-            className="rounded-full border border-ui-border-base px-6 py-3 text-base font-medium text-ui-fg-base transition-colors hover:bg-ui-bg-subtle"
-          >
-            Design it yourself
-          </LocalizedClientLink>
-          <LocalizedClientLink
             href="/store"
             className="rounded-full border border-ui-border-base px-6 py-3 text-base font-medium text-ui-fg-base transition-colors hover:bg-ui-bg-subtle"
           >

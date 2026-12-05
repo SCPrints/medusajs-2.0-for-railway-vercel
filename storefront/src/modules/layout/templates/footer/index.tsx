@@ -102,11 +102,6 @@ export default async function Footer() {
                   Account
                 </LocalizedClientLink>
               </li>
-              <li>
-                <LocalizedClientLink href="/sandbox" className="hover:text-ui-fg-base">
-                  Sandbox
-                </LocalizedClientLink>
-              </li>
             </ul>
           </div>
 

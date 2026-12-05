@@ -64,7 +64,6 @@ const STATIC_GROUPS: LinkGroup[] = [
     title: "Tools & services",
     items: [
       { href: "/services", label: "All services" },
-      { href: "/customizer", label: "Customizer" },
       { href: "/byo", label: "BYO — bring your own" },
     ],
   },

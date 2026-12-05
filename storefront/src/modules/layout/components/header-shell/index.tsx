@@ -72,18 +72,12 @@ type Props = {
 }
 
 export default function HeaderShell({ audiences, cartSlot }: Props) {
-  const [isCondensed, setIsCondensed] = useState(false)
-  const isCondensedRef = useRef(false)
+  // React skips the re-render when the value is unchanged, so no guard ref.
+  const [isCondensed, setCondensed] = useState(false)
   const lastScrollYRef = useRef(0)
   const scrollDirectionRef = useRef<ScrollDirection>("none")
   const scrollDistanceRef = useRef(0)
   const manualToggleUntilRef = useRef(0)
-
-  const setCondensed = useCallback((next: boolean) => {
-    if (isCondensedRef.current === next) return
-    isCondensedRef.current = next
-    setIsCondensed(next)
-  }, [])
 
   useEffect(() => {
     let rafScheduled = false

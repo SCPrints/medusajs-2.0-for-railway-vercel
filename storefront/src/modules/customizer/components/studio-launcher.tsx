@@ -8,9 +8,8 @@ import NoMinimumBadge from "@modules/common/components/no-minimum-badge"
 import { loadStudio } from "@modules/customizer/components/studio-from-context"
 
 /**
- * URL params that signal "the customer arrived to design/edit, not browse" —
- * kept in sync with `PdpSplitTabs`'s `startsOnDesign` set. On the PDP studio
- * these MUST auto-open the overlay so the canvas mounts and its rehydration
+ * URL params that signal "the customer arrived to design/edit, not browse".
+ * On the PDP studio these MUST auto-open the overlay so the canvas mounts and its rehydration
  * effect can replay the cart line / saved design / order artwork. `?edit_group=`
  * in particular is a real cart-edit deep link to `/products/<handle>` — without
  * the auto-open the customer is stranded on the photo landing with nothing to

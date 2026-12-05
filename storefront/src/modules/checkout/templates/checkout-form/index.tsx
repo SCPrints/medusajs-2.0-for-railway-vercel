@@ -50,9 +50,7 @@ export default async function CheckoutForm({
           <Shipping
             cart={cart}
             availableShippingMethods={shippingResponse.shipping_options}
-            shippingTier={shippingResponse.tier}
             totalWeightGrams={shippingResponse.total_weight_grams}
-            thresholdGrams={shippingResponse.threshold_grams}
           />
         </div>
 

@@ -60,9 +60,6 @@ const Review = ({ cart }: { cart: any }) => {
 
   const isOpen = searchParams.get("step") === "review"
 
-  const paidByGiftcard =
-    cart?.gift_cards && cart?.gift_cards?.length > 0 && cart?.total === 0
-
   // Each postage line carries its own parcels (older lines: the cart's list).
   const postageLines = (cart?.items ?? []).filter((i: any) => i?.metadata?.home_delivery_postage === true)
   const parcelCount = postageLines.every((i: any) => Array.isArray(i.metadata?.home_delivery_parcels))
@@ -74,7 +71,7 @@ const Review = ({ cart }: { cart: any }) => {
   const previousStepsCompleted =
     cart.shipping_address &&
     (cart.shipping_methods?.length ?? 0) > 0 &&
-    (cart.payment_collection || paidByGiftcard)
+    cart.payment_collection
 
   return (
     <div className="bg-transparent">

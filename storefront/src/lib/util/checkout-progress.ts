@@ -1,13 +1,5 @@
 import type { HttpTypes } from "@medusajs/types"
 
-/** Cart may include gift_cards from API though types omit it in some SDK versions. */
-function paidByGiftcard(cart: HttpTypes.StoreCart): boolean {
-  const giftCards = (
-    cart as HttpTypes.StoreCart & { gift_cards?: unknown[] | null }
-  ).gift_cards
-  return Boolean(giftCards && giftCards.length > 0 && cart.total === 0)
-}
-
 export type VerticalTimelineStep = {
   id: string
   label: string
@@ -28,9 +20,7 @@ export function normalizeCheckoutStep(
     cart.shipping_address?.address_1 && cart.email
   )
   const deliveryDone = (cart.shipping_methods?.length ?? 0) > 0
-  const paymentDone = Boolean(
-    cart.payment_collection || paidByGiftcard(cart)
-  )
+  const paymentDone = Boolean(cart.payment_collection)
 
   const suggested = (): CheckoutUrlStep => {
     if (!addressDone) return "address"
@@ -72,9 +62,7 @@ export function buildCheckoutProgressSteps(
     cart.shipping_address?.address_1 && cart.email
   )
   const deliveryDone = (cart.shipping_methods?.length ?? 0) > 0
-  const paymentDone = Boolean(
-    cart.payment_collection || paidByGiftcard(cart)
-  )
+  const paymentDone = Boolean(cart.payment_collection)
 
   const milestones = [
     { id: "address" as const, label: "Shipping address", done: addressDone },
@@ -88,4 +76,11 @@ export function buildCheckoutProgressSteps(
       m.id === current ? "current" : m.done ? "complete" : "upcoming"
     return { id: m.id, label: m.label, state }
   })
+}
+
+/** First unfinished checkout step, for the cart's "Go to checkout" link. */
+export function getCheckoutStep(cart: HttpTypes.StoreCart) {
+  if (!cart?.shipping_address?.address_1 || !cart.email) return "address"
+  if ((cart?.shipping_methods?.length ?? 0) === 0) return "delivery"
+  return "payment"
 }

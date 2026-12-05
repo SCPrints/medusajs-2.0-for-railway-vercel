@@ -25,9 +25,7 @@ const CartDropdown = ({
 }: {
   cart?: HttpTypes.StoreCart | null
 }) => {
-  const [activeTimer, setActiveTimer] = useState<
-    ReturnType<typeof setTimeout> | undefined
-  >(undefined)
+  const timerRef = useRef<ReturnType<typeof setTimeout>>(undefined)
   const [cartDropdownOpen, setCartDropdownOpen] = useState(false)
 
   const open = () => setCartDropdownOpen(true)
@@ -50,28 +48,16 @@ const CartDropdown = ({
 
   const timedOpen = () => {
     open()
-
-    const timer = setTimeout(close, 5000)
-
-    setActiveTimer(timer)
+    clearTimeout(timerRef.current)
+    timerRef.current = setTimeout(close, 5000)
   }
 
   const openAndCancel = () => {
-    if (activeTimer) {
-      clearTimeout(activeTimer)
-    }
-
+    clearTimeout(timerRef.current)
     open()
   }
 
-  // Clean up the timer when the component unmounts
-  useEffect(() => {
-    return () => {
-      if (activeTimer) {
-        clearTimeout(activeTimer)
-      }
-    }
-  }, [activeTimer])
+  useEffect(() => () => clearTimeout(timerRef.current), [])
 
   const pathname = usePathname()
 

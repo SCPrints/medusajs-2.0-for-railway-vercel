@@ -56,8 +56,8 @@ const EmptyCartMessage = () => {
           Nothing here yet
         </h1>
         <p className="mx-auto mt-4 max-w-md text-base leading-relaxed text-ui-fg-subtle">
-          You don&apos;t have anything in your cart. Browse the catalog or
-          jump straight into the customizer to start a new design.
+          You don&apos;t have anything in your cart. Browse the catalog and
+          pick a garment to start a new design.
         </p>
         <div className="mt-7 flex flex-wrap justify-center gap-3">
           <LocalizedClientLink
@@ -66,12 +66,6 @@ const EmptyCartMessage = () => {
           >
             Browse the store
             <ArrowRightIcon className="transition-transform group-hover:translate-x-0.5" />
-          </LocalizedClientLink>
-          <LocalizedClientLink
-            href="/customizer"
-            className="inline-flex items-center rounded-lg border border-ui-border-base bg-white px-6 py-3 text-sm font-semibold text-ui-fg-base transition hover:bg-ui-bg-subtle"
-          >
-            Start a design
           </LocalizedClientLink>
         </div>
       </div>

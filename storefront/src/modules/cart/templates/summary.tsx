@@ -15,22 +15,13 @@ import {
   type SupacolourShortfall,
 } from "@modules/customizer/lib/scp-supacolour-pricing"
 import { HttpTypes } from "@medusajs/types"
+import { getCheckoutStep } from "@lib/util/checkout-progress"
 
 type SummaryProps = {
   cart: HttpTypes.StoreCart & {
     promotions: HttpTypes.StorePromotion[]
   }
   supacolourShortfalls?: SupacolourShortfall[]
-}
-
-function getCheckoutStep(cart: HttpTypes.StoreCart) {
-  if (!cart?.shipping_address?.address_1 || !cart.email) {
-    return "address"
-  } else if (cart?.shipping_methods?.length === 0) {
-    return "delivery"
-  } else {
-    return "payment"
-  }
 }
 
 const Summary = ({ cart, supacolourShortfalls = [] }: SummaryProps) => {

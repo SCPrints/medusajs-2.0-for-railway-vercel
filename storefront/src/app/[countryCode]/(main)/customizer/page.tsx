@@ -1,5 +1,5 @@
 import { Metadata } from "next"
-import { notFound } from "next/navigation"
+import { notFound, redirect } from "next/navigation"
 import legacyHandles from "@lib/data/legacy-handles.json"
 import { Suspense } from "react"
 import { HttpTypes } from "@medusajs/types"
@@ -11,28 +11,19 @@ import { retrieveOrder } from "@lib/data/orders"
 import { getProductsList } from "@lib/data/products"
 import { getPrintProfileForProduct } from "@lib/data/print-profiles"
 import { getRegion } from "@lib/data/regions"
-import { buildAbsoluteUrl, SEO } from "@lib/util/seo"
 import { toClientProduct } from "@lib/util/client-product"
-import CartEditBanner from "@modules/customizer/components/cart-edit-banner"
 import EmbeddedProductCustomizer from "@modules/customizer/components/embedded-product-customizer"
-import ImageGallery from "@modules/products/components/image-gallery"
 import PdpCustomizerBoundary from "@modules/products/components/pdp-customizer-boundary"
 import PdpLayoutGrid from "@modules/products/components/pdp-layout-grid"
-import PdpSplitTabs from "@modules/products/components/pdp-split-tabs"
 import ProductActions from "@modules/products/components/product-actions"
 import { CustomizeModeProvider } from "@modules/products/context/customize-mode-context"
 import { PrintPlacementProvider } from "@modules/products/context/print-placement-context"
 import { ProductOptionsProvider } from "@modules/products/context/product-options-context"
 import ProductActionsWrapper from "@modules/products/templates/product-actions-wrapper"
-import ProductInfo from "@modules/products/templates/product-info"
 
 
 export async function generateStaticParams() {
   return [{ countryCode: "au" }]
-}
-
-type MetadataProps = {
-  params: Promise<{ countryCode: string }>
 }
 
 type CustomizerPageProps = {
@@ -140,30 +131,9 @@ async function resolveDesignProduct(
   }
 }
 
-export async function generateMetadata({ params }: MetadataProps): Promise<Metadata> {
-  const { countryCode } = await params
-  const canonicalPath = `/${countryCode}/customizer`
-  const description =
-    "Upload your logo and position it on a garment mockup with a live drag-and-resize customizer."
-
-  return {
-    title: "Logo Customizer",
-    description,
-    alternates: {
-      canonical: canonicalPath,
-    },
-    openGraph: {
-      url: buildAbsoluteUrl(canonicalPath),
-      title: `Logo Customizer | ${SEO.siteName}`,
-      description,
-      images: [SEO.ogImage],
-    },
-    twitter: {
-      title: `Logo Customizer | ${SEO.siteName}`,
-      description,
-      images: [SEO.ogImage],
-    },
-  }
+export async function generateMetadata(): Promise<Metadata> {
+  // Staff-only editor; customers are redirected to the product's Studio.
+  return { title: "Studio editor", robots: { index: false, follow: false } }
 }
 
 export default async function CustomizerPage({ params, searchParams }: CustomizerPageProps) {
@@ -247,6 +217,22 @@ export default async function CustomizerPage({ params, searchParams }: Customize
     notFound()
   }
 
+  // Customers design in the Studio on the product page; this page is only the
+  // staff editor now. Old links (re-order / saved-design fallbacks, bookmarks)
+  // land on the resolved product with their params, and the Studio auto-opens
+  // for `reorder` / `design`.
+  if (!isProofMode) {
+    const qs = new URLSearchParams()
+    for (const [key, value] of Object.entries(sp)) {
+      if (key === "handle" || key === "product") continue
+      for (const v of Array.isArray(value) ? value : [value]) {
+        if (typeof v === "string") qs.append(key, v)
+      }
+    }
+    const query = qs.toString()
+    redirect(`/${countryCode}/products/${customizerProduct.handle}${query ? `?${query}` : ""}`)
+  }
+
   // Everything below hands `customizerProduct` to client components (gallery,
   // pickers, the studio itself). Slim the per-variant payload once here — the
   // full StoreProduct is ~2.6KB/variant and a 70-colour tee has 570 of them.
@@ -286,19 +272,6 @@ export default async function CustomizerPage({ params, searchParams }: Customize
     }))
     .filter((p) => p.handle.length > 0)
 
-  // Slots are server-rendered then handed to the client customizer template so
-  // the gallery + variant pickers participate in the same unified PDP layout
-  // grid as on real product pages.
-  const gallerySlot = (
-    <ImageGallery
-      product={customizerProduct}
-      images={customizerProduct?.images || []}
-      thumbnail={customizerProduct?.thumbnail || null}
-      heroLayout
-      heroClassName="max-h-[55vh]"
-    />
-  )
-
   const variantPickersSlot = (
     <Suspense
       fallback={
@@ -318,102 +291,45 @@ export default async function CustomizerPage({ params, searchParams }: Customize
     </Suspense>
   )
 
-  // ── Admin "Create revised proof": chromeless internal editor ──────────────
+  // ── Staff editor (revised proof, quote "Design in Studio", POS): chromeless ──
   // A fixed full-viewport overlay covers the (main) layout's nav/footer/chat
   // (which this page cannot unmount — they're rendered by an ancestor layout),
-  // and we skip the PDP wrappers (h1, Photos/gallery tabs, ProductInfo) so staff
-  // see ONLY the customizer. integratedPdpSlots is kept (gallery omitted) so the
-  // editor uses the same known-good wizard layout that already works in proof
-  // mode — just without the surrounding storefront page.
-  if (isProofMode) {
-    return (
-      <div
-        // z-70: above the storefront chrome this shell has to cover (nav/footer/
-        // chat top out at z-50) but BELOW every customizer overlay, which portals
-        // to document.body and therefore stacks as a sibling of this shell — at
-        // z-9999 the shell painted over the delete-upload confirm, the product
-        // picker, the POA + low-res modals, so staff saw "nothing happens".
-        className="fixed inset-0 z-70 overflow-y-auto bg-ui-bg-base"
-        data-testid="customizer-proof-shell"
-      >
-        <div className="mx-auto max-w-[1400px] px-3 py-4">
-          <PrintPlacementProvider>
-            <ProductOptionsProvider product={customizerProduct}>
-              <CustomizeModeProvider>
-                <PdpLayoutGrid
-                  customizerSlot={
-                    <PdpCustomizerBoundary>
-                      <EmbeddedProductCustomizer
-                        product={customizerProduct}
-                        integratedPdpSlots={{
-                          gallery: null,
-                          variantPickers: variantPickersSlot,
-                        }}
-                        pickerProducts={pickerProducts}
-                        tier={tier}
-                        customerContact={toCustomerContact(customer)}
-                        printProfile={printProfile}
-                      />
-                    </PdpCustomizerBoundary>
-                  }
-                />
-              </CustomizeModeProvider>
-            </ProductOptionsProvider>
-          </PrintPlacementProvider>
-        </div>
-      </div>
-    )
-  }
-
+  // so staff see ONLY the customizer.
   return (
-    <>
-      <CartEditBanner />
-      <div className="content-container py-6 relative" data-testid="customizer-container">
+    <div
+      // z-70: above the storefront chrome this shell has to cover (nav/footer/
+      // chat top out at z-50) but BELOW every customizer overlay, which portals
+      // to document.body and therefore stacks as a sibling of this shell — at
+      // z-9999 the shell painted over the delete-upload confirm, the product
+      // picker, the POA + low-res modals, so staff saw "nothing happens".
+      className="fixed inset-0 z-70 overflow-y-auto bg-ui-bg-base"
+      data-testid="customizer-proof-shell"
+    >
+      <div className="mx-auto max-w-[1400px] px-3 py-4">
         <PrintPlacementProvider>
-        <ProductOptionsProvider product={customizerProduct}>
-          <CustomizeModeProvider>
-            {/* Just the garment name above the customizer so the page
-                always has a visible title; full tags + description
-                live in ProductInfo below. */}
-            <h1
-              className="mb-4 text-3xl font-semibold leading-tight text-ui-fg-base lg:text-4xl lg:leading-10"
-              data-testid="product-title"
-            >
-              {customizerProduct.title}
-            </h1>
-
-            {/* Two top-level tabs: Photos (default) and Customise this
-                garment. Same split-tabs layout as the PDP. */}
-            <PdpSplitTabs
-              gallery={gallerySlot}
-              variantPickers={variantPickersSlot}
-              designContent={
-                <PdpLayoutGrid
-                  customizerSlot={
-                    <PdpCustomizerBoundary>
-                      <EmbeddedProductCustomizer
-                        product={customizerProduct}
-                        integratedPdpSlots={{
-                          gallery: null,
-                          variantPickers: variantPickersSlot,
-                        }}
-                        pickerProducts={pickerProducts}
-                        tier={tier}
-                        customerContact={toCustomerContact(customer)}
-                        printProfile={printProfile}
-                      />
-                    </PdpCustomizerBoundary>
-                  }
-                />
-              }
-            />
-            <div className="mt-12">
-              <ProductInfo product={customizerProduct} hideTitle />
-            </div>
-          </CustomizeModeProvider>
-        </ProductOptionsProvider>
+          <ProductOptionsProvider product={customizerProduct}>
+            <CustomizeModeProvider>
+              <PdpLayoutGrid
+                customizerSlot={
+                  <PdpCustomizerBoundary>
+                    <EmbeddedProductCustomizer
+                      product={customizerProduct}
+                      integratedPdpSlots={{
+                        gallery: null,
+                        variantPickers: variantPickersSlot,
+                      }}
+                      pickerProducts={pickerProducts}
+                      tier={tier}
+                      customerContact={toCustomerContact(customer)}
+                      printProfile={printProfile}
+                    />
+                  </PdpCustomizerBoundary>
+                }
+              />
+            </CustomizeModeProvider>
+          </ProductOptionsProvider>
         </PrintPlacementProvider>
       </div>
-    </>
+    </div>
   )
 }

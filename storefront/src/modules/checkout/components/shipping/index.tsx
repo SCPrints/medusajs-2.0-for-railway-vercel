@@ -18,9 +18,7 @@ import { HttpTypes } from "@medusajs/types"
 type ShippingProps = {
   cart: HttpTypes.StoreCart
   availableShippingMethods: HttpTypes.StoreCartShippingOption[] | null
-  shippingTier?: "flat" | "live"
   totalWeightGrams?: number
-  thresholdGrams?: number
 }
 
 const formatKg = (grams: number) => {

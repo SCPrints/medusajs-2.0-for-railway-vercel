@@ -4,7 +4,6 @@ import localFont from "next/font/local"
 import { Suspense } from "react"
 import "styles/globals.css"
 import "styles/themes.css"
-import ConditionalCursorDot from "@modules/layout/components/conditional-cursor-dot"
 import { Ga4Script } from "@modules/common/components/ga4-script"
 import { MetaPixel } from "@modules/common/components/meta-pixel"
 import { PostHogProvider } from "@modules/common/components/posthog-provider"
@@ -160,9 +159,6 @@ export default function RootLayout(props: { children: React.ReactNode }) {
         <MetaPixel />
         <PostHogProvider>
           <ThemeAnalytics />
-          <Suspense fallback={null}>
-            <ConditionalCursorDot />
-          </Suspense>
           <script
             type="application/ld+json"
             dangerouslySetInnerHTML={{
