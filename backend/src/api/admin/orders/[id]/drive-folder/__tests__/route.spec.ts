@@ -1,4 +1,4 @@
-import { buildSuggestedName, collectOrderDriveFiles } from "../route"
+import { buildSuggestedName, collectOrderDriveFiles, nextDriveBatch } from "../route"
 
 describe("buildSuggestedName", () => {
   it("joins company, person, and display id", () => {
@@ -130,5 +130,29 @@ describe("collectOrderDriveFiles", () => {
     )
     expect(files.map((f) => f.name)).toContain("Revised proof - front - proof.png")
     expect(files.filter((f) => f.url === "https://r2.example/mock-front.png")).toHaveLength(1)
+  })
+})
+
+describe("nextDriveBatch", () => {
+  const files = ["a", "b", "c", "d", "e"].map((n) => ({
+    url: `https://r2/${n}.png`,
+    name: `${n}.png`,
+    target: "files" as const,
+  }))
+
+  it("takes everything when no limit is given (old single-request behaviour)", () => {
+    expect(nextDriveBatch(files)).toEqual({ batch: files, remaining: 0 })
+  })
+
+  it("takes at most `limit` and counts what is left", () => {
+    const { batch, remaining } = nextDriveBatch(files, [], 3)
+    expect(batch.map((f) => f.name)).toEqual(["a.png", "b.png", "c.png"])
+    expect(remaining).toBe(2)
+  })
+
+  it("skips files that already failed, so a batch of failures can't stall the loop", () => {
+    const { batch, remaining } = nextDriveBatch(files, ["https://r2/a.png", "https://r2/b.png"], 2)
+    expect(batch.map((f) => f.name)).toEqual(["c.png", "d.png"])
+    expect(remaining).toBe(1)
   })
 })

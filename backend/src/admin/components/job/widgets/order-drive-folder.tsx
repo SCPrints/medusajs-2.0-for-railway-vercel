@@ -19,6 +19,8 @@ type Status = {
   pending_files: number
 }
 
+const BATCH_SIZE = 3
+
 const OrderDriveFolderWidget = ({ data }: DetailWidgetProps<AdminOrder>) => {
   const orderId = data?.id
   const [status, setStatus] = useState<Status | null>(null)
@@ -49,33 +51,53 @@ const OrderDriveFolderWidget = ({ data }: DetailWidgetProps<AdminOrder>) => {
     return null
   }
 
+  // A few files per request, so staff see progress instead of one long spin.
+  // Each request saves what it uploaded, so stopping part-way loses nothing.
   const run = async () => {
     setBusy(true)
     setError(null)
     setNotice(null)
+    const started = Date.now()
+    let uploaded = 0
+    const failed: Array<{ name: string; url: string; error: string }> = []
     try {
-      const res = await fetch(`/admin/orders/${orderId}/drive-folder`, {
-        method: "POST",
-        credentials: "include",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ name: name.trim() || undefined }),
-      })
-      const json = await res.json()
-      if (!res.ok) {
-        throw new Error(json?.detail || json?.error || "Request failed")
+      for (;;) {
+        const res = await fetch(`/admin/orders/${orderId}/drive-folder`, {
+          method: "POST",
+          credentials: "include",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            name: name.trim() || undefined,
+            limit: BATCH_SIZE,
+            skip: failed.map((f) => f.url),
+          }),
+        })
+        const json = await res.json()
+        if (!res.ok) {
+          throw new Error(json?.detail || json?.error || "Request failed")
+        }
+        uploaded += json.uploaded ?? 0
+        failed.push(...(json.failed ?? []))
+        const remaining: number = json.remaining ?? 0
+        setStatus((s) =>
+          s ? { ...s, folder: json.folder, pending_files: remaining + failed.length } : s
+        )
+        if (remaining <= 0) break
+        const done = uploaded + failed.length
+        const secsLeft = Math.ceil(((Date.now() - started) / done / 1000) * remaining)
+        setNotice(`${uploaded} of ${done + remaining} uploaded, about ${secsLeft} s left…`)
       }
-      setStatus((s) =>
-        s ? { ...s, folder: json.folder, pending_files: json.failed?.length ?? 0 } : s
-      )
       const parts: string[] = []
-      if (json.uploaded > 0) parts.push(`${json.uploaded} file${json.uploaded === 1 ? "" : "s"} uploaded`)
-      if (json.failed?.length) parts.push(`${json.failed.length} failed`)
+      if (uploaded > 0) parts.push(`${uploaded} file${uploaded === 1 ? "" : "s"} uploaded`)
+      if (failed.length) parts.push(`${failed.length} failed`)
       setNotice(parts.length ? parts.join(", ") : "Up to date — nothing new to upload")
-      if (json.failed?.length) {
-        setError(json.failed.map((f: any) => `${f.name}: ${f.error}`).join("; "))
+      if (failed.length) {
+        setError(failed.map((f) => `${f.name}: ${f.error}`).join("; "))
       }
     } catch (err: any) {
-      setError(String(err?.message ?? err))
+      setError(
+        `${String(err?.message ?? err)}${uploaded ? ` (${uploaded} uploaded before it stopped; press Sync to carry on)` : ""}`
+      )
     } finally {
       setBusy(false)
     }

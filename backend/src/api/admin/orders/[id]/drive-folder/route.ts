@@ -34,6 +34,10 @@ const postSchema = z.object({
   // Optional override — the widget prefills the suggested name and staff
   // can tidy it (e.g. fix company-name casing) before creating.
   name: z.string().trim().min(1).max(200).optional(),
+  // Batching: upload at most `limit` files per request so the widget can show
+  // progress; `skip` is the URLs that already failed in this run.
+  limit: z.number().int().min(1).max(100).optional(),
+  skip: z.array(z.string()).max(500).optional(),
 })
 
 type StoredFolder = JobFolder & {
@@ -165,6 +169,22 @@ export function collectOrderDriveFiles(
   return out
 }
 
+/**
+ * This request's share of the unsynced files: not skipped, at most `limit`.
+ * `remaining` counts what is left after it, so every batch shrinks the work
+ * (a failed file is skipped next time) and the widget's loop always ends.
+ */
+export function nextDriveBatch(
+  pending: DriveUploadCandidate[],
+  skip: string[] = [],
+  limit?: number
+): { batch: DriveUploadCandidate[]; remaining: number } {
+  const skipped = new Set(skip)
+  const todo = pending.filter((c) => !skipped.has(c.url))
+  const batch = limit ? todo.slice(0, limit) : todo
+  return { batch, remaining: todo.length - batch.length }
+}
+
 function readRevisedProofs(meta: Record<string, unknown>): RevisedProofLike[] {
   const raw = meta.revised_proofs
   return Array.isArray(raw) ? (raw as RevisedProofLike[]) : []
@@ -272,17 +292,19 @@ export async function POST(req: MedusaRequest, res: MedusaResponse) {
     }
   }
 
-  const failed: Array<{ name: string; error: string }> = []
-  for (const c of candidates) {
+  const { batch, remaining } = nextDriveBatch(candidates, parsed.skip, parsed.limit)
+  const failed: Array<{ name: string; url: string; error: string }> = []
+  for (const c of batch) {
     const target =
       c.target === "mockups" && mockupsFolderId ? mockupsFolderId : filesFolderId
     try {
       await uploadUrlToFolder(target, c.name, c.url, c.mime)
       uploadedUrls.add(c.url)
     } catch (err: any) {
-      failed.push({ name: c.name, error: String(err?.message ?? err) })
+      failed.push({ name: c.name, url: c.url, error: String(err?.message ?? err) })
     }
   }
+  const uploadedCount = batch.length - failed.length
 
   stored = { ...stored, uploaded_urls: [...uploadedUrls] }
 
@@ -313,7 +335,7 @@ export async function POST(req: MedusaRequest, res: MedusaResponse) {
         name: stored.name,
         folder_id: stored.id,
         url: stored.url,
-        files_uploaded: candidates.length - failed.length,
+        files_uploaded: uploadedCount,
       },
     })
   }
@@ -325,7 +347,7 @@ export async function POST(req: MedusaRequest, res: MedusaResponse) {
       properties: {
         order_id: order.id,
         display_id: order.display_id,
-        uploaded: candidates.length - failed.length,
+        uploaded: uploadedCount,
         failed: failed.length,
       },
     })
@@ -335,8 +357,9 @@ export async function POST(req: MedusaRequest, res: MedusaResponse) {
 
   return res.json({
     folder: stored,
-    uploaded: candidates.length - failed.length,
+    uploaded: uploadedCount,
     failed,
+    remaining,
     ...(existing && !candidates.length ? { idempotent: true } : {}),
   })
 }
