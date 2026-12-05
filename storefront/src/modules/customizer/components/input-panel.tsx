@@ -4,6 +4,7 @@ import ArtworkCheckBadge from "./artwork-check-badge"
 import { loadStudioFontSheet } from "../lib/studio-fonts"
 import { ChangeEvent, memo, useEffect, useRef, useState } from "react"
 import { createPortal } from "react-dom"
+import { useParams } from "next/navigation"
 
 /** dataTransfer type for dragging an artwork tile onto the garment canvas. */
 export const ARTWORK_DRAG_TYPE = "application/x-scp-artwork"
@@ -115,6 +116,7 @@ function InputPanel({
   }, [defaultColor])
   const [addingText, setAddingText] = useState(false)
   const [pendingDeleteId, setPendingDeleteId] = useState<string | null>(null)
+  const { countryCode } = useParams() as { countryCode?: string }
   const [addingCartDesignId, setAddingCartDesignId] = useState<string | null>(null)
   const [isUploading, setIsUploading] = useState(false)
 
@@ -326,6 +328,15 @@ function InputPanel({
               aria-label="Upload a PNG, JPG, or SVG to add to your design"
             />
           </label>
+          {/* The contact form takes AI/EPS/PDF up to 20 MB; new tab keeps the design. */}
+          <a
+            href={`/${countryCode ?? "au"}/contact`}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="flex min-h-11 items-center text-[11px] text-ui-fg-subtle underline hover:text-ui-fg-base"
+          >
+            Only have an AI, EPS or PDF file? Send it to us through our contact form.
+          </a>
         </div>
       ) : null}
 
