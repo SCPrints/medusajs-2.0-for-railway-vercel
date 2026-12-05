@@ -16,6 +16,8 @@ Module name is historical — the underlying MinIO SDK speaks S3 so the same cod
 
 **Retention warning** (re-stated from Operational notes): if R2 lifecycle policies GC `customer_original_files` URLs, re-order will display but add-to-cart will fail to re-render print PNGs. Treat these as indefinite retention.
 
+**`pnpm audit` shows 5 flags under `minio` that cannot be patched (checked 5 Dec 2026).** They are in `decode-uri-component` (via `query-string`) and `stream-json`. The fixed versions are ESM-only and `minio` 8.0.7 (the latest) loads them with `require`, so pinning them breaks the storage client. Neither is reachable here: `minio` only calls `query-string`'s `stringify` (the flagged code is the decoder), and `stream-json` is only loaded for bucket notifications, which we do not use. Re-check when `minio` releases a version that drops them.
+
 ## Email notifications (Resend)
 
 All transactional + lifecycle emails go through the email-notifications module wrapping Resend.
