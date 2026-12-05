@@ -67,7 +67,7 @@ import { ExecArgs } from "@medusajs/framework/types"
 import { ContainerRegistrationKeys } from "@medusajs/framework/utils"
 import {
   deleteProductVariantsWorkflow,
-  updateProductOptionsWorkflow,
+  setProductProductOptionsWorkflow,
   updateProductVariantsWorkflow,
 } from "@medusajs/medusa/core-flows"
 
@@ -82,7 +82,7 @@ const flagOn = (
   (args ?? []).includes(flag) ||
   envs.some((e) => process.env[e] === "1" || process.env[e] === "true")
 
-type OptVal = { value: string | null }
+type OptVal = { id: string; value: string | null }
 type Opt = { id: string; title: string | null; values?: OptVal[] }
 type VariantOpt = { value: string | null; option: { title: string } | null }
 type Variant = { id: string; sku: string | null; options?: VariantOpt[] }
@@ -247,6 +247,7 @@ export default async function dedupeGildanColourVariants({
     "handle",
     "options.id",
     "options.title",
+    "options.values.id",
     "options.values.value",
     "variants.id",
     "variants.sku",
@@ -397,10 +398,19 @@ export default async function dedupeGildanColourVariants({
       }
       // Prune AFTER variants are moved/removed, so no pruned value still has
       // a variant attached.
-      await updateProductOptionsWorkflow(container).run({
+      // Medusa 2.17+ links option values per product, so they come off this
+      // product by id; rewriting the option's own value list no longer does it.
+      await setProductProductOptionsWorkflow(container).run({
         input: {
-          selector: { id: colourOption.id },
-          update: { values: remaining },
+          product_id: p.id,
+          update: [
+            {
+              product_option_id: colourOption.id,
+              remove: (colourOption.values ?? [])
+                .filter((v) => prune.has((v.value ?? "").trim()))
+                .map((v) => v.id),
+            },
+          ],
         },
       })
       valuesPruned += prune.size

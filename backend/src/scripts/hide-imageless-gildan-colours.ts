@@ -46,7 +46,7 @@ import { ExecArgs } from "@medusajs/framework/types"
 import { ContainerRegistrationKeys, Modules } from "@medusajs/framework/utils"
 import {
   deleteProductVariantsWorkflow,
-  updateProductOptionsWorkflow,
+  setProductProductOptionsWorkflow,
 } from "@medusajs/medusa/core-flows"
 import { GildanImageScraper } from "../modules/gildan/image-scraper"
 import { GildanSitemapResolver } from "../modules/gildan/sitemap-resolver"
@@ -66,7 +66,7 @@ const flagOn = (
 type HideOption = {
   id: string
   title: string | null
-  values?: Array<{ value: string | null }>
+  values?: Array<{ id: string; value: string | null }>
 }
 type HideVariant = {
   id: string
@@ -199,6 +199,7 @@ export default async function hideImagelessGildanColours({
     "metadata",
     "options.id",
     "options.title",
+    "options.values.id",
     "options.values.value",
     "variants.id",
     "variants.metadata",
@@ -337,11 +338,22 @@ export default async function hideImagelessGildanColours({
       })
       variantsRemoved += variantIds.length
       // Prune the now-orphaned colour option values so the swatch disappears.
-      if (colourOption && remainingValues.length) {
-        await updateProductOptionsWorkflow(container).run({
+      // Medusa 2.17+ links option values per product, so they come off this
+      // product by id; rewriting the option's own value list no longer does it.
+      const phantomValueIds = (colourOption?.values ?? [])
+        .filter((v) =>
+          phantomColours.some(
+            (c) => c.toLowerCase() === (v.value ?? "").trim().toLowerCase()
+          )
+        )
+        .map((v) => v.id)
+      if (colourOption && remainingValues.length && phantomValueIds.length) {
+        await setProductProductOptionsWorkflow(container).run({
           input: {
-            selector: { id: colourOption.id },
-            update: { values: remainingValues },
+            product_id: p.id,
+            update: [
+              { product_option_id: colourOption.id, remove: phantomValueIds },
+            ],
           },
         })
       }

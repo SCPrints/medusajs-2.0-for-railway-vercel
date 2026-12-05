@@ -85,7 +85,9 @@ const Wrapper: React.FC<WrapperProps> = ({ cart, children }) => {
         options={{
           clientId: process.env.NEXT_PUBLIC_PAYPAL_CLIENT_ID || "test",
           currency: cart?.currency_code?.toUpperCase() ?? "USD",
-          intent: "authorize",
+          // The PayPal plugin creates CAPTURE orders and captures them itself
+          // when the order is placed; "authorize" here made approval fail.
+          intent: "capture",
           components: "buttons",
         }}
       >

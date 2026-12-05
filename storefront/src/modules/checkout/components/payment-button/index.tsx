@@ -1,7 +1,6 @@
 "use client"
 
 import { Button } from "@medusajs/ui"
-import { OnApproveActions, OnApproveData } from "@paypal/paypal-js"
 import { PayPalButtons, usePayPalScriptReducer } from "@paypal/react-paypal-js"
 import { useElements, useStripe } from "@stripe/react-stripe-js"
 import React, { useState } from "react"
@@ -231,6 +230,10 @@ const PayPalPaymentButton = ({
   const onPaymentCompleted = async () => {
     await orThrow(placeOrder())
       .catch((err) => {
+        phCapture("payment_error", {
+          gateway: "paypal",
+          message: err?.message ?? "Unknown PayPal error",
+        })
         setErrorMessage(err.message)
       })
       .finally(() => {
@@ -242,32 +245,11 @@ const PayPalPaymentButton = ({
     (s) => s.status === "pending"
   )
 
-  const handlePayment = async (
-    _data: OnApproveData,
-    actions: OnApproveActions
-  ) => {
-    actions?.order
-      ?.authorize()
-      .then((authorization) => {
-        if (authorization.status !== "COMPLETED") {
-          phCapture("payment_error", {
-            gateway: "paypal",
-            authorization_status: authorization.status,
-            message: `Authorization not completed: ${authorization.status}`,
-          })
-          setErrorMessage(`An error occurred, status: ${authorization.status}`)
-          return
-        }
-        onPaymentCompleted()
-      })
-      .catch((err: any) => {
-        phCapture("payment_error", {
-          gateway: "paypal",
-          message: err?.message ?? "Unknown PayPal error",
-        })
-        setErrorMessage(`An unknown error occurred, please try again.`)
-        setSubmitting(false)
-      })
+  // The buyer has approved; the backend captures the PayPal order when it
+  // places ours, so nothing is authorised or captured in the browser.
+  const handlePayment = async () => {
+    setSubmitting(true)
+    await onPaymentCompleted()
   }
 
   const [{ isPending, isResolved }] = usePayPalScriptReducer()

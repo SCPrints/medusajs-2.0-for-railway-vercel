@@ -86,8 +86,13 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       priority: 0.7,
     }))
 
+  // Same rule as the brand page, which 404s a brand with nothing published:
+  // list a brand only if it, or one of its child brands, has a live product.
+  const liveBrandIds = new Set(
+    brands.filter((b) => b.product_count > 0).flatMap((b) => [b.id, b.parent_id])
+  )
   const brandEntries: MetadataRoute.Sitemap = brands
-    .filter((b) => b?.handle)
+    .filter((b) => b?.handle && liveBrandIds.has(b.id))
     .map((b) => ({
       url: toAbsoluteUrl(`/${cc}/brands/${encodeURIComponent(b.handle)}`),
       ...changed(b as { updated_at?: string | null }),

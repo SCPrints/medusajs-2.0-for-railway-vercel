@@ -32,6 +32,20 @@ const parsePositiveNumber = (value?: string) => {
   return Math.floor(parsed)
 }
 
+// Route params can arrive still URL-encoded: the page got "dtf-%26-transfers"
+// while generateMetadata got "dtf-&-transfers", so the page 404'd under a good title.
+const decodeSegments = (segments: string[]) =>
+  segments.map((s) => {
+    try {
+      return decodeURIComponent(s)
+    } catch {
+      return s // malformed escape: look up the raw text
+    }
+  })
+
+const categoryPath = (countryCode: string, handles: string[]) =>
+  `/${countryCode}/categories/${handles.map(encodeURIComponent).join("/")}`
+
 // No `generateStaticParams` here.
 //
 // Like `/products/[handle]`, this route previously fanned out one
@@ -47,7 +61,8 @@ const parsePositiveNumber = (value?: string) => {
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   try {
-    const { category, countryCode } = await params
+    const { category: rawCategory, countryCode } = await params
+    const category = decodeSegments(rawCategory)
     const { product_categories } = await getCategoryByHandle(category)
 
     const leaf = product_categories[product_categories.length - 1]
@@ -74,10 +89,10 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
       title,
       description,
       alternates: {
-        canonical: `/${countryCode}/categories/${category.join("/")}`,
+        canonical: categoryPath(countryCode, category),
       },
       openGraph: {
-        url: buildAbsoluteUrl(`/${countryCode}/categories/${category.join("/")}`),
+        url: buildAbsoluteUrl(categoryPath(countryCode, category)),
         title: `${title} | ${SEO.siteName}`,
         description,
       },
@@ -93,10 +108,10 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 }
 
 export default async function CategoryPage({ params, searchParams }: Props) {
-  const { category, countryCode } = await params
+  const { category: rawCategory, countryCode } = await params
   const { sortBy, page, minPrice, maxPrice, inStock, brand, fabric } = await searchParams
 
-  const { product_categories } = await getCategoryByHandle(category)
+  const { product_categories } = await getCategoryByHandle(decodeSegments(rawCategory))
 
   if (!product_categories) {
     notFound()
