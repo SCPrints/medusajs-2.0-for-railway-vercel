@@ -1,5 +1,6 @@
 import { FashionBizClient } from "../client"
 import {
+  brandHandleForStyle,
   isFashionBizClearance,
   collectImageUrls,
   handleForProduct,
@@ -251,5 +252,15 @@ describe("isFashionBizClearance", () => {
     expect(isFashionBizClearance({ slug: "p815ms" })).toBe(false)
     expect(isFashionBizClearance({ slug: "p815ms", sales_status: "clearance" })).toBe(true)
     expect(isFashionBizClearance({ slug: "p815ms", sales_status: "new style" })).toBe(false)
+  })
+})
+
+describe("brandHandleForStyle", () => {
+  it("files Biz Care codes from the biz-collection list under Biz Care, keeps chef wear", () => {
+    for (const s of ["cst152ls", "cs949ls", "cl953ll", "ck045lc", "ca044u", "CO342LJ"])
+      expect(brandHandleForStyle("biz-collection", s)).toBe("biz-care")
+    for (const s of ["ch330ml", "ch333", "p400ms", "s621m"]) expect(brandHandleForStyle("biz-collection", s)).toBe("biz-collection")
+    expect(brandHandleForStyle("syzmik", "zw123")).toBe("syzmik")
+    expect(brandHandleForStyle("biz-care", "cst141ls")).toBe("biz-care")
   })
 })

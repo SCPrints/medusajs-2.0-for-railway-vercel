@@ -16,6 +16,7 @@ import {
 } from "../../modules/fashionbiz/types"
 import { priceLadderFromFashionBiz, resolveFashionBizCost } from "../../modules/fashionbiz/pricing"
 import {
+  brandHandleForStyle,
   buildGarmentImagesForColour,
   collectImageUrls,
   handleForProduct,
@@ -115,8 +116,12 @@ export async function importFashionBizStyles(
 
   // Resolve brand entity
   const allBrands = (await brandService.listBrands({})) as Array<{ id: string; handle: string }>
-  const targetHandle = BRAND_HANDLE_BY_SLUG[brand]
-  const brandEntity = allBrands.find((b) => (b.handle ?? "").toLowerCase() === targetHandle)
+  // Per style, not per list: Biz Care styles arrive in the biz-collection list.
+  const brandIdFor = (slug: string) => {
+    const h = brandHandleForStyle(brand, slug)
+    const target = BRAND_HANDLE_BY_SLUG[h as FashionBizBrandSlug] ?? h
+    return allBrands.find((b) => (b.handle ?? "").toLowerCase() === target)?.id
+  }
 
   const imported: string[] = []
   const skipped: string[] = []
@@ -303,8 +308,14 @@ export async function importFashionBizStyles(
   const failedHandles = new Set(failed.map((f) => f.handle))
   for (const f of failed) errors.push({ slug: contexts.find((c) => c.payload.handle === f.handle)?.slug ?? f.handle, error: f.error })
 
-  if (brandEntity) {
-    await linkProductsToBrand(scope, createdProducts, brandEntity.id)
+  const slugByHandle = new Map(contexts.map((c) => [c.payload.handle, c.slug]))
+  const productsByBrandId = new Map<string, typeof createdProducts>()
+  for (const p of createdProducts) {
+    const id = brandIdFor(slugByHandle.get((p as any).handle) ?? "")
+    if (id) productsByBrandId.set(id, [...(productsByBrandId.get(id) ?? []), p])
+  }
+  for (const [id, ps] of productsByBrandId) {
+    await linkProductsToBrand(scope, ps, id)
   }
 
   const fbByHandle = new Map(

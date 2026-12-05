@@ -23,6 +23,15 @@ export const handleForProduct = (brand: FashionBizBrandSlug, slug: string) =>
   `${brand}-${slugify(slug)}`
 
 /**
+ * Our brand for a FashionBiz style. Since Nov 2026 FashionBiz lists its Biz Care
+ * healthcare range inside the biz-collection list with no brand marker. Biz Care
+ * codes start with C; CH codes are Biz Collection chef wear (checked 5 Dec 2026:
+ * all 23 non-CH C codes in that list are scrubs, tunics, care pants, cardigans).
+ */
+export const brandHandleForStyle = (feedBrand: FashionBizBrandSlug, slug: string): string =>
+  feedBrand === "biz-collection" && /^c(?!h)/i.test(slug.trim()) ? "biz-care" : feedBrand
+
+/**
  * Coerce a FashionBiz description section into a string array. The API is
  * inconsistent: `fabric` (and occasionally other sections) is returned as
  * `string[]` for some products and as a single `string` for others

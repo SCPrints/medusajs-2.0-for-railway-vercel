@@ -59,6 +59,7 @@ import {
   tierMinorToBulkPricingMetadata,
 } from "../utils/bulk-tier-prices"
 import {
+  brandHandleForStyle,
   buildGarmentImagesForColour,
   collectImageUrls,
   handleForProduct,
@@ -237,6 +238,8 @@ export default async function importFashionBizFromApi({ container, args }: ExecA
     }
     brandIdByFashionBizSlug[slug] = brand.id
   }
+  const bizCareBrandId =
+    brandIdByFashionBizSlug["biz-care"] ?? allBrands.find((b) => (b.handle ?? "").toLowerCase() === "biz-care")?.id
 
   type CreatedProductContext = {
     brand: FashionBizBrandSlug
@@ -599,7 +602,11 @@ export default async function importFashionBizFromApi({ container, args }: ExecA
     Array<{ id: string; handle: string }>
   >()
   for (const ctx of created) {
-    const brandId = brandIdByFashionBizSlug[ctx.brand]
+    // Biz Care styles arrive in the biz-collection list (see brandHandleForStyle).
+    const brandId =
+      brandHandleForStyle(ctx.brand, ctx.slug) === "biz-care" && ctx.brand !== "biz-care"
+        ? bizCareBrandId
+        : brandIdByFashionBizSlug[ctx.brand]
     if (!brandId) continue
     const created = createdProducts.find(
       (p) => (p as any).handle === ctx.productPayload.handle
