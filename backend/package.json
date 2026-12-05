@@ -55,7 +55,7 @@
     "@medusajs/ui": "4.3.2",
     "@medusajs/workflow-engine-redis": "2.23.2",
     "@rokmohar/medusa-plugin-meilisearch": "2.5.0",
-    "googleapis": "^190.0.0",
+    "googleapis": "^191.0.0",
     "html-to-image": "1.11.13",
     "mermaid": "^12.4.1",
     "minio": "^8.0.7",
