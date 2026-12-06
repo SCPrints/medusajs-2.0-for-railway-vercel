@@ -170,7 +170,7 @@ const SECTIONS: Section[] = [
       <ul className="list-disc pl-5 text-sm space-y-1">
         <li><strong>Lifetime value</strong> (top): LTV / orders / AOV / last-order tiles. &quot;Suggest VIP tag&quot; appears once they cross the threshold.</li>
         <li><strong>Account owner</strong>: the staff member responsible for this customer. New orders take the same owner (see <em>Account &amp; order ownership</em>).</li>
-        <li><strong>Tags + notes</strong>: coloured labels (VIP, Wholesale, Tricky) and pinnable internal notes. Add a snooze date to a note for a follow-up reminder. Every change writes an audit row on the Customer journey.</li>
+        <li><strong>Tags + notes</strong>: coloured labels (VIP, Wholesale, Tricky) and pinnable internal notes. For a follow-up reminder, add a task due that day. Every change writes an audit row on the Customer journey.</li>
         <li><strong>Tax status</strong>: mark tax-exempt (council, NFP, school) so invoices render without GST. Snapshots onto orders at placement.</li>
         <li><strong>Payment terms</strong>: days until payment is due (or prepaid). A quote converted to an order prints &quot;Due by …&quot; on the tax invoice.</li>
         <li><strong>Customer pricing tier</strong>: put a known or repeat customer on a tier (see <em>Pricing tiers</em>).</li>
@@ -845,7 +845,7 @@ const SECTIONS: Section[] = [
         <div><strong>Give a customer tier pricing</strong> Customer page → Customer pricing tier</div>
         <div><strong>Set payment terms</strong> Customer page → Payment terms</div>
         <div><strong>Assign a customer to a teammate</strong> Customer page → Account owner</div>
-        <div><strong>Snooze a customer till Tuesday</strong> Customer page → Notes → add a note with a snooze date</div>
+        <div><strong>Follow up with a customer on Tuesday</strong> Customer page → Tasks → add a task due that day</div>
         <div><strong>Add a school, club or business</strong> <AppLink href="/app/organisations" className="underline">Organisations</AppLink></div>
         <div><strong>Let an organisation buy on account</strong> Organisations → the organisation → Account</div>
         <div><strong>Set up a team store</strong> <AppLink href="/app/team-stores" className="underline">Team stores</AppLink></div>
@@ -875,7 +875,6 @@ const SECTIONS: Section[] = [
         <div><dt className="font-semibold inline">LTV</dt> <dd className="inline">: lifetime value, the total of a customer&apos;s orders that weren&apos;t cancelled.</dd></div>
         <div><dt className="font-semibold inline">NPS</dt> <dd className="inline">: the 1–5 score customers leave after delivery.</dd></div>
         <div><dt className="font-semibold inline">Watcher</dt> <dd className="inline">: an extra email CC&apos;d on an order&apos;s stage emails.</dd></div>
-        <div><dt className="font-semibold inline">Snooze</dt> <dd className="inline">: a customer note with a future &quot;remind me&quot; date.</dd></div>
         <div><dt className="font-semibold inline">Owner</dt> <dd className="inline">: the staff member responsible for a customer or job. Passes from customer to order; the rotation fills gaps. Different from a quote&apos;s assignee, who is answering that one quote.</dd></div>
         <div><dt className="font-semibold inline">Task</dt> <dd className="inline">: a staff to-do tied to a customer, order, quote or organisation, with one assignee.</dd></div>
         <div><dt className="font-semibold inline">Audit log</dt> <dd className="inline">: the record of staff actions (tags, notes, owner changes, watchers, automation rules), shown as the purple &quot;Activity&quot; track on the Customer journey.</dd></div>
