@@ -45,7 +45,7 @@ export default function NotFound() {
         style={{ backgroundColor: HEADER_NAVY }}
       >
         {/* Seasonal: the hoodie skeleton got lost too (Halloween theme only). */}
-        <SeasonalMascot halloween="skeleton" christmas="roo" size={150} />
+        <SeasonalMascot halloween="skeleton" christmas="snowglobe" size={150} />
         <h1 className="text-2xl-semi text-white text-center max-w-lg">
           Page not found&hellip; But maybe you&rsquo;ve found something else
         </h1>

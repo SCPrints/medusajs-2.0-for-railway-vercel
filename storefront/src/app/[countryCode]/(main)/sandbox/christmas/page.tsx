@@ -25,11 +25,10 @@ export default function ChristmasSandboxPage() {
       </p>
       <h1 className="page-title-marketing mt-3">Christmas mascots</h1>
       <p className="mt-3 max-w-2xl text-base text-ui-fg-subtle">
-        Every mascot in the Christmas theme at 240px. Same manga ink + cel paint
-        style as the Halloween cast, with an Australian summer twist. Drop one on
-        any page with{" "}
+        Every icon in the Christmas theme at 240px, each with its own gentle
+        animation. Drop one on any page with{" "}
         <code className="text-sm">{'<SeasonalMascot christmas="…" size={…} />'}</code>.
-        Animations are 2–3 frame holds and switch off under reduced motion.
+        Motion is gentle and switches off under reduced motion.
       </p>
       <div className="mt-10">
         <ChristmasCastSheet />

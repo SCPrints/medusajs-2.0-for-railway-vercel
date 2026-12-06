@@ -15,7 +15,7 @@ export default function ChristmasCastSheet() {
             <div
               className={`flex aspect-square items-center justify-center rounded-xl border border-ui-border-base ${DARK.has(name) ? "bg-[#14452f]" : "bg-[#eeeeee]"}`}
             >
-              <ChristmasMascot name={name} size={name === "village" ? 300 : 240} decorative={false} />
+              <ChristmasMascot name={name} size={240} decorative={false} />
             </div>
             <div>
               <p className="text-sm font-semibold text-ui-fg-base">

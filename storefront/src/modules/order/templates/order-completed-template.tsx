@@ -33,7 +33,7 @@ export default async function OrderCompletedTemplate({
           data-testid="order-complete-container"
         >
           {/* Seasonal: a fresh tee held up for the new order (Halloween only). */}
-          <SeasonalMarginMascot halloween="zombie-hand" christmas="sleigh" size={100} className="right-6 top-4" />
+          <SeasonalMarginMascot halloween="zombie-hand" christmas="confetti" size={100} className="right-6 top-4" />
           <div className="border-l-4 border-brand pl-4 mb-8">
             <p className="text-xs font-semibold uppercase tracking-[0.12em]">
               Order #{order.display_id} &middot; Confirmed

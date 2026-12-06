@@ -1,13 +1,10 @@
 /* Christmas decorations. Loaded only with the lazy Christmas chunk.
-   Same rules as the Halloween theme: every animation is opt-in via
-   prefers-reduced-motion: no-preference, `.paused` (tab hidden / hero
-   off-screen) freezes them, and motion is stepped ("on twos/threes") so poses
-   hold like drawn frames. The colour layer (.paint) runs one frame behind the
-   ink (.ink). */
+   Motion is gentle and smooth (ease-in-out), opt-in via
+   prefers-reduced-motion: no-preference, and `.paused` (tab hidden / hero
+   off-screen) freezes it. The icon classes (.tagHang, .bellBody, …) are the
+   hooks in ./icons.tsx. */
 
 .layer {
-  --fr: 0.125s;
-  --fo: -0.125s;
   position: absolute;
   inset: 0;
   overflow: hidden;
@@ -41,46 +38,27 @@
   width: 92px;
 }
 
-.village {
+.globe {
   position: absolute;
-  right: 0;
-  bottom: -3px;
-  width: 320px;
-}
-
-/* Above Santa's chimney (the chimney sits ~63px from the village's right). */
-.hoho {
-  position: absolute;
-  right: 24px;
-  bottom: 142px;
-  width: 104px;
+  right: 3%;
+  bottom: 3%;
+  width: 140px;
 }
 
 .ground {
   position: absolute;
-  right: 9%;
-  bottom: 2%;
-  width: 62px;
+  right: calc(3% + 136px);
+  bottom: 3%;
+  width: 84px;
 }
 
-/* Leans against the "Shop the range" button (anchored to its wrapper). */
+/* Hangs beside the "Shop the range" button (anchored to its wrapper). */
 .cta {
   position: absolute;
-  right: -54px;
+  right: -66px;
   bottom: -8px;
-  width: 62px;
-  transform: rotate(-12deg);
+  width: 72px;
   pointer-events: none;
-}
-
-.sleigh {
-  position: absolute;
-  top: 0;
-  left: 0;
-  width: 112px;
-  will-change: transform;
-  /* Off-screen until the rAF loop places it. */
-  transform: translate3d(-300px, -300px, 0);
 }
 
 /* Snowfall: right 45% of the hero only, so it never crosses the copy. */
@@ -94,24 +72,6 @@
   opacity: 0.9;
 }
 
-/* Transform anchors for the animated parts (all CSS, no JS). */
-.ink,
-.paint,
-.blink,
-.dangle,
-.pop {
-  transform-box: fill-box;
-}
-.ink,
-.paint {
-  transform-origin: 50% 100%;
-}
-.blink {
-  transform-origin: 50% 50%;
-}
-.dangle {
-  transform-origin: 50% 0%;
-}
 .fB {
   opacity: 0;
 }
@@ -119,8 +79,6 @@
 /* ---- Reusable mascots (<ChristmasMascot>) ---------------------------- */
 
 .mascot {
-  --fr: 0.125s;
-  --fo: -0.125s;
   display: block;
   height: auto;
   overflow: visible;
@@ -130,19 +88,17 @@
   animation: none !important;
 }
 
-/* Below `tablet` the hero copy fills the frame: keep only the CTA present. */
+/* Below `tablet` the hero copy fills the frame: keep only the CTA tag. */
 @media (max-width: 767px) {
   .star,
-  .village,
-  .hoho,
+  .globe,
   .ground,
-  .snow,
-  .sleigh {
+  .snow {
     display: none;
   }
   .cta {
     width: 50px;
-    right: -42px;
+    right: -46px;
   }
   .night {
     opacity: 0.6;
@@ -159,7 +115,6 @@
   right: 0;
   width: 168px;
   pointer-events: none;
-  transform-origin: 100% 0%;
   opacity: 0.9;
 }
 
@@ -169,121 +124,166 @@
   }
 }
 
+/* ---- Icon pivots (user units of each icon's viewBox) ------------------ */
+
+.tagHang,
+.tagTail,
+.caneSway,
+.bellBody,
+.bellClapper,
+.baublePivot,
+.globeRock,
+.bowLeft,
+.bowRight,
+.confettiRing {
+  transform-box: view-box;
+}
+.tagHang { transform-origin: 24px 3px; }
+.tagTail { transform-origin: 32px 22px; }
+.caneSway { transform-origin: 24.5px 44px; }
+.bellBody { transform-origin: 28px 8px; }
+.bellClapper { transform-origin: 28px 30px; }
+.baublePivot { transform-origin: 26px 0; }
+.globeRock { transform-origin: 27px 49px; }
+.bowLeft { transform-origin: 26px 24px; }
+.bowRight { transform-origin: 30px 24px; }
+.confettiRing { transform-origin: 27px 27px; }
+
+.starMain,
+.sparkleDot,
+.stampBadge,
+.sealStamp,
+.burstStar,
+.chimeMark,
+.confettiPip,
+.globeDot {
+  transform-box: fill-box;
+  transform-origin: 50% 50%;
+}
+.gingerBob {
+  transform-box: fill-box;
+  transform-origin: 50% 100%;
+}
+
 /* ---- Motion (opt-in) -------------------------------------------------- */
 
 @media (prefers-reduced-motion: no-preference) {
-  /* colour layer one frame behind the ink */
-  .paint {
-    animation-delay: var(--fo);
-  }
-
-  .blink {
-    animation: blink 4.4s steps(1, end) infinite;
-  }
-  .village .blink {
-    animation-delay: 0.75s;
-  }
-
-  .ground .ink,
-  .ground .paint,
-  .cta .ink,
-  .cta .paint {
-    animation: squashBounce 2.5s steps(2, end) infinite;
-  }
-  .star .ink,
-  .star .paint {
-    animation: bob 9s steps(4, end) infinite;
-  }
-  .hoho .ink {
-    animation: hohoPop 1.5s steps(1, end) infinite;
-  }
-  .pop {
-    animation: chimneyPop 6s steps(1, end) infinite;
-  }
-  .flake {
-    animation: fall linear infinite;
-    animation-timing-function: steps(12, end);
-  }
-
-  /* generic idle for <ChristmasMascot>: three held poses + 2-frame parts */
-  .idle .ink,
-  .idle .paint {
-    animation: idleHold 2.25s steps(1, end) infinite;
-  }
-  .idle .fA,
+  .flake { animation: fall linear infinite; }
   .lights .fA,
-  .village .fA {
-    animation: frameA 0.5s steps(1, end) infinite;
-  }
-  .idle .fB,
+  .idle .fA { animation: fadeA 1.8s ease-in-out infinite alternate; }
   .lights .fB,
-  .village .fB {
-    animation: frameB 0.5s steps(1, end) infinite;
-  }
-  .lights .fA,
-  .lights .fB,
-  .village .fA,
-  .village .fB {
-    animation-duration: 1.25s;
-  }
-  .idle .dangle {
-    animation: dangle 2.75s steps(3, end) infinite;
-  }
-  .lights {
-    animation: sway 7s steps(6, end) infinite;
-  }
+  .idle .fB { animation: fadeB 1.8s ease-in-out infinite alternate; }
+
+  .tagHang { animation: swing5 3.2s ease-in-out infinite alternate; }
+  .tagTail { animation: flutter 0.9s ease-in-out infinite alternate; }
+  .treeDotA { animation: blinkDot 1.4s ease-in-out infinite alternate; }
+  .treeDotB { animation: blinkDot 1.4s ease-in-out infinite alternate-reverse; }
+  .caneSway { animation: swing4 3.4s ease-in-out infinite alternate; }
+  .caneShine { animation: gleam 3.6s ease-in-out infinite; }
+  .bellBody { animation: swing10 1.6s ease-in-out infinite alternate; }
+  .bellClapper { animation: clapper 1.6s ease-in-out infinite alternate; }
+  .chimeMark { animation: chime 1.6s ease-in-out infinite alternate; }
+  .stampBadge { animation: peek 2.8s ease-in-out infinite alternate; }
+  .starMain { animation: twinkle 2.4s ease-in-out infinite alternate; }
+  .sparkleDot { animation: sparkle 1.6s ease-in-out infinite alternate; }
+  .sparkleDelay { animation-delay: -0.8s; }
+  .baublePivot { animation: swing6 3s ease-in-out infinite alternate; }
+  .gingerBob { animation: bob 1.8s ease-in-out infinite alternate; }
+  .globeRock { animation: swing5 3s ease-in-out infinite alternate; }
+  .globeDot { animation: drift 2.2s ease-in-out infinite alternate; }
+  .globeDot:nth-of-type(2n) { animation-delay: -1.1s; }
+  .bowLeft { animation: flexLoop 2.2s ease-in-out infinite alternate; }
+  .bowRight { animation: flexLoop 2.2s ease-in-out infinite alternate-reverse; }
+  .sealStamp { animation: press 3.8s ease-in-out infinite; }
+  .confettiRing { animation: spin 14s linear infinite; }
+  .confettiPip { animation: sparkle 1.4s ease-in-out infinite alternate; }
+  .confettiPip:nth-of-type(2n) { animation-delay: -0.7s; }
+  .burstStar { animation: pop 1.8s ease-in-out infinite alternate; }
 }
 
-@keyframes blink {
-  0%, 88%, 96%, 100% { transform: scaleY(1); }
-  92% { transform: scaleY(0.1); }
-}
-@keyframes frameA {
-  0%, 100% { opacity: 1; }
-  50% { opacity: 0; }
-}
-@keyframes frameB {
-  0%, 100% { opacity: 0; }
-  50% { opacity: 1; }
-}
-@keyframes idleHold {
-  0%, 100% { transform: translate(0, 0) rotate(0deg); }
-  33% { transform: translate(0, -3px) rotate(-2deg); }
-  66% { transform: translate(1px, 0) rotate(2deg); }
-}
-@keyframes hohoPop {
-  0%, 100% { transform: scale(1) rotate(-4deg); }
-  50% { transform: scale(1.08) rotate(2deg); }
-}
-@keyframes squashBounce {
-  0%, 100% { transform: scale(1, 1); }
-  18% { transform: scale(1.08, 0.9); }
-  40% { transform: scale(0.95, 1.07) translateY(-9px); }
-  58% { transform: scale(1.05, 0.94); }
-  74% { transform: scale(0.99, 1.02); }
-}
-@keyframes bob {
-  0%, 100% { transform: translateY(0) rotate(0deg); }
-  50% { transform: translateY(-4px) rotate(-3deg); }
-}
-/* Santa ducks down the chimney and pops back up (units are the village's). */
-@keyframes chimneyPop {
-  0%, 62%, 100% { transform: translateY(0); }
-  66% { transform: translateY(14px); }
-  70%, 80% { transform: translateY(48px); }
-  84% { transform: translateY(16px); }
-  88% { transform: translateY(-3px); }
-}
 @keyframes fall {
   from { transform: translate(0, 0) rotate(0deg); }
   to { transform: translate(-30px, 640px) rotate(240deg); }
 }
-@keyframes sway {
-  0%, 100% { transform: rotate(0deg); }
-  50% { transform: rotate(-1.5deg); }
+@keyframes fadeA {
+  from { opacity: 1; }
+  to { opacity: 0.15; }
 }
-@keyframes dangle {
-  0%, 100% { transform: rotate(0deg); }
-  40% { transform: rotate(-8deg); }
-  70% { transform: rotate(6deg); }
+@keyframes fadeB {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+@keyframes swing4 {
+  from { transform: rotate(-4deg); }
+  to { transform: rotate(4deg); }
+}
+@keyframes swing5 {
+  from { transform: rotate(-5deg); }
+  to { transform: rotate(5deg); }
+}
+@keyframes swing6 {
+  from { transform: rotate(-6deg); }
+  to { transform: rotate(6deg); }
+}
+@keyframes swing10 {
+  from { transform: rotate(-10deg); }
+  to { transform: rotate(10deg); }
+}
+@keyframes clapper {
+  from { transform: rotate(14deg); }
+  to { transform: rotate(-14deg); }
+}
+@keyframes flutter {
+  from { transform: scaleX(0.86) skewY(4deg); }
+  to { transform: scaleX(1.04) skewY(-3deg); }
+}
+@keyframes blinkDot {
+  from { opacity: 1; }
+  to { opacity: 0.3; }
+}
+/* the gleam crosses, then rests off the cane */
+@keyframes gleam {
+  0% { transform: translateX(-10px); }
+  55%, 100% { transform: translateX(28px); }
+}
+@keyframes chime {
+  from { opacity: 0; transform: scale(0.8); }
+  to { opacity: 1; transform: scale(1.05); }
+}
+@keyframes peek {
+  from { transform: translateY(2px) rotate(-4deg); }
+  to { transform: translateY(-2px) rotate(3deg); }
+}
+@keyframes twinkle {
+  from { transform: scale(0.92) rotate(0deg); }
+  to { transform: scale(1.06) rotate(8deg); }
+}
+@keyframes sparkle {
+  from { opacity: 0.3; transform: scale(0.7); }
+  to { opacity: 1; transform: scale(1.1); }
+}
+@keyframes bob {
+  from { transform: translateY(0); }
+  to { transform: translateY(-2.5px); }
+}
+@keyframes drift {
+  from { transform: translateY(0); opacity: 1; }
+  to { transform: translateY(4px); opacity: 0.5; }
+}
+@keyframes flexLoop {
+  from { transform: scale(0.92); }
+  to { transform: scale(1.04); }
+}
+/* resting most of the loop, then a quick press */
+@keyframes press {
+  0%, 70%, 100% { transform: scale(1); }
+  78% { transform: scale(0.9); }
+  86% { transform: scale(1.04); }
+}
+@keyframes spin {
+  to { transform: rotate(360deg); }
+}
+@keyframes pop {
+  from { transform: scale(0.9); }
+  to { transform: scale(1.08); }
 }

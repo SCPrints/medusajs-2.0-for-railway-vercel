@@ -191,7 +191,7 @@ export default async function ByoPage({
       {/* 1. Hero header */}
       <section className="content-container relative py-14 small:py-20">
         {/* Seasonal: the patchwork monster brought its own tee (Halloween only). */}
-        <SeasonalMarginMascot halloween="patchwork" christmas="present" size={120} className="right-6 top-10" show="hidden small:block" />
+        <SeasonalMarginMascot halloween="patchwork" christmas="bow" size={120} className="right-6 top-10" show="hidden small:block" />
         <header className="mx-auto max-w-3xl text-center">
           <p className="text-xs font-semibold uppercase tracking-[0.18em]">
             Bring your own

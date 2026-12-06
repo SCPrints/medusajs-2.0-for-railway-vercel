@@ -14,7 +14,7 @@ import { SeasonalMarginMascot } from "@modules/themes/components/seasonal-decora
 /** Seasonal mascot per service (Halloween theme only). */
 const SERVICE_MASCOT = {
   "screen-printing": { halloween: "vampire", christmas: "tree" },
-  "digital-transfers": { halloween: "mummy", christmas: "gingerbread" },
+  "digital-transfers": { halloween: "mummy", christmas: "seal" },
 } as const
 
 const SERVICE_PLACEHOLDER_IMAGES_BY_SLUG: Record<string, string[]> = {

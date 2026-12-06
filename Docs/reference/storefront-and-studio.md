@@ -168,7 +168,7 @@ Date-driven site looks with a "<Theme> look" switch in the footer. One theme run
 | --- | --- |
 | Schedule, labels, "order by" cut-offs | [storefront/src/lib/themes/config.ts](../../storefront/src/lib/themes/config.ts): Halloween 1 Oct – 1 Nov (order by 24 Oct), Christmas 1–26 Dec (order by 11 Dec). Cut-offs can be overridden with `HALLOWEEN_ORDER_CUTOFF` / `CHRISTMAS_ORDER_CUTOFF` ("MM-DD") on Vercel. |
 | Colours, logo swap/hat, section mark, promo-line switches | [storefront/src/styles/themes.css](../../storefront/src/styles/themes.css) |
-| Shared ink + cel-paint drawing kit | [storefront/src/modules/themes/ink.tsx](../../storefront/src/modules/themes/ink.tsx) |
+| Drawing styles | Halloween: the ink + cel-paint kit in [storefront/src/modules/themes/ink.tsx](../../storefront/src/modules/themes/ink.tsx). Christmas: Sean's 12-icon SVG set (supplied 6 Dec 2026) in `christmas/icons.tsx`, each with its own CSS animation in `christmas.module.css`; `christmas/art.tsx` keeps only the header lights and snowflakes. The first ink-style Christmas cast was rejected as amateur. |
 | Each theme's art, hero overlay, header decor, CTA mascot, mascot registry | `storefront/src/modules/themes/<theme>/` |
 | Theme-gated placements (lazy, nothing downloads for classic) | [seasonal-decorations.tsx](../../storefront/src/modules/themes/components/seasonal-decorations.tsx): `<SeasonalMascot halloween="…" christmas="…" />` names a mascot per theme |
 | Review pages (noindex) | `/au/sandbox/halloween`, `/au/sandbox/christmas` |
