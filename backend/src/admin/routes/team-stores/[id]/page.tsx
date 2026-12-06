@@ -203,7 +203,7 @@ const TeamStorePage = () => {
       </Container>
 
       <Items view={view} reload={load} editable={editable} />
-      <Run store={s} run={run} reload={load} />
+      <Run store={s} items={view.items} run={run} reload={load} />
 
       <Container className="flex flex-col gap-3 p-6">
         <Heading level="h2">Details</Heading>
@@ -497,7 +497,7 @@ function AddItem({ storeId, reload }: { storeId: string; reload: () => Promise<v
   )
 }
 
-function Run({ store, run, reload }: { store: View["store"]; run: RunSummary | null; reload: () => Promise<void> }) {
+function Run({ store, items, run, reload }: { store: View["store"]; items: Item[]; run: RunSummary | null; reload: () => Promise<void> }) {
   const [stage, setStage] = useState("ordered")
   const [busy, setBusy] = useState(false)
   const [result, setResult] = useState<string | null>(null)
@@ -541,6 +541,7 @@ function Run({ store, run, reload }: { store: View["store"]; run: RunSummary | n
           <Table.Header>
             <Table.Row>
               <Table.HeaderCell>Item</Table.HeaderCell>
+              <Table.HeaderCell>Colour</Table.HeaderCell>
               <Table.HeaderCell>Sizes</Table.HeaderCell>
               <Table.HeaderCell>Units</Table.HeaderCell>
             </Table.Row>
@@ -549,6 +550,7 @@ function Run({ store, run, reload }: { store: View["store"]; run: RunSummary | n
             {run.items.map((i) => (
               <Table.Row key={i.item_id}>
                 <Table.Cell>{i.title}</Table.Cell>
+                <Table.Cell>{items.find((x) => x.id === i.item_id)?.colour ?? "—"}</Table.Cell>
                 <Table.Cell>{i.sizes.map((x) => `${x.size} × ${x.quantity}`).join(", ")}</Table.Cell>
                 <Table.Cell>{i.units}</Table.Cell>
               </Table.Row>
