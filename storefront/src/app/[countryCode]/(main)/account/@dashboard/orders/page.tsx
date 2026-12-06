@@ -25,7 +25,7 @@ export default async function Orders({
     <div className="w-full" data-testid="orders-page-wrapper">
       <header className="relative mb-8 border-l-4 border-brand pl-4">
         {/* Seasonal: the stamp ghost approves proofs (Halloween only). */}
-        <SeasonalMarginMascot halloween="stamp-ghost" christmas="stamp" size={110} className="right-0 -top-2" />
+        <SeasonalMarginMascot halloween="stamp-ghost" christmas="parcel" size={110} className="right-0 -top-2" />
         <p className="text-xs font-semibold uppercase tracking-[0.12em]">
           Order history
         </p>

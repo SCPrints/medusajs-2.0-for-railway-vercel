@@ -6,7 +6,7 @@ import { readFileSync, writeFileSync } from "node:fs"
 import { join } from "node:path"
 
 import { Flake, Lights } from "./art"
-import { Bell, Bow, CandyCane, Confetti, GiftTag, GingerbreadCookie, MiniTree, ParcelStamp, Snowglobe, StarBadge, SwayBauble, WaxSeal } from "./icons"
+import { Bauble, GumNuts, Hibiscus, Horizon, Parcel, Patch, Pines, Seal, Starburst, Sun, Tide, Wave } from "./icons"
 import ChristmasHeroArt from "./hero-art"
 
 // CSS modules aren't transformed by the jest config; echo class names back.
@@ -15,7 +15,7 @@ jest.mock("./christmas.module.css", () => ({
   default: new Proxy({}, { get: (_t, k) => String(k) }),
 }))
 
-const ART = { GiftTag, MiniTree, CandyCane, Bell, ParcelStamp, StarBadge, SwayBauble, GingerbreadCookie, Snowglobe, Bow, WaxSeal, Confetti, Lights, Flake }
+const ART = { Sun, Wave, Pines, Hibiscus, Parcel, Starburst, Bauble, Patch, Tide, GumNuts, Seal, Horizon, Lights, Flake }
 
 describe("christmas art", () => {
   // Each render gets its own id prefix, as one React tree would, so pieces
@@ -46,9 +46,9 @@ describe("christmas art", () => {
   it("two copies on one page never share an id", () => {
     const page = renderToStaticMarkup(
       <>
-        <CandyCane />
-        <SwayBauble />
-        <CandyCane />
+        <Hibiscus />
+        <Bauble />
+        <Hibiscus />
       </>
     )
     const ids = [...page.matchAll(/ id="([^"]+)"/g)].map((m) => m[1])
@@ -95,7 +95,7 @@ describe("christmas art", () => {
         <div style="position:relative;padding:112px 0 0 64px;max-width:760px;font-family:system-ui">
           <p style="display:inline-flex;border-radius:999px;background:rgb(var(--header-bg));color:rgb(var(--seasonal-glow));padding:6px 14px;font:600 14px system-ui">Christmas gear? Order by 11 December for delivery before Christmas.</p>
           <h1 style="font:800 56px/1.05 system-ui;margin:18px 0">Custom printed gear for Sydney teams, clubs and brands.</h1>
-          <span style="position:relative;display:inline-flex"><a style="display:inline-flex;background:rgb(var(--brand));color:#fff;padding:14px 24px;border-radius:8px;font:600 14px system-ui">Shop the range →</a>${render(<GiftTag className="cta" />)}</span>
+          <span style="position:relative;display:inline-flex"><a style="display:inline-flex;background:rgb(var(--brand));color:#fff;padding:14px 24px;border-radius:8px;font:600 14px system-ui">Shop the range →</a>${render(<Bauble className="cta" />)}</span>
         </div>
       </section>`
     writeFileSync(

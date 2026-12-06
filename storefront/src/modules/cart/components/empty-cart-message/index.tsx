@@ -45,7 +45,7 @@ const EmptyCartMessage = () => {
     >
       <div className="mx-auto max-w-xl text-center">
         {/* Seasonal: a cat has claimed the empty box (Halloween theme only). */}
-        <SeasonalMascot halloween="cat" christmas="tag" size={150} className="mx-auto mb-4" />
+        <SeasonalMascot halloween="cat" christmas="tide" size={150} className="mx-auto mb-4" />
         <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-full border border-ui-border-base bg-white text-brand">
           <CartIcon />
         </div>

@@ -4,7 +4,7 @@ import type { ComponentType, CSSProperties, SVGProps } from "react"
 
 import { usePageHidden } from "../halloween/use-page-hidden"
 import { Lights } from "./art"
-import { Bell, Bow, CandyCane, Confetti, GiftTag, GingerbreadCookie, MiniTree, ParcelStamp, Snowglobe, StarBadge, SwayBauble, WaxSeal } from "./icons"
+import { Bauble, GumNuts, Hibiscus, Horizon, Parcel, Patch, Pines, Seal, Starburst, Sun, Tide, Wave } from "./icons"
 import s from "./christmas.module.css"
 
 type Entry = {
@@ -16,18 +16,18 @@ type Entry = {
 
 /** Every Christmas mascot. Keys are the `name` prop of <ChristmasMascot>. */
 export const MASCOTS = {
-  tag: { label: "Gift tag", note: "Hanging tag; the ribbon tail flutters.", C: GiftTag },
-  tree: { label: "Mini tree", note: "Ornaments twinkle in turn.", C: MiniTree },
-  "candy-cane": { label: "Candy cane", note: "Gentle tilt, a gleam across the stripes.", C: CandyCane },
-  bell: { label: "Bell", note: "Swings and chimes.", C: Bell },
-  stamp: { label: "Parcel stamp", note: "Peeks up and settles.", C: ParcelStamp },
-  star: { label: "Star", note: "Twinkles, with two sparkles.", C: StarBadge },
-  bauble: { label: "Bauble", note: "Sways on its string.", C: SwayBauble },
-  gingerbread: { label: "Gingerbread", note: "Bobs gently.", C: GingerbreadCookie },
-  snowglobe: { label: "Snowglobe", note: "Rocks on its base; snow specks drift.", C: Snowglobe },
-  bow: { label: "Bow", note: "Loops gently flex.", C: Bow },
-  seal: { label: "Wax seal", note: "Pressed now and then.", C: WaxSeal },
-  confetti: { label: "Starburst", note: "Confetti ring turns slowly.", C: Confetti },
+  sun: { label: "Santa-hat sun", note: "Rays pulse, the disc bobs.", C: Sun },
+  wave: { label: "Barrel wave", note: "Swells; the foam lines slide.", C: Wave },
+  pines: { label: "Norfolk pines", note: "The grove sways, stars twinkle.", C: Pines },
+  hibiscus: { label: "Hibiscus", note: "Blossom breathes, leaves sway.", C: Hibiscus },
+  parcel: { label: "Parcel", note: "Hovers; the gum bough sways.", C: Parcel },
+  starburst: { label: "Starburst", note: "Star swings, confetti halo breathes.", C: Starburst },
+  bauble: { label: "Bauble", note: "Swings; its gold star glints.", C: Bauble },
+  patch: { label: "Embroidered patch", note: "Chevrons shift, the sprig sways.", C: Patch },
+  tide: { label: "Tide", note: "Water undulates, foam bubbles.", C: Tide },
+  gumnuts: { label: "Gum nuts", note: "Sprig sways, the nuts bob.", C: GumNuts },
+  seal: { label: "Wax seal", note: "Stamps; the ticks flash.", C: Seal },
+  horizon: { label: "Outback star", note: "Strata drift, the star glints.", C: Horizon },
   lights: { label: "Fairy lights", note: "Two swags, twinkling.", C: Lights },
 } satisfies Record<string, Entry>
 

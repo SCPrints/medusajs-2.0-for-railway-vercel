@@ -1,8 +1,8 @@
 /* Christmas decorations. Loaded only with the lazy Christmas chunk.
    Motion is gentle and smooth (ease-in-out), opt-in via
    prefers-reduced-motion: no-preference, and `.paused` (tab hidden / hero
-   off-screen) freezes it. The icon classes (.tagHang, .bellBody, …) are the
-   hooks in ./icons.tsx. */
+   off-screen) freezes it. The `scp-anim-*` classes are the icon hooks in
+   ./icons.tsx. */
 
 .layer {
   position: absolute;
@@ -31,25 +31,25 @@
   );
 }
 
-.star {
+.sun {
   position: absolute;
-  top: 5%;
-  right: 6%;
-  width: 120px;
+  top: 4%;
+  right: 5%;
+  width: 130px;
 }
 
-.globe {
+.sea {
   position: absolute;
-  right: 3%;
-  bottom: 3%;
+  right: 2%;
+  bottom: 2%;
   width: 170px;
 }
 
-.ground {
+.pines {
   position: absolute;
-  right: calc(3% + 116px);
-  bottom: 3%;
-  width: 110px;
+  right: calc(2% + 150px);
+  bottom: 2%;
+  width: 150px;
 }
 
 /* Hangs beside the "Shop the range" button (anchored to its wrapper). */
@@ -90,9 +90,9 @@
 
 /* Below `tablet` the hero copy fills the frame: keep only the CTA tag. */
 @media (max-width: 767px) {
-  .star,
-  .globe,
-  .ground,
+  .sun,
+  .sea,
+  .pines,
   .snow {
     display: none;
   }
@@ -124,48 +124,43 @@
   }
 }
 
-/* ---- Icon pivots (user units of each icon's viewBox) ------------------ */
+/* ---- Icon animations ------------------------------------------------- */
 
-.tagHang,
-.tagTail,
-.caneSway,
-.bellBody,
-.bellClapper,
-.baublePivot,
-.globeRock,
-.bowLeft,
-.bowRight,
-.confettiRing {
-  transform-box: view-box;
-}
-.tagHang { transform-origin: 60px 4px; }
-.tagTail { transform-origin: 61px 42px; }
-.caneSway { transform-origin: 50px 114px; }
-.bellBody { transform-origin: 60px 4px; }
-.bellClapper { transform-origin: 60px 84px; }
-.baublePivot { transform-origin: 60px 0; }
-.globeRock { transform-origin: 60px 112px; }
-.bowLeft { transform-origin: 56px 52px; }
-.bowRight { transform-origin: 64px 52px; }
-.confettiRing { transform-origin: 60px 60px; }
+/* Sean's animation set (second version, 7 Dec 2026), as supplied except: the
+   speed knob keeps a default (var(--scp-speed, 1)); motion is opt-in under
+   prefers-reduced-motion: no-preference like the rest of the theme (instead of
+   a global reduce rule, which CSS modules can't hold; his rule's
+   `transform: none` would also have wiped any SVG transform attribute); and
+   translate distances are doubled because the icons are drawn on a 120-unit
+   viewBox. */
 
-.starMain,
-.sparkleDot,
-.stampBadge,
-.sealStamp,
-.burstStar,
-.chimeMark,
-.confettiPip,
-.globeDot {
+.scp-anim-sun-rays,
+.scp-anim-sun-core,
+.scp-anim-barrel-crest,
+.scp-anim-pines-twinkle,
+.scp-anim-hibiscus-blossom,
+.scp-anim-hibiscus-leaves,
+.scp-anim-parcel-box,
+.scp-anim-burst-star,
+.scp-anim-burst-halo,
+.scp-anim-bauble-star,
+.scp-anim-patch-chevrons,
+.scp-anim-tide-ribbon,
+.scp-anim-tide-foam,
+.scp-anim-gumnut-cups,
+.scp-anim-seal-badge,
+.scp-anim-seal-rays,
+.scp-anim-horizon-strata,
+.scp-anim-compass-star {
   transform-box: fill-box;
-  transform-origin: 50% 50%;
+  transform-origin: center;
 }
-.gingerBob {
-  transform-box: fill-box;
-  transform-origin: 50% 100%;
-}
-
-/* ---- Motion (opt-in) -------------------------------------------------- */
+.scp-anim-barrel-wave,
+.scp-anim-patch-foliage { transform-box: fill-box; transform-origin: center bottom; }
+.scp-anim-pines-grove { transform-box: fill-box; transform-origin: 35% 92%; }
+.scp-anim-parcel-bough { transform-box: fill-box; transform-origin: 20% 80%; }
+.scp-anim-bauble-hanger { transform-box: fill-box; transform-origin: 50% 6%; }
+.scp-anim-gumnut-stem { transform-box: fill-box; transform-origin: 22% 84%; }
 
 @media (prefers-reduced-motion: no-preference) {
   .flake { animation: fall linear infinite; }
@@ -174,30 +169,30 @@
   .lights .fB,
   .idle .fB { animation: fadeB 1.8s ease-in-out infinite alternate; }
 
-  .tagHang { animation: swing5 3.2s ease-in-out infinite alternate; }
-  .tagTail { animation: flutter 0.9s ease-in-out infinite alternate; }
-  .treeDotA { animation: blinkDot 1.4s ease-in-out infinite alternate; }
-  .treeDotB { animation: blinkDot 1.4s ease-in-out infinite alternate-reverse; }
-  .caneSway { animation: swing4 3.4s ease-in-out infinite alternate; }
-  .caneShine { animation: gleam 3.6s ease-in-out infinite; }
-  .bellBody { animation: swing10 1.6s ease-in-out infinite alternate; }
-  .bellClapper { animation: clapper 1.6s ease-in-out infinite alternate; }
-  .chimeMark { animation: chime 1.6s ease-in-out infinite alternate; }
-  .stampBadge { animation: peek 2.8s ease-in-out infinite alternate; }
-  .starMain { animation: twinkle 2.4s ease-in-out infinite alternate; }
-  .sparkleDot { animation: sparkle 1.6s ease-in-out infinite alternate; }
-  .sparkleDelay { animation-delay: -0.8s; }
-  .baublePivot { animation: swing6 3s ease-in-out infinite alternate; }
-  .gingerBob { animation: bob 1.8s ease-in-out infinite alternate; }
-  .globeRock { animation: swing5 3s ease-in-out infinite alternate; }
-  .globeDot { animation: drift 2.2s ease-in-out infinite alternate; }
-  .globeDot:nth-of-type(2n) { animation-delay: -1.1s; }
-  .bowLeft { animation: flexLoop 2.2s ease-in-out infinite alternate; }
-  .bowRight { animation: flexLoop 2.2s ease-in-out infinite alternate-reverse; }
-  .sealStamp { animation: press 3.8s ease-in-out infinite; }
-  .confettiRing { animation: spin 14s linear infinite; }
-  .confettiPip { animation: sparkle 1.4s ease-in-out infinite alternate; }
-  .burstStar { animation: pop 1.8s ease-in-out infinite alternate; }
+  .scp-anim-sun-rays { animation: scp-sun-rays-pulse calc(4.8s * var(--scp-speed, 1)) ease-in-out infinite; }
+  .scp-anim-sun-core { animation: scp-sun-core-shift calc(3.8s * var(--scp-speed, 1)) ease-in-out infinite; }
+  .scp-anim-barrel-wave { animation: scp-barrel-swell calc(4.4s * var(--scp-speed, 1)) ease-in-out infinite; }
+  .scp-anim-barrel-crest { animation: scp-barrel-foam calc(3.2s * var(--scp-speed, 1)) ease-in-out infinite; }
+  .scp-anim-pines-grove { animation: scp-pines-sway calc(4.2s * var(--scp-speed, 1)) ease-in-out infinite; }
+  .scp-anim-pines-twinkle { animation: scp-pines-stars calc(2.9s * var(--scp-speed, 1)) ease-in-out infinite; }
+  .scp-anim-hibiscus-blossom { animation: scp-hibiscus-breathe calc(3.9s * var(--scp-speed, 1)) ease-in-out infinite; }
+  .scp-anim-hibiscus-leaves { animation: scp-hibiscus-fronds calc(4.5s * var(--scp-speed, 1)) ease-in-out infinite; }
+  .scp-anim-parcel-box { animation: scp-parcel-hover calc(4s * var(--scp-speed, 1)) ease-in-out infinite; }
+  .scp-anim-parcel-bough { animation: scp-parcel-sprig calc(3.3s * var(--scp-speed, 1)) ease-in-out infinite; }
+  .scp-anim-burst-star { animation: scp-burst-spin calc(3.6s * var(--scp-speed, 1)) ease-in-out infinite; }
+  .scp-anim-burst-halo { animation: scp-burst-pips calc(2.6s * var(--scp-speed, 1)) ease-in-out infinite; }
+  .scp-anim-bauble-hanger { animation: scp-bauble-pendulum calc(3.8s * var(--scp-speed, 1)) ease-in-out infinite; }
+  .scp-anim-bauble-star { animation: scp-bauble-accent calc(2.7s * var(--scp-speed, 1)) ease-in-out infinite; }
+  .scp-anim-patch-chevrons { animation: scp-patch-shift calc(3.5s * var(--scp-speed, 1)) ease-in-out infinite; }
+  .scp-anim-patch-foliage { animation: scp-patch-stem calc(4s * var(--scp-speed, 1)) ease-in-out infinite; }
+  .scp-anim-tide-ribbon { animation: scp-tide-undulate calc(4.3s * var(--scp-speed, 1)) ease-in-out infinite; }
+  .scp-anim-tide-foam { animation: scp-tide-bubbles calc(3s * var(--scp-speed, 1)) ease-in-out infinite; }
+  .scp-anim-gumnut-stem { animation: scp-gumnut-sway calc(4.1s * var(--scp-speed, 1)) ease-in-out infinite; }
+  .scp-anim-gumnut-cups { animation: scp-gumnut-pods calc(3.2s * var(--scp-speed, 1)) ease-in-out infinite; }
+  .scp-anim-seal-badge { animation: scp-seal-stamp calc(4s * var(--scp-speed, 1)) ease-in-out infinite; }
+  .scp-anim-seal-rays { animation: scp-seal-ticks calc(2.7s * var(--scp-speed, 1)) ease-in-out infinite; }
+  .scp-anim-horizon-strata { animation: scp-horizon-drift calc(4.5s * var(--scp-speed, 1)) ease-in-out infinite; }
+  .scp-anim-compass-star { animation: scp-compass-glint calc(2.8s * var(--scp-speed, 1)) ease-in-out infinite; }
 }
 
 @keyframes fall {
@@ -212,77 +207,28 @@
   from { opacity: 0; }
   to { opacity: 1; }
 }
-@keyframes swing4 {
-  from { transform: rotate(-4deg); }
-  to { transform: rotate(4deg); }
-}
-@keyframes swing5 {
-  from { transform: rotate(-5deg); }
-  to { transform: rotate(5deg); }
-}
-@keyframes swing6 {
-  from { transform: rotate(-6deg); }
-  to { transform: rotate(6deg); }
-}
-@keyframes swing10 {
-  from { transform: rotate(-10deg); }
-  to { transform: rotate(10deg); }
-}
-@keyframes clapper {
-  from { transform: rotate(14deg); }
-  to { transform: rotate(-14deg); }
-}
-@keyframes flutter {
-  from { transform: scaleX(0.86) skewY(4deg); }
-  to { transform: scaleX(1.04) skewY(-3deg); }
-}
-@keyframes blinkDot {
-  from { opacity: 1; }
-  to { opacity: 0.3; }
-}
-/* the gleam crosses, then rests off the cane */
-@keyframes gleam {
-  0% { transform: translateX(0); }
-  55%, 100% { transform: translateX(90px); }
-}
-@keyframes chime {
-  from { opacity: 0; transform: scale(0.8); }
-  to { opacity: 1; transform: scale(1.05); }
-}
-@keyframes peek {
-  from { transform: translateY(4px) rotate(-4deg); }
-  to { transform: translateY(-4px) rotate(3deg); }
-}
-@keyframes twinkle {
-  from { transform: scale(0.92) rotate(0deg); }
-  to { transform: scale(1.06) rotate(8deg); }
-}
-@keyframes sparkle {
-  from { opacity: 0.3; transform: scale(0.7); }
-  to { opacity: 1; transform: scale(1.1); }
-}
-@keyframes bob {
-  from { transform: translateY(0); }
-  to { transform: translateY(-5px); }
-}
-@keyframes drift {
-  from { transform: translateY(0); opacity: 1; }
-  to { transform: translateY(8px); opacity: 0.5; }
-}
-@keyframes flexLoop {
-  from { transform: scale(0.92); }
-  to { transform: scale(1.04); }
-}
-/* resting most of the loop, then a quick press */
-@keyframes press {
-  0%, 70%, 100% { transform: scale(1); }
-  78% { transform: scale(0.9); }
-  86% { transform: scale(1.04); }
-}
-@keyframes spin {
-  to { transform: rotate(360deg); }
-}
-@keyframes pop {
-  from { transform: scale(0.9); }
-  to { transform: scale(1.08); }
-}
+
+@keyframes scp-sun-rays-pulse { 0%, 100% { transform: scale(0.97) rotate(0deg); opacity: 0.9; } 50% { transform: scale(1.035) rotate(3deg); opacity: 1; } }
+@keyframes scp-sun-core-shift { 0%, 100% { transform: translateY(0px) scale(0.99); } 50% { transform: translateY(-4px) scale(1.02); } }
+@keyframes scp-barrel-swell { 0%, 100% { transform: translateX(0px) rotate(-1.5deg); } 50% { transform: translateX(5px) rotate(1.8deg); } }
+@keyframes scp-barrel-foam { 0%, 100% { transform: translateX(-4px); opacity: 0.85; } 50% { transform: translateX(5px); opacity: 1; } }
+@keyframes scp-pines-sway { 0%, 100% { transform: rotate(-2.4deg); } 50% { transform: rotate(2.4deg); } }
+@keyframes scp-pines-stars { 0%, 100% { transform: scale(0.9) rotate(0deg); opacity: 0.72; } 50% { transform: scale(1.12) rotate(12deg); opacity: 1; } }
+@keyframes scp-hibiscus-breathe { 0%, 100% { transform: scale(0.97) rotate(-2deg); } 50% { transform: scale(1.03) rotate(2.2deg); } }
+@keyframes scp-hibiscus-fronds { 0%, 100% { transform: rotate(-2.8deg); } 50% { transform: rotate(2.8deg); } }
+@keyframes scp-parcel-hover { 0%, 100% { transform: translateY(0px) rotate(-1.2deg); } 50% { transform: translateY(-6px) rotate(1.4deg); } }
+@keyframes scp-parcel-sprig { 0%, 100% { transform: rotate(-3.5deg); } 50% { transform: rotate(3.5deg); } }
+@keyframes scp-burst-spin { 0%, 100% { transform: rotate(-6deg) scale(0.95); } 50% { transform: rotate(8deg) scale(1.06); } }
+@keyframes scp-burst-pips { 0%, 100% { opacity: 0.55; transform: scale(0.92); } 50% { opacity: 1; transform: scale(1.12); } }
+@keyframes scp-bauble-pendulum { 0%, 100% { transform: rotate(-6.5deg); } 50% { transform: rotate(6.5deg); } }
+@keyframes scp-bauble-accent { 0%, 100% { opacity: 0.72; transform: scale(0.94); } 50% { opacity: 1; transform: scale(1.08); } }
+@keyframes scp-patch-shift { 0%, 100% { transform: translateY(0px); } 50% { transform: translateY(-5px); } }
+@keyframes scp-patch-stem { 0%, 100% { transform: rotate(-3deg); } 50% { transform: rotate(3deg); } }
+@keyframes scp-tide-undulate { 0%, 100% { transform: translateX(-4px) scaleY(0.98); } 50% { transform: translateX(5px) scaleY(1.03); } }
+@keyframes scp-tide-bubbles { 0%, 100% { transform: translateY(0px); opacity: 0.78; } 50% { transform: translateY(-5px); opacity: 1; } }
+@keyframes scp-gumnut-sway { 0%, 100% { transform: rotate(-4deg); } 50% { transform: rotate(4deg); } }
+@keyframes scp-gumnut-pods { 0%, 100% { transform: translateY(0px); } 50% { transform: translateY(-5px); } }
+@keyframes scp-seal-stamp { 0%, 66%, 100% { transform: scale(1) rotate(0deg); } 74% { transform: scale(0.95) rotate(-2deg); } 83% { transform: scale(1.04) rotate(2deg); } }
+@keyframes scp-seal-ticks { 0%, 100% { opacity: 0.65; transform: scale(0.95); } 50% { opacity: 1; transform: scale(1.08); } }
+@keyframes scp-horizon-drift { 0%, 100% { transform: translateX(-4px); } 50% { transform: translateX(4px); } }
+@keyframes scp-compass-glint { 0%, 100% { transform: scale(0.92) rotate(0deg); opacity: 0.75; } 50% { transform: scale(1.12) rotate(15deg); opacity: 1; } }

@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react"
 
 import { usePageHidden, useReducedMotion } from "../halloween/use-page-hidden"
 import { Flake } from "./art"
-import { MiniTree, Snowglobe, StarBadge } from "./icons"
+import { Pines, Sun, Wave } from "./icons"
 import s from "./christmas.module.css"
 
 /** Snowflakes: left %, size px, fall seconds, delay seconds. Fixed so SSR-free renders stay stable. */
@@ -15,9 +15,9 @@ const FLAKES: [number, number, number, number][] = [
 ]
 
 /**
- * Christmas overlay for the home hero: summer-night tint, a twinkling star top
- * right, light snowfall over the right of the photo, and a snowglobe with a
- * little tree at the bottom right. Everything is aria-hidden and
+ * Christmas overlay for the home hero: summer-night tint, the Santa-hat sun top
+ * right, light snowfall over the right of the photo, and Norfolk pines beside a
+ * barrel wave at the bottom right. Everything is aria-hidden and
  * pointer-events: none. No snowfall or CSS motion under reduced motion; the
  * motion pauses while the tab is hidden or the hero is scrolled away.
  */
@@ -57,9 +57,9 @@ export default function ChristmasHeroArt() {
           ))}
         </div>
       ) : null}
-      <StarBadge className={s.star} focusable="false" />
-      <MiniTree className={s.ground} focusable="false" />
-      <Snowglobe className={s.globe} focusable="false" />
+      <Sun className={s.sun} focusable="false" />
+      <Pines className={s.pines} focusable="false" />
+      <Wave className={s.sea} focusable="false" />
     </div>
   )
 }
