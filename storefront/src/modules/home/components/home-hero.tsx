@@ -44,9 +44,11 @@ const CHRISTMAS_ORDER_BY = getSeasonalTheme("christmas")?.orderBy
 
 // Seasonal one-liners. Always in the static HTML, hidden unless the matching
 // theme is on <html> (see `.theme-seasonal` in styles/themes.css), so they
-// paint with the page — no client JS, no layout shift.
+// paint with the page — no client JS, no layout shift. The colour is
+// !important because globals.css colours every rounded-full + text-xs chip
+// with --brand-secondary (red on the dark pill at Christmas).
 const SEASONAL_LINE_CLASS =
-  "theme-seasonal mb-5 w-fit items-center gap-2 rounded-full bg-[rgb(var(--header-bg))] px-3.5 py-1.5 text-xs font-semibold text-[rgb(var(--seasonal-glow))] phone:text-sm"
+  "theme-seasonal mb-5 w-fit items-center gap-2 rounded-full bg-[rgb(var(--header-bg))] px-3.5 py-1.5 text-xs font-semibold text-[rgb(var(--seasonal-glow))]! phone:text-sm"
 
 const ArrowIcon = ({ className }: { className?: string }) => (
   <svg

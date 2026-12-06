@@ -136,7 +136,8 @@
   .village,
   .hoho,
   .ground,
-  .snow {
+  .snow,
+  .sleigh {
     display: none;
   }
   .cta {

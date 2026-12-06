@@ -698,13 +698,16 @@ export function Sleigh(props: Props) {
 /* ---- Fairy lights (header) ------------------------------------------- */
 
 const LIGHT_COLOURS = ["#ff4d5e", "#ffd23f", "#5be38a", "#59c3ff", "#ff7ab8"]
-/** Two sagging swags across the header's top-right corner; u = 0..2 along the wire. */
+/**
+ * Two shallow swags across the header's top-right corner; u = 0..2 along the
+ * wire. Kept shallow so the bulbs stay above the header's Account/Cart links.
+ */
 function swag(u: number): XY {
   const seg = u < 1 ? 0 : 1
   const t = u - seg
-  const [x0, y0] = seg ? [110, 8] : [10, 6]
-  const [x1, y1] = seg ? [220, 6] : [110, 8]
-  return [x0 + (x1 - x0) * t, y0 + (y1 - y0) * t + 20 * 4 * t * (1 - t)]
+  const [x0, y0] = seg ? [110, 4] : [10, 3]
+  const [x1, y1] = seg ? [220, 3] : [110, 4]
+  return [x0 + (x1 - x0) * t, y0 + (y1 - y0) * t + 8 * 4 * t * (1 - t)]
 }
 const WIRE: XY[] = Array.from({ length: 21 }, (_, i) => swag(i / 10))
 const BULBS = [0.18, 0.4, 0.6, 0.82, 1.18, 1.4, 1.6, 1.82].map((u, i) => {
@@ -716,14 +719,14 @@ const BULBS = [0.18, 0.4, 0.6, 0.82, 1.18, 1.4, 1.6, 1.82].map((u, i) => {
 export function Lights(props: Props) {
   const bulb = (b: (typeof BULBS)[number], glow: boolean) => (
     <g key={`${b.x}${glow}`} transform={`rotate(${b.tilt} ${b.x} ${b.y})`}>
-      {glow ? <circle cx={b.x} cy={b.y + 10} r="9" fill={b.c} opacity="0.35" /> : null}
-      <rect x={b.x - 2.6} y={b.y} width="5.2" height="4.4" rx="1" fill="#2b4a3a" />
-      <ellipse cx={b.x} cy={b.y + 10} rx="4" ry="6.2" fill={b.c} />
-      <ellipse cx={b.x - 1.3} cy={b.y + 8} rx="1.1" ry="2" fill="#fff" opacity="0.85" />
+      {glow ? <circle cx={b.x} cy={b.y + 8.5} r="7.5" fill={b.c} opacity="0.35" /> : null}
+      <rect x={b.x - 2.4} y={b.y} width="4.8" height="4" rx="1" fill="#2b4a3a" />
+      <ellipse cx={b.x} cy={b.y + 8.5} rx="3.5" ry="5" fill={b.c} />
+      <ellipse cx={b.x - 1.1} cy={b.y + 7} rx="1" ry="1.7" fill="#fff" opacity="0.85" />
     </g>
   )
   return (
-    <svg viewBox="0 0 224 60" {...props}>
+    <svg viewBox="0 0 224 30" {...props}>
       <Lines>
         <Ink d={T(WIRE, 1.3)} fill="#163326" />
       </Lines>
@@ -731,10 +734,10 @@ export function Lights(props: Props) {
       <g className={s.fB}>{BULBS.map((b, i) => bulb(b, i % 2 === 1))}</g>
       {/* holly pinning the left end */}
       <Paint>
-        <path d="M10 6c-4-6-12-6-16-2 4 0 4 4 8 4-2 2-2 6 0 8 2-4 6-6 8-10z" fill={PINE.base} />
-        <path d="M10 6c6-4 14-2 16 4-4-1-6 2-9 1 1 3 0 6-3 7 0-4-2-8-4-12z" fill={PINE.mid} />
-        <circle cx="8" cy="10" r="3" fill="#e8414e" />
-        <circle cx="13" cy="11" r="3" fill="#c22c3a" />
+        <path d="M10 3c-4-5-11-5-14-2 4 0 4 3 7 3-2 2-2 5 0 7 2-3 5-5 7-8z" fill={PINE.base} />
+        <path d="M10 3c6-3 13-2 15 3-4-1-6 2-9 1 1 3 0 5-3 6 0-4-1-7-3-10z" fill={PINE.mid} />
+        <circle cx="8" cy="7" r="2.6" fill="#e8414e" />
+        <circle cx="12.5" cy="8" r="2.6" fill="#c22c3a" />
       </Paint>
     </svg>
   )
