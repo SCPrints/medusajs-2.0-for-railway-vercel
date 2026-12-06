@@ -33,31 +33,31 @@
 
 .star {
   position: absolute;
-  top: 6%;
-  right: 7%;
-  width: 92px;
+  top: 5%;
+  right: 6%;
+  width: 120px;
 }
 
 .globe {
   position: absolute;
   right: 3%;
   bottom: 3%;
-  width: 140px;
+  width: 170px;
 }
 
 .ground {
   position: absolute;
-  right: calc(3% + 136px);
+  right: calc(3% + 116px);
   bottom: 3%;
-  width: 84px;
+  width: 110px;
 }
 
 /* Hangs beside the "Shop the range" button (anchored to its wrapper). */
 .cta {
   position: absolute;
-  right: -66px;
-  bottom: -8px;
-  width: 72px;
+  right: -82px;
+  bottom: -10px;
+  width: 88px;
   pointer-events: none;
 }
 
@@ -97,8 +97,8 @@
     display: none;
   }
   .cta {
-    width: 50px;
-    right: -46px;
+    width: 64px;
+    right: -60px;
   }
   .night {
     opacity: 0.6;
@@ -138,16 +138,16 @@
 .confettiRing {
   transform-box: view-box;
 }
-.tagHang { transform-origin: 24px 3px; }
-.tagTail { transform-origin: 32px 22px; }
-.caneSway { transform-origin: 24.5px 44px; }
-.bellBody { transform-origin: 28px 8px; }
-.bellClapper { transform-origin: 28px 30px; }
-.baublePivot { transform-origin: 26px 0; }
-.globeRock { transform-origin: 27px 49px; }
-.bowLeft { transform-origin: 26px 24px; }
-.bowRight { transform-origin: 30px 24px; }
-.confettiRing { transform-origin: 27px 27px; }
+.tagHang { transform-origin: 60px 4px; }
+.tagTail { transform-origin: 61px 42px; }
+.caneSway { transform-origin: 50px 114px; }
+.bellBody { transform-origin: 60px 4px; }
+.bellClapper { transform-origin: 60px 84px; }
+.baublePivot { transform-origin: 60px 0; }
+.globeRock { transform-origin: 60px 112px; }
+.bowLeft { transform-origin: 56px 52px; }
+.bowRight { transform-origin: 64px 52px; }
+.confettiRing { transform-origin: 60px 60px; }
 
 .starMain,
 .sparkleDot,
@@ -197,7 +197,6 @@
   .sealStamp { animation: press 3.8s ease-in-out infinite; }
   .confettiRing { animation: spin 14s linear infinite; }
   .confettiPip { animation: sparkle 1.4s ease-in-out infinite alternate; }
-  .confettiPip:nth-of-type(2n) { animation-delay: -0.7s; }
   .burstStar { animation: pop 1.8s ease-in-out infinite alternate; }
 }
 
@@ -243,16 +242,16 @@
 }
 /* the gleam crosses, then rests off the cane */
 @keyframes gleam {
-  0% { transform: translateX(-10px); }
-  55%, 100% { transform: translateX(28px); }
+  0% { transform: translateX(0); }
+  55%, 100% { transform: translateX(90px); }
 }
 @keyframes chime {
   from { opacity: 0; transform: scale(0.8); }
   to { opacity: 1; transform: scale(1.05); }
 }
 @keyframes peek {
-  from { transform: translateY(2px) rotate(-4deg); }
-  to { transform: translateY(-2px) rotate(3deg); }
+  from { transform: translateY(4px) rotate(-4deg); }
+  to { transform: translateY(-4px) rotate(3deg); }
 }
 @keyframes twinkle {
   from { transform: scale(0.92) rotate(0deg); }
@@ -264,11 +263,11 @@
 }
 @keyframes bob {
   from { transform: translateY(0); }
-  to { transform: translateY(-2.5px); }
+  to { transform: translateY(-5px); }
 }
 @keyframes drift {
   from { transform: translateY(0); opacity: 1; }
-  to { transform: translateY(4px); opacity: 0.5; }
+  to { transform: translateY(8px); opacity: 0.5; }
 }
 @keyframes flexLoop {
   from { transform: scale(0.92); }
