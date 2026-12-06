@@ -18,6 +18,7 @@ import { BrandKitLine, HomeDeliveryNote, SplitDeliveryNote } from "./org-order-n
 import { QuoteTools } from "../quote/quote-detail"
 import * as W from "./widgets"
 import { AppLink, pricerHref, useGo } from "../../lib/nav"
+import { CustomerViewToggle, setCustomerView, useCustomerView } from "../../lib/customer-view"
 import { useFlip } from "../../lib/motion"
 
 /**
@@ -121,6 +122,9 @@ export function JobPanel({ job, order, onChanged }: Props) {
   // A reminder written for the reply box by Nudge / Chase balance (n re-fills on every click).
   const [draft, setDraft] = useState<{ text: string; n: number } | null>(null)
   const cur = job.money.currency_code
+  // Customer view hides cost + margin (Lines card); the column goes with it.
+  const customerView = useCustomerView()
+  const showMargin = !!job.pricing && !customerView
   const wait = job.state.waiting_on ? WAIT_STYLE[job.state.waiting_on] : null
   const action = job.state.next_action
   const orderId = job.order?.id ?? null
@@ -339,6 +343,16 @@ export function JobPanel({ job, order, onChanged }: Props) {
                 <Button size="small" variant="secondary" onClick={() => { setOpen((o) => ({ ...o, quote: true })); setTimeout(() => document.getElementById("job-quote")?.scrollIntoView({ behavior: "smooth" }), 50) }}>Edit quote</Button>
               )
             ) : null}
+            {job.quote && !job.order ? (
+              <Button
+                size="small"
+                variant="secondary"
+                title="Opens the Job pricer with cost and margin hidden, to build the quote with the customer watching"
+                onClick={() => { setCustomerView(true); go(pricerHref(job.quote!.id)) }}
+              >
+                Build with customer
+              </Button>
+            ) : null}
             <div className="ml-auto">
               <DropdownMenu>
                 <DropdownMenu.Trigger asChild>
@@ -406,7 +420,7 @@ export function JobPanel({ job, order, onChanged }: Props) {
                     <th className="py-1 font-medium" colSpan={2}>ITEM</th>
                     <th className="py-1 text-right font-medium">QTY</th>
                     <th className="py-1 text-right font-medium">EACH</th>
-                    {job.pricing ? <th className="py-1 text-right font-medium">MARGIN</th> : null}
+                    {showMargin ? <th className="py-1 text-right font-medium">MARGIN</th> : null}
                     <th className="py-1 text-right font-medium">TOTAL</th>
                   </tr>
                 </thead>
@@ -426,20 +440,20 @@ export function JobPanel({ job, order, onChanged }: Props) {
                       <td className="py-2 text-right tabular-nums whitespace-nowrap">
                         {fmtMoney(l.unit_price, cur)}{l.unit_price_max != null && l.unit_price != null && l.unit_price_max > l.unit_price ? `–${fmtMoney(l.unit_price_max, cur)}` : ""}
                       </td>
-                      {job.pricing ? <td className="py-2 text-right tabular-nums">{l.margin_pct != null ? <Badge size="2xsmall" color={l.margin_pct >= 40 ? "green" : l.margin_pct >= 25 ? "orange" : "red"}>{Math.round(l.margin_pct)}%</Badge> : <span className="text-ui-fg-muted">—</span>}</td> : null}
+                      {showMargin ? <td className="py-2 text-right tabular-nums">{l.margin_pct != null ? <Badge size="2xsmall" color={l.margin_pct >= 40 ? "green" : l.margin_pct >= 25 ? "orange" : "red"}>{Math.round(l.margin_pct)}%</Badge> : <span className="text-ui-fg-muted">—</span>}</td> : null}
                       <td className="py-2 text-right font-medium tabular-nums">{fmtMoney(l.total, cur)}</td>
                     </tr>
                   ))}
                 </tbody>
                 <tfoot className="text-sm">
                   <tr className="border-t-2 border-ui-border-base">
-                    <td colSpan={job.pricing ? 5 : 4} className="pt-2 text-right text-ui-fg-subtle">{job.order ? "Total inc GST" : "Quoted"}</td>
+                    <td colSpan={showMargin ? 5 : 4} className="pt-2 text-right text-ui-fg-subtle">{job.order ? "Total inc GST" : "Quoted"}</td>
                     <td className="pt-2 text-right font-medium tabular-nums">{fmtMoney(job.order ? job.money.order_total : job.money.quoted, cur)}</td>
                   </tr>
                   {job.order ? (
                     <>
-                      <tr><td colSpan={job.pricing ? 5 : 4} className="text-right text-ui-fg-subtle">Paid</td><td className="text-right tabular-nums">{fmtMoney(job.money.paid, cur)}</td></tr>
-                      <tr><td colSpan={job.pricing ? 5 : 4} className="text-right text-ui-fg-subtle">Owing</td><td className={`text-right font-medium tabular-nums ${job.money.outstanding ? "text-ui-tag-red-text" : ""}`}>{fmtMoney(job.money.outstanding ?? 0, cur)}</td></tr>
+                      <tr><td colSpan={showMargin ? 5 : 4} className="text-right text-ui-fg-subtle">Paid</td><td className="text-right tabular-nums">{fmtMoney(job.money.paid, cur)}</td></tr>
+                      <tr><td colSpan={showMargin ? 5 : 4} className="text-right text-ui-fg-subtle">Owing</td><td className={`text-right font-medium tabular-nums ${job.money.outstanding ? "text-ui-tag-red-text" : ""}`}>{fmtMoney(job.money.outstanding ?? 0, cur)}</td></tr>
                     </>
                   ) : null}
                 </tfoot>
@@ -451,7 +465,7 @@ export function JobPanel({ job, order, onChanged }: Props) {
                     {job.money.open_payment_link ? ` · pay link open since ${fmtDate(job.money.open_payment_link.created_at)}` : ""}
                   </span>
                 ) : null}
-                {job.pricing ? (
+                {customerView ? null : job.pricing ? (
                   <span>
                     Cost ex GST {fmtMoney(job.pricing.cost_ex, cur)} · est. profit {fmtMoney(job.pricing.margin_ex, cur)}{job.pricing.margin_pct != null ? ` (${Math.round(job.pricing.margin_pct)}%)` : ""}
                     {job.pricing.unknown_cost_count ? ` · ${job.pricing.unknown_cost_count} line${job.pricing.unknown_cost_count === 1 ? "" : "s"} with no known cost` : ""}
@@ -460,9 +474,12 @@ export function JobPanel({ job, order, onChanged }: Props) {
                 ) : (
                   <span>Cost not tracked{job.quote ? " — price it in the Job pricer to see margin" : ""}</span>
                 )}
-                {job.quote && !job.order && job.quote.has_job_pricer ? (
-                  <AppLink className="ml-auto text-ui-fg-interactive hover:underline" href={pricerHref(job.quote.id)}>Edit in pricer</AppLink>
-                ) : null}
+                <span className="ml-auto flex items-center gap-3">
+                  {job.pricing || customerView ? <CustomerViewToggle /> : null}
+                  {job.quote && !job.order && job.quote.has_job_pricer ? (
+                    <AppLink className="text-ui-fg-interactive hover:underline" href={pricerHref(job.quote.id)}>Edit in pricer</AppLink>
+                  ) : null}
+                </span>
               </div>
             </div>
           </Container>

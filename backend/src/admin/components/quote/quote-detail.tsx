@@ -24,6 +24,7 @@ import {
 } from "../quotes/product-line-picker"
 import { mergeServerRows } from "../../lib/quote-line-merge"
 import { AppLink, pricerHref } from "../../lib/nav"
+import { useCustomerView } from "../../lib/customer-view"
 import { garmentKey, groupLines, sizeFromTitle } from "../../../lib/quote-line-group"
 import { SERVICE_LINE_HANDLE } from "../../../lib/sizes-pending"
 
@@ -729,6 +730,7 @@ export function LineItemsEditor({
  * items below stay the editable ledger; this is what a human reads.
  */
 export function JobBreakdownCard({ jobPricer, quoteId }: { jobPricer: unknown; quoteId: string }) {
+  const customerView = useCustomerView()
   const jp = jobPricer as
     | {
         saved_at?: string
@@ -791,7 +793,7 @@ export function JobBreakdownCard({ jobPricer, quoteId }: { jobPricer: unknown; q
               {g.thumbnail ? <img src={g.thumbnail} alt="" className="w-8 h-8 rounded-sm object-cover bg-ui-bg-subtle" /> : null}
               <span className="font-medium">{g.quantity} × {g.title}</span>
               <span className="text-xs text-ui-fg-muted">{g.unitSellMin !== g.unitSellMax ? `${money(g.unitSellMin)}–${money(g.unitSellMax)}` : money(g.unitSellMin)}/unit{g.override ? " (negotiated)" : ""}</span>
-              {g.marginPct != null ? <Badge size="2xsmall" color={tone(g.marginPct)}>{g.marginPct}%</Badge> : null}
+              {g.marginPct != null && !customerView ? <Badge size="2xsmall" color={tone(g.marginPct)}>{g.marginPct}%</Badge> : null}
               <span className="ml-auto font-medium">{money(g.sellTotalMajor)}</span>
             </div>
             {g.positions.length ? <div className="text-xs text-ui-fg-muted mt-1">{g.positions.join(" · ")}</div> : <div className="text-xs text-ui-fg-muted mt-1">Blank garment</div>}
@@ -820,11 +822,15 @@ export function JobBreakdownCard({ jobPricer, quoteId }: { jobPricer: unknown; q
               <span className="text-xs text-ui-fg-muted">subtotal {money(snap.totals.subtotalIncMajor)} − discount {money(snap.totals.discountMajor)}</span>
             ) : null}
             <span><span className="text-ui-fg-muted text-xs mr-1">Sell inc GST</span><span className="font-medium">{money(snap.totals.sellIncMajor)}</span></span>
-            <span><span className="text-ui-fg-muted text-xs mr-1">Cost ex</span>{money(snap.totals.costExMajor)}</span>
-            <span>
-              <span className="text-ui-fg-muted text-xs mr-1">Margin</span>{money(snap.totals.marginExMajor)}
-              {snap.totals.marginPct != null ? <Badge size="2xsmall" color={tone(snap.totals.marginPct)} className="ml-1">{snap.totals.marginPct}%</Badge> : null}
-            </span>
+            {customerView ? null : (
+              <>
+                <span><span className="text-ui-fg-muted text-xs mr-1">Cost ex</span>{money(snap.totals.costExMajor)}</span>
+                <span>
+                  <span className="text-ui-fg-muted text-xs mr-1">Margin</span>{money(snap.totals.marginExMajor)}
+                  {snap.totals.marginPct != null ? <Badge size="2xsmall" color={tone(snap.totals.marginPct)} className="ml-1">{snap.totals.marginPct}%</Badge> : null}
+                </span>
+              </>
+            )}
           </div>
         ) : null}
       </div>

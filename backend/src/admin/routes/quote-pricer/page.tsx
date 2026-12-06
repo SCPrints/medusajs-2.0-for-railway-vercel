@@ -58,6 +58,7 @@ import { parseDecorationPricingClass } from "../../../lib/scp-supacolour-pricing
 import { absorbStudioLines } from "../../lib/quote-pricer-absorb"
 import { pricerDesignSource, pricerLineGroupId, pricerLineVariant } from "../../lib/quote-pricer-lines"
 import { pricerDesignLabel, pricerGroupTitle, pricerLineTitle, pricerPositionSummary } from "../../lib/quote-pricer-labels"
+import { CustomerViewToggle, useCustomerView } from "../../lib/customer-view"
 import { useGo } from "../../lib/nav"
 
 // ---------------------------------------------------------------------------
@@ -613,6 +614,9 @@ function GarmentSearch({ onPick }: { onPick: (p: ProductLite) => void }) {
  */
 export function QuotePricerPage({ targetQuoteId, onDone }: { targetQuoteId: string | null; onDone?: (quoteId: string) => void }) {
   const go = useGo()
+  /** Customer view: cost, margin and markup hidden (the customer can see the screen). */
+  const customerView = useCustomerView()
+  const extraCols = customerView ? "grid-cols-[1fr_4rem_5.5rem_1.5rem]" : "grid-cols-[1fr_4rem_5.5rem_5.5rem_1.5rem]"
   const [targetQuote, setTargetQuote] = useState<{ id: string; public_id: string; email: string; customer_id: string | null } | null>(null)
   // Follows a quote created in place (Studio / email handoff) so the draft stops writing to "new".
   const draftKey = `scp:job-pricer:${targetQuote?.id ?? targetQuoteId ?? "new"}`
@@ -1376,7 +1380,7 @@ export function QuotePricerPage({ targetQuoteId, onDone }: { targetQuoteId: stri
         <div>
           <Heading level="h1">Job pricer</Heading>
           <Text size="small" className="text-ui-fg-muted">
-            Live sell / cost / margin from the rate cards and the cost model — same numbers as checkout.
+            {customerView ? "Live prices from our rate cards — the same prices as the website." : "Live sell / cost / margin from the rate cards and the cost model — same numbers as checkout."}
             {targetQuote ? ` Lines go to quote ${targetQuote.public_id} (${targetQuote.email}).` : ""}
           </Text>
           {draftRestored ? (
@@ -1386,6 +1390,7 @@ export function QuotePricerPage({ targetQuoteId, onDone }: { targetQuoteId: stri
           ) : null}
         </div>
         <div className="flex items-center gap-2">
+          <CustomerViewToggle />
           {lastJob ? (
             <Button size="small" variant="secondary" onClick={() => void loadLastJob()} title={`Load the job priced on ${lastJob.public_id} (${new Date(lastJob.saved_at).toLocaleDateString("en-AU")}) as the starting point`}>
               Load last job ({lastJob.public_id})
@@ -1397,7 +1402,7 @@ export function QuotePricerPage({ targetQuoteId, onDone }: { targetQuoteId: stri
             <Select.Content>
               <Select.Item value="standard">Public quantity ladder</Select.Item>
               {TIERS.map((t) => (
-                <Select.Item key={t.slug} value={t.slug}>{t.name} (×{t.multiplier.toFixed(2)})</Select.Item>
+                <Select.Item key={t.slug} value={t.slug}>{t.name}{customerView ? "" : ` (×${t.multiplier.toFixed(2)})`}</Select.Item>
               ))}
             </Select.Content>
           </Select>
@@ -1512,7 +1517,7 @@ export function QuotePricerPage({ targetQuoteId, onDone }: { targetQuoteId: stri
                     <span className="font-medium truncate max-w-[20rem]">{g.product.title}</span>
                     {flags?.supacolour ? <Badge size="2xsmall" color="purple">Supacolour</Badge> : null}
                     {flags?.heavy ? <Badge size="2xsmall" color="orange">Heavy</Badge> : null}
-                    {costEst ? <Badge size="2xsmall" color="grey" title="No supplier cost stamped — estimated from the 100+ ladder">cost est.</Badge> : null}
+                    {costEst && !customerView ? <Badge size="2xsmall" color="grey" title="No supplier cost stamped — estimated from the 100+ ladder">cost est.</Badge> : null}
                     {!detail ? <Badge size="2xsmall" color="grey">loading…</Badge> : null}
                     <Button size="small" variant="transparent" onClick={() => patchGroup(g.id, { product: null, rows: [] })} aria-label="Change garment"><XMark /></Button>
                   </div>
@@ -1526,12 +1531,16 @@ export function QuotePricerPage({ targetQuoteId, onDone }: { targetQuoteId: stri
                   <span className="font-medium text-sm">
                     {gp && gp.unitSellMin !== gp.unitSellMax ? `${money(gp.unitSellMin)}–${money(gp.unitSellMax)}` : money(gp?.unitSellMajor ?? 0)}/unit
                   </span>
-                  <span className="flex items-center gap-1" title="Negotiated all-in unit price for this group — replaces the computed unit; margin recomputes">
+                  <span className="flex items-center gap-1" title={`Negotiated all-in unit price for this group — replaces the computed unit${customerView ? "" : "; margin recomputes"}`}>
                     <Input size="small" type="number" min={0} step="0.01" className="w-24" placeholder="override" value={g.unitOverride ?? ""} onChange={(e) => patchGroup(g.id, { unitOverride: e.target.value })} />
                     {g.unitOverride?.trim() ? <Badge size="2xsmall" color="orange">override</Badge> : null}
                   </span>
-                  <span className="text-ui-fg-muted">cost {money(firstRow?.unitCostExMajor)}</span>
-                  {gp?.marginPct != null ? <Badge size="2xsmall" color={marginTone(gp.marginPct)}>{gp.marginPct}%</Badge> : null}
+                  {customerView ? null : (
+                    <>
+                      <span className="text-ui-fg-muted">cost {money(firstRow?.unitCostExMajor)}</span>
+                      {gp?.marginPct != null ? <Badge size="2xsmall" color={marginTone(gp.marginPct)}>{gp.marginPct}%</Badge> : null}
+                    </>
+                  )}
                   <span className="font-medium">{money(gp?.sellTotalMajor ?? 0)}</span>
                   {studioProductOf(g) && (g.supplied || g.rows.some((r) => !r.ownDesign)) ? (
                     <span className="flex items-center gap-1">
@@ -1774,7 +1783,7 @@ export function QuotePricerPage({ targetQuoteId, onDone }: { targetQuoteId: stri
               </tbody>
             </table>
           </div>
-          {tier ? <Text size="xsmall" className="text-ui-fg-muted mt-1">{tier.name}: garments at a flat cost × {tier.multiplier.toFixed(2)} at every band (ladder when the variant has no stamped cost); decoration still tiers by quantity.</Text> : null}
+          {tier && !customerView ? <Text size="xsmall" className="text-ui-fg-muted mt-1">{tier.name}: garments at a flat cost × {tier.multiplier.toFixed(2)} at every band (ladder when the variant has no stamped cost); decoration still tiers by quantity.</Text> : null}
         </div>
 
         <div className="flex flex-col gap-y-3">
@@ -1797,10 +1806,10 @@ export function QuotePricerPage({ targetQuoteId, onDone }: { targetQuoteId: stri
                         <td className="px-3 py-1.5 text-right whitespace-nowrap">{c.quantity} × {money(c.unitSellMajor)}</td>
                         <td className="px-3 py-1.5 text-right whitespace-nowrap">
                           {money(c.sellTotalMajor)}
-                          {c.marginPct != null ? <Badge size="2xsmall" color={marginTone(c.marginPct)} className="ml-1">{c.marginPct}%</Badge> : null}
+                          {c.marginPct != null && !customerView ? <Badge size="2xsmall" color={marginTone(c.marginPct)} className="ml-1">{c.marginPct}%</Badge> : null}
                         </td>
                         <td className="px-2 py-1.5">
-                          <label className="flex items-center gap-1 text-[11px] text-ui-fg-muted" title="Waive this fee — listed at $0, its cost still counts against margin"><Checkbox checked={waived} onCheckedChange={() => toggleWaived(c.key)} /> waive</label>
+                          <label className="flex items-center gap-1 text-[11px] text-ui-fg-muted" title={customerView ? "Waive this fee — listed at $0" : "Waive this fee — listed at $0, its cost still counts against margin"}><Checkbox checked={waived} onCheckedChange={() => toggleWaived(c.key)} /> waive</label>
                         </td>
                       </tr>
                     )
@@ -1833,7 +1842,7 @@ export function QuotePricerPage({ targetQuoteId, onDone }: { targetQuoteId: stri
                     ? `AusPost $${freight.amount.toFixed(2)} inc GST to ${freight.to}`
                     : `$${freight.amount.toFixed(2)} inc GST from the weight table (${freight.to ? "no AusPost price for that address" : "no delivery address on the job yet"})`}
                   {` · ${freight.units} garment${freight.units === 1 ? "" : "s"}, ${(freight.grams / 1000).toFixed(1)} kg${freight.parcels > 1 ? `, ${freight.parcels} parcels` : ""}`}
-                  {freight.cost_ex != null ? ` · costs us $${freight.cost_ex.toFixed(2)} ex GST` : ""}
+                  {freight.cost_ex != null && !customerView ? ` · costs us $${freight.cost_ex.toFixed(2)} ex GST` : ""}
                 </span>
                 <Button size="small" className="h-7" onClick={() => applyFreight(freight)}>Apply</Button>
                 <Button size="small" variant="transparent" className="h-7" onClick={() => setFreight(null)}>Dismiss</Button>
@@ -1843,13 +1852,13 @@ export function QuotePricerPage({ targetQuoteId, onDone }: { targetQuoteId: stri
               <Text size="xsmall" className="text-ui-fg-muted px-3 py-2">None.</Text>
             ) : (
               <div className="px-3 py-2 flex flex-col gap-y-1.5">
-                <div className="grid grid-cols-[1fr_4rem_5.5rem_5.5rem_1.5rem] gap-1 text-[11px] text-ui-fg-muted"><span>Label</span><span>Qty</span><span>Sell inc</span><span>Cost ex</span><span /></div>
+                <div className={`grid ${extraCols} gap-1 text-[11px] text-ui-fg-muted`}><span>Label</span><span>Qty</span><span>Sell inc</span>{customerView ? null : <span>Cost ex</span>}<span /></div>
                 {(state.extras ?? []).map((x) => (
-                  <div key={x.id} className="grid grid-cols-[1fr_4rem_5.5rem_5.5rem_1.5rem] gap-1 items-center">
+                  <div key={x.id} className={`grid ${extraCols} gap-1 items-center`}>
                     <Input size="small" value={x.label} onChange={(e) => patchExtra(x.id, { label: e.target.value })} placeholder="What for" />
                     <Input size="small" type="number" min={0} value={x.qty} onChange={(e) => patchExtra(x.id, { qty: e.target.value })} />
                     <Input size="small" type="number" min={0} step="0.01" value={x.unitSell} onChange={(e) => patchExtra(x.id, { unitSell: e.target.value })} placeholder="0.00" />
-                    <Input size="small" type="number" min={0} step="0.01" value={x.unitCost} onChange={(e) => patchExtra(x.id, { unitCost: e.target.value })} placeholder="—" />
+                    {customerView ? null : <Input size="small" type="number" min={0} step="0.01" value={x.unitCost} onChange={(e) => patchExtra(x.id, { unitCost: e.target.value })} placeholder="—" />}
                     <Button size="small" variant="transparent" onClick={() => removeExtra(x.id)} aria-label="Remove extra"><XMark /></Button>
                   </div>
                 ))}
@@ -1901,15 +1910,19 @@ export function QuotePricerPage({ targetQuoteId, onDone }: { targetQuoteId: stri
               </>
             ) : null}
             <div className="flex items-baseline justify-between"><Text size="small" className="text-ui-fg-muted">Sell (inc GST)</Text><Text weight="plus" className="text-lg">{money(priced.totals.sellIncMajor)}</Text></div>
-            <div className="flex items-baseline justify-between"><Text size="small" className="text-ui-fg-muted">Cost (ex GST)</Text><Text>{money(priced.totals.costExMajor)}</Text></div>
-            <div className="flex items-baseline justify-between">
-              <Text size="small" className="text-ui-fg-muted">Margin (sell ÷ 1.1 − cost)</Text>
-              <span>
-                {money(priced.totals.marginExMajor)}
-                {priced.totals.marginPct != null ? <Badge size="2xsmall" color={marginTone(priced.totals.marginPct)} className="ml-1">{priced.totals.marginPct}%</Badge> : null}
-              </span>
-            </div>
-            {priced.totals.unknownCostCount > 0 ? <Text size="xsmall" className="text-ui-fg-muted">Cost + margin exclude {priced.totals.unknownCostCount} line(s) with no known cost.</Text> : null}
+            {customerView ? null : (
+              <>
+                <div className="flex items-baseline justify-between"><Text size="small" className="text-ui-fg-muted">Cost (ex GST)</Text><Text>{money(priced.totals.costExMajor)}</Text></div>
+                <div className="flex items-baseline justify-between">
+                  <Text size="small" className="text-ui-fg-muted">Margin (sell ÷ 1.1 − cost)</Text>
+                  <span>
+                    {money(priced.totals.marginExMajor)}
+                    {priced.totals.marginPct != null ? <Badge size="2xsmall" color={marginTone(priced.totals.marginPct)} className="ml-1">{priced.totals.marginPct}%</Badge> : null}
+                  </span>
+                </div>
+                {priced.totals.unknownCostCount > 0 ? <Text size="xsmall" className="text-ui-fg-muted">Cost + margin exclude {priced.totals.unknownCostCount} line(s) with no known cost.</Text> : null}
+              </>
+            )}
           </div>
 
           {priced.warnings.map((w, i) => <Text key={i} size="xsmall" className="text-ui-tag-orange-text">⚠ {w}</Text>)}
