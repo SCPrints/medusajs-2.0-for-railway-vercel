@@ -13,8 +13,8 @@ import { SeasonalMarginMascot } from "@modules/themes/components/seasonal-decora
 
 /** Seasonal mascot per service (Halloween theme only). */
 const SERVICE_MASCOT = {
-  "screen-printing": "vampire",
-  "digital-transfers": "mummy",
+  "screen-printing": { halloween: "vampire", christmas: "tree" },
+  "digital-transfers": { halloween: "mummy", christmas: "gingerbread" },
 } as const
 
 const SERVICE_PLACEHOLDER_IMAGES_BY_SLUG: Record<string, string[]> = {
@@ -187,7 +187,7 @@ export default async function ServiceDetailPage({ params }: Props){const { servi
       <div className="relative mt-6">
         {service.slug in SERVICE_MASCOT ? (
           <SeasonalMarginMascot
-            name={SERVICE_MASCOT[service.slug as keyof typeof SERVICE_MASCOT]}
+            {...SERVICE_MASCOT[service.slug as keyof typeof SERVICE_MASCOT]}
             size={130}
             className="right-6 top-2"
             show="hidden small:block"

@@ -33,6 +33,29 @@
   --brand-secondary: #b53d0c;
 }
 
+/* Christmas: red + pine with gold. The art uses brighter literals in
+   christmas/art.tsx; these carry TEXT, so they stay at WCAG AA:
+     white on --brand #c8102e          5.88:1
+     #c8102e on page #eeeeee           5.07:1
+     white on --header-bg #14452f     10.93:1
+     #ffc83d on #14452f                7.07:1
+     #a7f3d0 on #14452f                8.52:1 */
+[data-theme="christmas"] {
+  --brand: 200 16 46; /* christmas red #c8102e */
+  --brand-hover: 165 13 38; /* #a50d26 */
+  --header-bg: 20 69 47; /* pine #14452f */
+  --header-fg: 246 249 255; /* snow #f6f9ff */
+  --seasonal-glow: 255 200 61; /* gold #ffc83d (on dark only) */
+  --seasonal-slime: 167 243 208; /* mint #a7f3d0 (on dark only) */
+
+  --brand-secondary: #c8102e;
+}
+
+[data-theme="christmas"] [data-theme-region="header"] {
+  --brand-secondary: #ffc83d;
+  --brand-accent: #a7f3d0;
+}
+
 /* Inside the dark header the accent must be light to read on purple. */
 [data-theme="halloween"] [data-theme-region="header"] {
   --brand-secondary: #ffa726;
@@ -48,8 +71,26 @@
   display: block;
 }
 
+/* Christmas keeps the classic wordmark and puts a Santa hat on the S
+   (a ~600-byte data URI, so classic visitors pay only these bytes). */
+.theme-logo-link {
+  position: relative;
+}
+[data-theme="christmas"] .theme-logo-link::before {
+  content: "";
+  position: absolute;
+  top: -15px;
+  left: -7px;
+  width: 30px;
+  height: 24px;
+  transform: rotate(-16deg);
+  pointer-events: none;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 32'%3E%3Cg stroke='%231f1235' stroke-width='1.6' stroke-linejoin='round'%3E%3Cpath d='M4 24C5 11 13 3 23 3c6 0 11 4 13 11l-4 2c-2-5-5-7-8-7-5 0-7 6-6 15z' fill='%23e8414e'/%3E%3Ccircle cx='35' cy='17' r='4.2' fill='%23fff'/%3E%3Crect x='1' y='21' width='24' height='8.5' rx='4.2' fill='%23fff'/%3E%3C/g%3E%3C/svg%3E") center / contain no-repeat;
+}
+
 /* Header bars. Redundant once the header uses bg-header-bg directly. */
-[data-theme="halloween"] .theme-header-bar {
+[data-theme="halloween"] .theme-header-bar,
+[data-theme="christmas"] .theme-header-bar {
   background-color: rgb(var(--header-bg));
 }
 
@@ -77,6 +118,19 @@
   mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 32'%3E%3Cpath d='M30 16C24 8 14 5 3 8c2 4 2 8 0 12 3-3 6-3 8-1 3-3 6-3 8 0 2-2 4-2 6 1zm4 0c6-8 16-11 27-8-2 4-2 8 0 12-3-3-6-3-8-1-3-3-6-3-8 0-2-2-4-2-6 1zM26 12l-2-8 7 4zm12 0l2-8-7 4z'/%3E%3Ccircle cx='32' cy='18' r='8'/%3E%3C/svg%3E") center / contain no-repeat;
 }
 
+/* Christmas section mark: a small star. */
+[data-theme="christmas"] .theme-section-mark::after {
+  content: "";
+  display: inline-block;
+  width: 0.95em;
+  height: 0.95em;
+  margin-left: 0.45em;
+  vertical-align: -0.12em;
+  background-color: var(--brand-secondary);
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M12 1.5l3.1 6.9 7.4.7-5.6 5 1.7 7.4L12 17.6l-6.6 3.9 1.7-7.4-5.6-5 7.4-.7z'/%3E%3C/svg%3E") center / contain no-repeat;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M12 1.5l3.1 6.9 7.4.7-5.6 5 1.7 7.4L12 17.6l-6.6 3.9 1.7-7.4-5.6-5 7.4-.7z'/%3E%3C/svg%3E") center / contain no-repeat;
+}
+
 /* Seasonal-only content, server-rendered into the static HTML and revealed by
    the theme attribute — so it shows from first paint with no layout shift and
    no client JS. Pair `data-season-show="<theme>"` (promo) and
@@ -85,6 +139,8 @@
   display: none;
 }
 [data-theme="halloween"]:not([data-theme-late]) .theme-seasonal[data-season-show="halloween"],
-[data-theme="halloween"][data-theme-late] .theme-seasonal[data-season-show="halloween-late"] {
+[data-theme="halloween"][data-theme-late] .theme-seasonal[data-season-show="halloween-late"],
+[data-theme="christmas"]:not([data-theme-late]) .theme-seasonal[data-season-show="christmas"],
+[data-theme="christmas"][data-theme-late] .theme-seasonal[data-season-show="christmas-late"] {
   display: flex;
 }

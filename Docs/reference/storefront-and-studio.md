@@ -159,3 +159,18 @@ pdpStep  done flag       Step
 1. Customer places artwork → Fabric.js fires `object:added/modified` → `syncHandlers` (in the template) refreshes the layers and the DPI warning and calls `saveCurrentSide()`, which updates `sideLayoutsRef`; `decoratedSides` is recalculated from it.
 2. Customer picks a print size → `setScpPrintSizeBySide` records it for the current side and `setScpPrintSizeChosen(true)` marks the choice as made.
 3. "Add to cart" → `buildCustomizerMetadataBase()` serialises all sides from `sideLayoutsRef` + the per-side print size + `activeSide` into a `CustomizerMetadata` v2 object, which is stored on the cart line's `metadata`.
+
+## Seasonal themes (Halloween, Christmas)
+
+Date-driven site looks with a "<Theme> look" switch in the footer. One theme runs at a time, picked before first paint by an inline head script: `?theme=<name>` > the visitor's saved choice for this season > the Sydney-time date window > classic. Products, Studio and checkout stay classic (`.theme-neutral`), so garment colours never shift.
+
+| What | Where |
+| --- | --- |
+| Schedule, labels, "order by" cut-offs | [storefront/src/lib/themes/config.ts](../../storefront/src/lib/themes/config.ts): Halloween 1 Oct – 1 Nov (order by 24 Oct), Christmas 1–26 Dec (order by 11 Dec). Cut-offs can be overridden with `HALLOWEEN_ORDER_CUTOFF` / `CHRISTMAS_ORDER_CUTOFF` ("MM-DD") on Vercel. |
+| Colours, logo swap/hat, section mark, promo-line switches | [storefront/src/styles/themes.css](../../storefront/src/styles/themes.css) |
+| Shared ink + cel-paint drawing kit | [storefront/src/modules/themes/ink.tsx](../../storefront/src/modules/themes/ink.tsx) |
+| Each theme's art, hero overlay, header decor, CTA mascot, mascot registry | `storefront/src/modules/themes/<theme>/` |
+| Theme-gated placements (lazy, nothing downloads for classic) | [seasonal-decorations.tsx](../../storefront/src/modules/themes/components/seasonal-decorations.tsx): `<SeasonalMascot halloween="…" christmas="…" />` names a mascot per theme |
+| Review pages (noindex) | `/au/sandbox/halloween`, `/au/sandbox/christmas` |
+
+Adding a theme: a `[data-theme="x"]` block in themes.css, an entry in `SEASONAL_THEMES`, a `modules/themes/x/` folder, and a branch in each `Seasonal*` component. Check the art without the dev server: `CHRISTMAS_PREVIEW_OUT=/tmp/x.html npx jest themes/christmas/art` writes a page with every mascot plus a header + hero mock.

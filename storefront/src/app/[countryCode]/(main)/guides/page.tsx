@@ -60,7 +60,7 @@ export default function GuidesIndexPage() {
 
       <header className="relative rounded-2xl border border-ui-border-base bg-ui-bg-subtle p-8 small:p-10">
         {/* Seasonal: the ink witch knows which method (Halloween only). */}
-        <SeasonalMarginMascot name="witch" size={150} className="right-6 bottom-2" />
+        <SeasonalMarginMascot halloween="witch" christmas="snowman" size={150} className="right-6 bottom-2" />
         <p className="text-xs font-semibold uppercase tracking-[0.12em] text-ui-fg-muted">Guides</p>
         <h1 className="page-title-marketing mt-3">Know before you order</h1>
         <p className="mt-4 max-w-2xl text-ui-fg-subtle">

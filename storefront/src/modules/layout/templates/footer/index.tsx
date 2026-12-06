@@ -161,9 +161,9 @@ export default async function Footer() {
             © {COPYRIGHT_YEAR} SC PRINTS. All rights reserved.
           </Text>
           {/* Seasonal look switch — renders only while a seasonal theme runs,
-              with the candy-corn trio keeping it company. */}
+              with a seasonal mascot keeping it company. */}
           <div className="flex items-center gap-4">
-            <SeasonalMascot name="candy-corn" size={88} className="pointer-events-none" />
+            <SeasonalMascot halloween="candy-corn" christmas="baubles" size={88} className="pointer-events-none" />
             <ThemeToggle />
           </div>
         </div>

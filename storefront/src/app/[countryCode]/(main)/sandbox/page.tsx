@@ -189,6 +189,14 @@ const CATEGORIES: Category[] = [
         tech: "SVG ink + cel paint",
       },
       {
+        href: "/sandbox/christmas",
+        label: "Christmas cast",
+        description:
+          "Every Christmas theme mascot at 240px with its name and personality note — Santa, the Christmas roo, beach snowman, test-print tree, present, gingerbread, sleepy star, baubles, stocking, sleigh, fairy lights and the village.",
+        status: "active",
+        tech: "SVG ink + cel paint",
+      },
+      {
         href: "/test/animation-widgets",
         label: "Animation widgets lab",
         description:

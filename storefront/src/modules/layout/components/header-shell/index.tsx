@@ -174,7 +174,7 @@ export default function HeaderShell({ audiences, cartSlot }: Props) {
           {/* Logo — left-aligned (replaces the absolute-center variant) */}
           <LocalizedClientLink
             href="/"
-            className="inline-flex items-center shrink-0"
+            className="theme-logo-link inline-flex items-center shrink-0"
             data-testid="nav-store-link"
             aria-label="SC Prints home"
           >

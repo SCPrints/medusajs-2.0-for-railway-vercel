@@ -19,8 +19,8 @@ import { SeasonalMarginMascot } from "@modules/themes/components/seasonal-decora
 /** Seasonal mascot for a category header (Halloween theme only). */
 const categoryMascot = (handle: string | null | undefined) => {
   const h = handle ?? ""
-  if (h.startsWith("kids")) return "candy-corn" as const
-  if (h === "mens" || h.includes("hoodies")) return "skeleton" as const
+  if (h.startsWith("kids")) return { halloween: "candy-corn", christmas: "gingerbread" } as const
+  if (h === "mens" || h.includes("hoodies")) return { halloween: "skeleton", christmas: "santa" } as const
   return null
 }
 
@@ -150,7 +150,7 @@ export default async function CategoryTemplate({
         data-testid="category-hero"
       >
         {categoryMascot(category.handle) ? (
-          <SeasonalMarginMascot name={categoryMascot(category.handle)!} size={110} className="right-4 bottom-3" />
+          <SeasonalMarginMascot {...categoryMascot(category.handle)!} size={110} className="right-4 bottom-3" />
         ) : null}
         <p className="text-xs font-semibold uppercase tracking-[0.18em] text-ui-fg-muted">
           {parents.length > 0 ? (

@@ -11,7 +11,7 @@
  * A window may wrap the new year (e.g. start "12-01", end "01-02").
  */
 
-export type ThemeName = "classic" | "halloween"
+export type ThemeName = "classic" | "halloween" | "christmas"
 
 export type SeasonalTheme = {
   name: Exclude<ThemeName, "classic">
@@ -28,18 +28,20 @@ export type SeasonalTheme = {
   orderBy?: string
 }
 
+/** An "MM-DD" env override when it is well-formed, else the default. */
+const cutoff = (env: string | undefined, fallback: string) =>
+  env && /^(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/.test(env) ? env : fallback
+
 /**
- * Halloween "order by" cut-off, "MM-DD". Override per deploy with
- * HALLOWEEN_ORDER_CUTOFF (read at build/render time on the server). Once the
- * date has passed the "Order by …" hero line is hidden automatically and the
- * late-season line shows instead (see `data-theme-late`).
+ * Seasonal "order by" cut-offs, "MM-DD". Override per deploy with
+ * HALLOWEEN_ORDER_CUTOFF / CHRISTMAS_ORDER_CUTOFF (read at build/render time
+ * on the server). Once the date has passed the "Order by …" hero line is
+ * hidden automatically and the late-season line shows instead (see
+ * `data-theme-late`). Christmas: 11 Dec leaves standard production plus
+ * Australia Post's pre-Christmas parcel cut-offs.
  */
-const HALLOWEEN_ORDER_CUTOFF_DEFAULT = "10-24"
-const envCutoff = process.env.HALLOWEEN_ORDER_CUTOFF
-export const HALLOWEEN_ORDER_CUTOFF =
-  envCutoff && /^(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/.test(envCutoff)
-    ? envCutoff
-    : HALLOWEEN_ORDER_CUTOFF_DEFAULT
+export const HALLOWEEN_ORDER_CUTOFF = cutoff(process.env.HALLOWEEN_ORDER_CUTOFF, "10-24")
+export const CHRISTMAS_ORDER_CUTOFF = cutoff(process.env.CHRISTMAS_ORDER_CUTOFF, "12-11")
 
 export const SEASONAL_THEMES: SeasonalTheme[] = [
   {
@@ -47,6 +49,12 @@ export const SEASONAL_THEMES: SeasonalTheme[] = [
     label: "Halloween",
     window: { start: "10-01", end: "11-01" },
     orderBy: HALLOWEEN_ORDER_CUTOFF,
+  },
+  {
+    name: "christmas",
+    label: "Christmas",
+    window: { start: "12-01", end: "12-26" },
+    orderBy: CHRISTMAS_ORDER_CUTOFF,
   },
 ]
 

@@ -228,3 +228,32 @@ describe("formatMonthDay", () => {
     expect(formatMonthDay("10-20")).toBe("20 October")
   })
 })
+
+describe("runThemeInit — Christmas", () => {
+  // December is AEDT (UTC+11): Sydney midnight on 1 Dec = 30 Nov 13:00 UTC.
+  it("starts at Sydney midnight on 1 Dec", () => {
+    expect(run(new Date("2026-11-30T12:59:00Z")).theme).toBe("classic")
+    expect(run(new Date("2026-11-30T13:00:00Z")).theme).toBe("christmas")
+  })
+
+  // 26 Dec is inclusive; 27 Dec 00:00 AEDT = 26 Dec 13:00 UTC.
+  it("runs through Boxing Day and ends at Sydney midnight on 27 Dec", () => {
+    expect(run(new Date("2026-12-26T12:59:00Z")).theme).toBe("christmas")
+    expect(run(new Date("2026-12-26T13:00:00Z")).theme).toBe("classic")
+  })
+
+  it("defaults the order-by cut-off to 11 December and goes late the day after", () => {
+    expect(THEME_INIT_CONFIG.themes.find((t) => t.n === "christmas")?.o).toBe(1211)
+    expect(run(new Date("2026-12-11T05:00:00Z")).late).toBe(false)
+    expect(run(new Date("2026-12-12T05:00:00Z")).late).toBe(true)
+  })
+
+  it("a Halloween choice doesn't carry into December", () => {
+    const storage = memoryStorage({ "scp-theme": "classic|halloween" })
+    expect(run(new Date("2026-12-06T02:00:00Z"), { storage })).toMatchObject({ theme: "christmas", source: "date" })
+  })
+
+  it("previews out of season with ?theme=christmas", () => {
+    expect(run(MAR_10, { search: "?theme=christmas" })).toMatchObject({ theme: "christmas", source: "param" })
+  })
+})

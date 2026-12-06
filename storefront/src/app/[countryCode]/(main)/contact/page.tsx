@@ -117,7 +117,7 @@ export default async function ContactPage({
           dangerouslySetInnerHTML={{ __html: JSON.stringify(contactStructuredData) }}
         />
         {/* Seasonal: the cap spider hangs down from the hero's edge (Halloween only). */}
-        <SeasonalMarginMascot name="cap-spider" size={72} className="right-[8%] -top-1" />
+        <SeasonalMarginMascot halloween="cap-spider" christmas="bauble" size={72} className="right-[8%] -top-1" />
 
         <header className="mx-auto max-w-3xl text-center">
           <p className="text-xs font-semibold uppercase tracking-[0.18em]">

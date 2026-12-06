@@ -3,11 +3,12 @@
 import dynamic from "next/dynamic"
 
 import { useActiveTheme, useIdle } from "@lib/themes/client"
+import type { ChristmasMascotName } from "@modules/themes/christmas/mascot"
 import type { MascotName } from "@modules/themes/halloween/mascot"
 
 // Each theme's decorations are a separate chunk, fetched only when that theme
 // is active and the browser is idle. Classic visitors download none of it.
-// All three come from one module so the artwork is bundled once, not per import.
+// A theme's pieces all come from one module so its artwork is bundled once.
 const HalloweenSiteDecor = dynamic(
   () => import("@modules/themes/halloween/decor").then((m) => m.HalloweenSiteDecor),
   { ssr: false }
@@ -20,6 +21,18 @@ const HalloweenCtaMascot = dynamic(
   () => import("@modules/themes/halloween/decor").then((m) => m.HalloweenCtaMascot),
   { ssr: false }
 )
+const ChristmasSiteDecor = dynamic(
+  () => import("@modules/themes/christmas/decor").then((m) => m.ChristmasSiteDecor),
+  { ssr: false }
+)
+const ChristmasHeroArt = dynamic(
+  () => import("@modules/themes/christmas/decor").then((m) => m.ChristmasHeroArt),
+  { ssr: false }
+)
+const ChristmasCtaMascot = dynamic(
+  () => import("@modules/themes/christmas/decor").then((m) => m.ChristmasCtaMascot),
+  { ssr: false }
+)
 
 /** Header-corner decoration. Rendered inside the shop header only — never checkout. */
 export function SeasonalHeaderDecor() {
@@ -27,28 +40,38 @@ export function SeasonalHeaderDecor() {
   const idle = useIdle()
   if (!idle) return null
   if (theme === "halloween") return <HalloweenSiteDecor />
+  if (theme === "christmas") return <ChristmasSiteDecor />
   return null
 }
 
-// The extended cast is its own chunk, fetched only on pages that place one.
+// The extended casts are their own chunks, fetched only on pages that place one.
 const HalloweenMascot = dynamic(
   () => import("@modules/themes/halloween/mascot").then((m) => m.HalloweenMascot),
   { ssr: false }
 )
+const ChristmasMascot = dynamic(
+  () => import("@modules/themes/christmas/mascot").then((m) => m.ChristmasMascot),
+  { ssr: false }
+)
+
+/** Which mascot a placement shows in each theme; a theme left out shows nothing there. */
+export type SeasonalCast = { halloween?: MascotName; christmas?: ChristmasMascotName }
 
 /**
  * Theme-gated drop-in mascot: renders nothing for classic visitors (and
- * downloads nothing), a `<HalloweenMascot>` from the registry otherwise.
- * `name` is a Halloween mascot key; other themes can add their own branch.
+ * downloads nothing), otherwise the active theme's mascot from its registry:
+ * `<SeasonalMascot halloween="skeleton" christmas="roo" size={150} />`.
  */
 export function SeasonalMascot({
-  name,
+  halloween,
+  christmas,
   ...rest
-}: { name: MascotName; size?: number; animate?: boolean; className?: string }) {
+}: SeasonalCast & { size?: number; animate?: boolean; className?: string }) {
   const theme = useActiveTheme()
   const idle = useIdle()
   if (!idle) return null
-  if (theme === "halloween") return <HalloweenMascot name={name} {...rest} />
+  if (theme === "halloween" && halloween) return <HalloweenMascot name={halloween} {...rest} />
+  if (theme === "christmas" && christmas) return <ChristmasMascot name={christmas} {...rest} />
   return null
 }
 
@@ -61,7 +84,7 @@ export function SeasonalMarginMascot({
   className = "right-4 top-4",
   show = "hidden tablet:block",
   ...rest
-}: { name: MascotName; size?: number; className?: string; show?: string }) {
+}: SeasonalCast & { size?: number; className?: string; show?: string }) {
   return <SeasonalMascot {...rest} className={`pointer-events-none absolute ${show} ${className}`} />
 }
 
@@ -71,6 +94,7 @@ export function SeasonalCtaMascot() {
   const idle = useIdle()
   if (!idle) return null
   if (theme === "halloween") return <HalloweenCtaMascot />
+  if (theme === "christmas") return <ChristmasCtaMascot />
   return null
 }
 
@@ -80,5 +104,6 @@ export function SeasonalHeroArt() {
   const idle = useIdle()
   if (!idle) return null
   if (theme === "halloween") return <HalloweenHeroArt />
+  if (theme === "christmas") return <ChristmasHeroArt />
   return null
 }

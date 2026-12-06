@@ -40,6 +40,7 @@ const CheckIcon = () => (
 )
 
 const HALLOWEEN_ORDER_BY = getSeasonalTheme("halloween")?.orderBy
+const CHRISTMAS_ORDER_BY = getSeasonalTheme("christmas")?.orderBy
 
 // Seasonal one-liners. Always in the static HTML, hidden unless the matching
 // theme is on <html> (see `.theme-seasonal` in styles/themes.css), so they
@@ -102,6 +103,15 @@ export default function HomeHero() {
           ) : null}
           <p className={SEASONAL_LINE_CLASS} data-season-show="halloween-late">
             Happy Halloween from the SC Prints studio.
+          </p>
+          {CHRISTMAS_ORDER_BY ? (
+            <p className={SEASONAL_LINE_CLASS} data-season-show="christmas">
+              Christmas gear? Order by {formatMonthDay(CHRISTMAS_ORDER_BY)} for
+              delivery before Christmas.
+            </p>
+          ) : null}
+          <p className={SEASONAL_LINE_CLASS} data-season-show="christmas-late">
+            Merry Christmas from the SC Prints studio.
           </p>
 
           <p className="text-xs font-semibold uppercase tracking-[0.16em]">
