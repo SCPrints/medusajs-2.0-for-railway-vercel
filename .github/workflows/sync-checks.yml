@@ -16,5 +16,13 @@ jobs:
         run: node scripts/check-production-stage-sync.mjs
       - name: Customer-tiers sync
         run: node scripts/check-customer-tiers-sync.mjs
+      - name: DTF pricing sync
+        run: node scripts/check-dtf-pricing-sync.mjs
+      - name: Embroidery pricing sync
+        run: node scripts/check-embroidery-pricing-sync.mjs
+      - name: Screen pricing sync
+        run: node scripts/check-screen-pricing-sync.mjs
+      - name: Supacolour pricing sync
+        run: node scripts/check-supacolour-pricing-sync.mjs
       - name: Print-geometry sync
         run: node scripts/check-print-geometry-sync.mjs

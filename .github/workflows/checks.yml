@@ -1,0 +1,65 @@
+name: Checks
+
+# Type-checks, lint and unit tests for both apps on every push, so a mistake
+# shows up here instead of as a failed Vercel build or Fly release.
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  backend:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: backend
+    env:
+      # src/lib/constants.ts refuses to load without these (locally they come
+      # from backend/.env). Placeholders: the tests never connect to anything.
+      DATABASE_URL: postgresql://x:x@localhost:5432/x
+      JWT_SECRET: ci-placeholder
+      COOKIE_SECRET: ci-placeholder
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+        with:
+          package_json_file: backend/package.json
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: pnpm
+          cache-dependency-path: backend/pnpm-lock.yaml
+      - run: pnpm install --frozen-lockfile
+      - name: Type-check server
+        run: npx tsc --noEmit
+      - name: Type-check admin
+        run: npx tsc -p tsconfig.admin.json --noEmit
+      - name: Unit tests
+        run: pnpm test
+
+  storefront:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: storefront
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+        with:
+          package_json_file: storefront/package.json
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: pnpm
+          cache-dependency-path: storefront/pnpm-lock.yaml
+      - run: pnpm install --frozen-lockfile
+      - name: Type-check
+        run: npx tsc --noEmit
+      - name: Lint
+        run: pnpm lint
+      - name: Unit tests
+        run: pnpm test

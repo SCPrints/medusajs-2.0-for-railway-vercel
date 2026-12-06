@@ -148,7 +148,7 @@ Short form. The reason and the file paths for each are in the reference file nam
 
 **Storefront code**
 - `"use server"` files may only export async functions. `export const x = (…) => …` passes `tsc` and fails the Vercel build. Scan changed `"use server"` files before pushing.
-- Type errors fail the Vercel deploy and Jest does not type-check: run `cd storefront && npx tsc --noEmit` before pushing storefront changes.
+- Type errors fail the Vercel deploy and Jest does not type-check: run `cd storefront && npx tsc --noEmit` before pushing storefront changes (the Checks workflow runs it too, but only after the push).
 - `/explore` must stay static: no `searchParams` / `cookies` in its `page.tsx`, and no graph library. (storefront-and-studio)
 
 **Backend code**
@@ -219,9 +219,10 @@ The `customizer-render` service ([backend/src/services/customizer-render/](backe
 
 ## Tests
 
+- **On every push** ([.github/workflows/checks.yml](.github/workflows/checks.yml), since 6 Dec 2026): backend type-check (server + admin) and Jest, storefront type-check, lint and Jest. A red run means master has a real error: fix it before deploying. The backend tests need `DATABASE_URL`, `JWT_SECRET` and `COOKIE_SECRET` set (CI uses placeholders; locally `backend/.env` has them).
 - **Backend**: `cd backend && pnpm test` — Jest with `@swc/jest`. Existing tests in `src/services/customizer-render/__tests__/` and `src/lib/__tests__/`.
 - **Storefront**: `cd storefront && pnpm test` — Jest with `@swc/jest`. Test files colocated as `*.spec.ts` next to source.
-- **Sync checks**: `pnpm check-sync` runs all seven (production stage, customer tiers, DTF / embroidery / screen / Supacolour pricing, print geometry). CI runs it (`.github/workflows/sync-checks.yml`).
+- **Sync checks**: `pnpm check-sync` runs all seven (production stage, customer tiers, DTF / embroidery / screen / Supacolour pricing, print geometry). CI runs all seven on every push (`.github/workflows/sync-checks.yml`; until 6 Dec 2026 it ran only three, none of the pricing ones).
 - **E2E**: `cd storefront && pnpm test-studio` — Playwright journeys in `e2e-studio/` (the Medusa starter suite in `e2e/` was deleted 5 Dec 2026: it could not run).
 - **Portal checks**: `pnpm test:portal` (repo root) — 438 API checks of the organisation portal (members, tiers, range, on-account checkout, cost centres, POs, approvals, held stock, allowances, group orders, team stores, passwords) against a throwaway copy: embedded Postgres + a local backend with every live key blanked ([scripts/portal-e2e/](scripts/portal-e2e/), ~8 min, stops if port 9000 is busy). **Run it before every backend deploy that touches portal code, and add a check with every portal bug fix.** When behaviour changes on purpose, change the check in the same commit: four had gone stale within three days.
 - **Portal browser journey**: [storefront/e2e-studio/portal.spec.ts](storefront/e2e-studio/portal.spec.ts) runs with the Studio journeys (every deploy + nightly): sign in → organisation → Our range → cart → checkout up to Review. It never places the order. Needs GitHub secrets `PORTAL_TEST_EMAIL` / `PORTAL_TEST_PASSWORD` (skips without them) and the permanent test organisation "SC Prints Portal Test" (on account, one saved address, one range design): never delete it.
