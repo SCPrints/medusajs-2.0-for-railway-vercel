@@ -5,7 +5,7 @@ import { useEffect, useRef, useState, type ComponentType, type ReactNode } from 
 import { JOB_PHASES, threadTimes, type NextActionKind } from "../../../lib/job-state"
 import type { JobActivity, JobView } from "../../../lib/job-view"
 import { ARTWORK_STAGE_LABEL, BLANKS_STAGE_LABEL, DOWNSTREAM_STAGE_LABEL } from "../../../lib/production-stage"
-import { chaseDraft, ONE_CLICK, performNextAction, takeJob } from "./actions"
+import { chaseDraft, markDoneNothingToMake, ONE_CLICK, performNextAction, takeJob } from "./actions"
 import { TaskQuickAdd } from "../task-quick-add"
 import { AddressFields, ConvertAddressForm, addressComplete, addressPayload, blankAddress, toAddressDraft, type AddressDraft } from "./convert-address-form"
 import { CustomerRequests } from "./customer-requests"
@@ -226,6 +226,26 @@ export function JobPanel({ job, order, onChanged }: Props) {
     }
   }
 
+  // An artwork fix or setup-only charge: nothing to print, buy or post.
+  // Not offered once the order has shipped (the normal stages finish it).
+  const canMarkDone =
+    !!orderId && job.order?.status !== "canceled" && !["shipped", "delivered"].includes(job.order?.tracks.downstream ?? "")
+  const markDone = async () => {
+    if (!orderId) return
+    const ok = window.confirm(
+      "Mark this job done? Use it when there's nothing to make or send (an artwork fix, a setup charge).\n\n" +
+        "Artwork, Blanks, Production, Shipped and Delivered are all ticked off in one go. The customer gets no email. Money still owing stays on Chase balance."
+    )
+    if (!ok) return
+    try {
+      await markDoneNothingToMake(orderId)
+      toast.success("Job done")
+      onChanged()
+    } catch (err: any) {
+      toast.error(err?.message ?? "Couldn't mark it done")
+    }
+  }
+
   // Verbs that apply to this job, in one place. Each opens the existing tool
   // over the job; nothing is shown when it doesn't apply.
   const verbs: { key: Verb; label: string }[] = order
@@ -370,6 +390,9 @@ export function JobPanel({ job, order, onChanged }: Props) {
                   <DropdownMenu.Item onClick={copyJobLink}>Copy job link</DropdownMenu.Item>
                   {job.quote && !order ? (
                     <DropdownMenu.Item onClick={closeAsDuplicate}>Close: handled on another job</DropdownMenu.Item>
+                  ) : null}
+                  {canMarkDone ? (
+                    <DropdownMenu.Item onClick={markDone}>Mark done: nothing to make</DropdownMenu.Item>
                   ) : null}
                 </DropdownMenu.Content>
               </DropdownMenu>

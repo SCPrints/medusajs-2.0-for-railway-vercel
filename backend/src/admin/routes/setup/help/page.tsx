@@ -95,7 +95,7 @@ const SECTIONS: Section[] = [
         <ul className="mt-2 list-disc pl-5 text-sm space-y-1">
           <li><strong>Header</strong>: the customer (click for their customer page), email and phone, owner (<strong>Take it</strong> if there isn&apos;t one), who else has the job open right now, the Q-number and order number, PO number and PO document, rush request, on-account due date, cost centre, and the customer&apos;s <strong>needed by</strong> date (click to set or change it). Quoted, or total and owing, on the right.</li>
           <li><strong>Phase strip</strong>: Enquiry → Quoted → Accepted → Paid → Artwork → Blanks → Production → Shipped → Delivered, with the date each was reached.</li>
-          <li><strong>Action bar</strong>: who the job is waiting on and for how many business days, the one button to press, then only the tools that apply. On an order: <strong>Proof</strong>, <strong>Invoice &amp; pay</strong> (invoice, deposit, payment links, record a payment), <strong>Blanks</strong> (send to AS Colour or Aussie Pacific) and <strong>Change stage</strong>. On a quote: <strong>Edit quote</strong> or <strong>Edit in pricer</strong>. <strong>More</strong> holds Send to DSP, Drive folder, the Medusa order page (refund, edit, cancel), Add a task, Copy job link, and <strong>Close: handled on another job</strong> for a customer who enquired twice.</li>
+          <li><strong>Action bar</strong>: who the job is waiting on and for how many business days, the one button to press, then only the tools that apply. On an order: <strong>Proof</strong>, <strong>Invoice &amp; pay</strong> (invoice, deposit, payment links, record a payment), <strong>Blanks</strong> (send to AS Colour or Aussie Pacific) and <strong>Change stage</strong>. On a quote: <strong>Edit quote</strong> or <strong>Edit in pricer</strong>. <strong>More</strong> holds Send to DSP, Drive folder, the Medusa order page (refund, edit, cancel), Add a task, Copy job link, <strong>Close: handled on another job</strong> for a customer who enquired twice, and <strong>Mark done: nothing to make</strong> for an order with nothing to print, buy or post (an artwork fix, a setup charge): Artwork through Delivered are ticked off in one go, with no email to the customer. Money still owing keeps the job on Chase balance.</li>
           <li><strong>Not ready</strong>: Start production asks for a reason if approved artwork, arrived blanks or a paid deposit is missing; the line under the bar says what&apos;s missing.</li>
         </ul>
 
@@ -826,6 +826,7 @@ const SECTIONS: Section[] = [
         <div><strong>Send a quote or accept link</strong> Job → Quote → Email customer… (or Copy link)</div>
         <div><strong>Convert an accepted quote by hand</strong> Job → Convert to order</div>
         <div><strong>Close a duplicate enquiry</strong> Job → More → Close: handled on another job</div>
+        <div><strong>Finish a job with nothing to make</strong> Job → More → Mark done: nothing to make</div>
         <div><strong>Invoice, deposit or payment link</strong> Job → Invoice &amp; pay</div>
         <div><strong>Order the blanks</strong> Job → Blanks</div>
         <div><strong>Move a stage by hand</strong> Job → Change stage</div>

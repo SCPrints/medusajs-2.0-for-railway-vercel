@@ -143,7 +143,7 @@ Left to right: who the job is waiting on and for how many business days, the one
 
 - **On an order**: **Proof**, **Invoice & pay** (invoice, deposit, payment links, record a payment), **Blanks** (send the order to AS Colour or Aussie Pacific) and **Change stage**.
 - **On a quote**: **Edit quote** or **Edit in pricer**.
-- **More**: Send to DSP, Drive folder, the Medusa order page (refund, edit, cancel), Add a task, Copy job link, and **Close: handled on another job** for a customer who enquired twice.
+- **More**: Send to DSP, Drive folder, the Medusa order page (refund, edit, cancel), Add a task, Copy job link, **Close: handled on another job** for a customer who enquired twice, and **Mark done: nothing to make** for an order with nothing to print, buy or post (an artwork fix, a setup charge): it ticks off Artwork through Delivered in one go, with no email to the customer. Money still owing keeps the job on Chase balance.
 
 Each tool opens over the job, the Job pricer included.
 
@@ -776,6 +776,7 @@ The Scheduled jobs card on Reports shows when each one last ran.
 | Send a quote or accept link | Job → Quote → Email customer… (or Copy link) |
 | Convert an accepted quote by hand | Job → Convert to order |
 | Close a duplicate enquiry | Job → More → Close: handled on another job |
+| Finish a job with nothing to make (artwork fix, setup charge) | Job → More → Mark done: nothing to make |
 | Invoice, deposit or payment link | Job → Invoice & pay |
 | Order the blanks | Job → Blanks |
 | Move a stage by hand | Job → Change stage |

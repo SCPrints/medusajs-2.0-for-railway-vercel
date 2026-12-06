@@ -71,6 +71,22 @@ const setStage = async (orderId: string, patch: Record<string, string>) => {
   if (!r.ok) throw new Error(r.json?.error ?? r.json?.message ?? `HTTP ${r.status}`)
 }
 
+/**
+ * A job with nothing to make or send (an artwork fix, a setup-only charge):
+ * one forced stage move closes all three tracks, with the reason in the
+ * history and audit. No customer email: only awaiting_approval and
+ * in_production send one. Money still owing keeps it on "Chase balance".
+ */
+export async function markDoneNothingToMake(orderId: string): Promise<void> {
+  const r = await post(`/admin/orders/${orderId}/production-stage`, {
+    artwork_stage: "approved",
+    blanks_stage: "arrived",
+    production_stage: "delivered",
+    override_reason: "Nothing to make or send",
+  })
+  if (!r.ok) throw new Error(r.json?.message ?? r.json?.error ?? `HTTP ${r.status}`)
+}
+
 /** One-click actions: the POST happens here. Everything else hands back where to go. */
 export const ONE_CLICK: ReadonlySet<NextActionKind> = new Set([
   "send_proof",
