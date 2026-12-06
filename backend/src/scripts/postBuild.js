@@ -39,6 +39,12 @@ if (fs.existsSync(assetsSrc)) {
   console.log('Copied src/assets/ to .medusa/server/src/assets/');
 }
 
+// The Dockerfile installs these in their own cached stage instead.
+if (process.env.SKIP_SERVER_INSTALL === '1') {
+  console.log('SKIP_SERVER_INSTALL=1: not installing dependencies in .medusa/server');
+  process.exit(0);
+}
+
 // Install dependencies
 console.log('Installing dependencies in .medusa/server...');
 execSync('pnpm i --prod --frozen-lockfile', {

@@ -17,7 +17,8 @@ primary_region = 'syd'
   # Safe mode never drops or alters link tables; review those by hand
   # (npx medusa db:sync-links, then --execute-all once the plan is checked).
   release_command = "sh -c 'cd .medusa/server && npx medusa db:migrate --execute-safe-links --execute-safe-search'"
-  # A fresh release machine pulls the ~1 GB image before migrating; the 2.17
+  # A fresh release machine pulls the image (~330 MB packed since 6 Dec 2026,
+  # was ~870 MB) before migrating; the 2.17
   # product-options data migration needs more than the 5m default.
   release_command_timeout = '15m'
 

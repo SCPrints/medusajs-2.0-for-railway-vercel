@@ -1,25 +1,30 @@
-FROM node:24-slim
+# Built in stages. The image that runs holds only what the server needs: the
+# compiled app, its production packages, the database certificate and fonts.
+# No compilers and no dev packages (the old single-stage image carried both,
+# ~1.9 GB more on disk). The production packages are their own layer, cached
+# until package.json, the lockfile or a patch changes, so a deploy that only
+# changes our code pushes and pulls a few MB instead of 1.3 GB.
 
-# System deps for sharp (libvips) and native module compilation
-RUN apt-get update && apt-get install -y \
-    python3 \
-    make \
-    g++ \
-    libvips-dev \
-    && rm -rf /var/lib/apt/lists/*
-
+FROM node:24-slim AS base
 # Must match packageManager in package.json
 RUN npm install -g pnpm@10.34.9
 
-WORKDIR /app
-
-# Copy manifests and patches first for layer caching
+# Production packages, installed where they run: pnpm's .bin launchers hold
+# absolute paths (NODE_PATH), and the medusa CLI fails without them, so they
+# can't be installed elsewhere and moved. medusa build copies package.json
+# unchanged, so this is the install postBuild.js used to run after every build.
+FROM base AS prod-deps
+WORKDIR /app/.medusa/server
 COPY package.json pnpm-lock.yaml ./
 COPY patches/ ./patches/
+RUN pnpm install --prod --frozen-lockfile
 
-# Install all deps — pnpm applies patches automatically
+# Every package, then the build.
+FROM base AS build
+WORKDIR /app
+COPY package.json pnpm-lock.yaml ./
+COPY patches/ ./patches/
 RUN pnpm install --frozen-lockfile
-
 COPY . .
 
 # medusa build requires these env vars to be set; placeholders are fine
@@ -36,8 +41,43 @@ ENV DATABASE_URL=postgresql://x:x@localhost:5432/x \
 
 # The admin (Vite) build sits right at Node's default ~2 GB heap and OOMs
 # intermittently; build-step only, the runtime is unaffected.
-RUN NODE_OPTIONS=--max-old-space-size=4096 pnpm build
+# SKIP_SERVER_INSTALL: the packages come from the prod-deps stage instead.
+# Not `medusa build --bundle`: tried 6 Dec 2026, it boots in 1.6 s instead of
+# 6.3 s, but building it can use all 8 GB of Fly's builder (admin build and
+# backend bundling run side by side), which froze the builder twice. See
+# Docs/reference/medusa-upgrade.md before trying it again.
+RUN NODE_OPTIONS=--max-old-space-size=4096 SKIP_SERVER_INSTALL=1 pnpm build
+
+# The image that runs.
+FROM node:24-slim
+# sharp ships its own libvips. These are the fonts the old image had (they came
+# in with libvips-dev), kept so anything sharp draws text with looks the same.
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    fontconfig \
+    fonts-dejavu-core \
+    fonts-droid-fallback \
+    fonts-noto-mono \
+    fonts-urw-base35 \
+    && rm -rf /var/lib/apt/lists/*
+WORKDIR /app
+# NODE_EXTRA_CA_CERTS in fly.toml points here.
+COPY certs/ ./certs/
+COPY --from=prod-deps /app/.medusa/server/node_modules ./.medusa/server/node_modules
+COPY --from=build /app/.medusa/server ./.medusa/server
+
+# Smoke test of the image as it will run, so a broken image fails the build
+# instead of the deploy: every native module finds its system libraries (there
+# are no compilers or libvips-dev here), sharp loads, and the medusa launcher
+# finds Medusa. Musl (Alpine) builds are skipped: pnpm installs them beside the
+# glibc ones, and Node never loads them on this Debian image.
+RUN cd .medusa/server \
+    && ! find node_modules -name '*.node' ! -path '*musl*' -exec ldd {} + | grep 'not found' \
+    && node -e "require('sharp')({create:{width:8,height:8,channels:3,background:'#000'}}).png().toBuffer().then(b=>console.log('sharp ok', b.length))" \
+    && node_modules/.bin/medusa --version
 
 EXPOSE 9000
 
-CMD ["pnpm", "start"]
+# `pnpm start` without the wrappers: the launcher execs node, so one process
+# (pnpm + npx held ~100 MB) and Fly's stop signal reaches Medusa directly.
+# WORKDIR stays /app: fly.toml's release_command does `cd .medusa/server`.
+CMD ["sh", "-c", "cd .medusa/server && exec node_modules/.bin/medusa start"]
