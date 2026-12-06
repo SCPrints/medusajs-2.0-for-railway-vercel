@@ -67,11 +67,15 @@ COPY --from=build /app/.medusa/server ./.medusa/server
 
 # Smoke test of the image as it will run, so a broken image fails the build
 # instead of the deploy: every native module finds its system libraries (there
-# are no compilers or libvips-dev here), sharp loads, and the medusa launcher
-# finds Medusa. Musl (Alpine) builds are skipped: pnpm installs them beside the
-# glibc ones, and Node never loads them on this Debian image.
+# are no compilers or libvips-dev here), no server file imports through the
+# tsconfig "src" alias (lib/..., utils/...: nothing resolves it here, there is
+# no ts-node or tsconfig-paths), the config loads, sharp loads, and the medusa
+# launcher finds Medusa. Musl (Alpine) builds are skipped: pnpm installs them
+# beside the glibc ones, and Node never loads them on this Debian image.
 RUN cd .medusa/server \
     && ! find node_modules -name '*.node' ! -path '*musl*' -exec ldd {} + | grep 'not found' \
+    && for d in $(ls src); do ! grep -rqE "require\(\"$d/" src medusa-config.js || { echo "src alias import \"$d/...\": use a relative path"; exit 1; }; done \
+    && DATABASE_URL=postgresql://x:x@localhost:5432/x JWT_SECRET=x COOKIE_SECRET=x NODE_PATH=node_modules/.pnpm/node_modules node -e "require('./medusa-config.js')" \
     && node -e "require('sharp')({create:{width:8,height:8,channels:3,background:'#000'}}).png().toBuffer().then(b=>console.log('sharp ok', b.length))" \
     && node_modules/.bin/medusa --version
 

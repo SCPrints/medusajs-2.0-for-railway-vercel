@@ -64,7 +64,7 @@ import {
   MINIO_PUBLIC_URL,
   MEILISEARCH_HOST,
   MEILISEARCH_ADMIN_KEY
-} from 'lib/constants';
+} from './src/lib/constants';
 
 const medusaConfig = {
   projectConfig: {

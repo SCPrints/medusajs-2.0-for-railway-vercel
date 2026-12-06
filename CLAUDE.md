@@ -153,6 +153,7 @@ Short form. The reason and the file paths for each are in the reference file nam
 
 **Backend code**
 - The main tsconfig excludes `src/admin`: run `cd backend && npx tsc -p tsconfig.admin.json` before any admin change ships. It is clean as of 5 Dec 2026, so any error is new.
+- Backend server code imports with relative paths, never the tsconfig `src` alias (`from 'lib/…'`, `'utils/…'`). The running image has no ts-node or tsconfig-paths: the alias only worked while the old image still carried its dev packages, and it broke the first slim-image release on 6 Dec 2026. The image's smoke test fails the build on one.
 - Medusa module providers named in `medusa-config.js` must be direct dependencies in `backend/package.json` (pnpm strict mode hides transitive ones and boot fails). (environment)
 - Never schedule a monthly cron (`0 22 2 * *` overflows Node's timer and loops). Use a daily cron gated in the handler. (backend-services)
 - Reports load orders through `fetchOrdersForReports` with `pg`, and must never change the orders they get back. (admin-and-reports)
