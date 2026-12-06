@@ -28,6 +28,11 @@ import {
   isMonthlyDigestData,
 } from './monthly-digest'
 import {
+  WEEKLY_REPORT,
+  WeeklyReportEmail,
+  isWeeklyReportData,
+} from './weekly-report'
+import {
   REORDER_REMINDER,
   ReorderReminderEmail,
   isReorderReminderData,
@@ -124,6 +129,7 @@ export const EmailTemplates = {
   CART_REMINDER,
   ORDER_PRODUCTION_STAGE,
   MONTHLY_DIGEST,
+  WEEKLY_REPORT,
   REORDER_REMINDER,
   WINBACK,
   THRESHOLD_ALERT,
@@ -212,6 +218,15 @@ export function generateEmailTemplate(templateKey: string, data: unknown): React
         )
       }
       return <MonthlyDigestEmail {...data} />
+
+    case EmailTemplates.WEEKLY_REPORT:
+      if (!isWeeklyReportData(data)) {
+        throw new MedusaError(
+          MedusaError.Types.INVALID_DATA,
+          `Invalid data for template "${EmailTemplates.WEEKLY_REPORT}"`
+        )
+      }
+      return <WeeklyReportEmail {...data} />
 
     case EmailTemplates.REORDER_REMINDER:
       if (!isReorderReminderData(data)) {

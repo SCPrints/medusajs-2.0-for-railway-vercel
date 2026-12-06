@@ -202,3 +202,12 @@ Admin sidebar entry at `/app/seo-analytics` showing 28-day Search Console + GA4 
 | Admin page | [backend/src/admin/routes/seo-analytics/page.tsx](../../backend/src/admin/routes/seo-analytics/page.tsx) |
 
 If `GOOGLE_SERVICE_ACCOUNT_JSON` is unset the cron and routes no-op silently — dev environments without Google credentials still boot.
+
+### Weekly report email
+
+Every Wednesday morning (Sydney) [send-weekly-report.ts](../../backend/src/jobs/send-weekly-report.ts) emails the last Monday-to-Sunday week against the one before: eight headline boxes (Google clicks, impressions, average position, engaged visits, ChatGPT and AI visits, enquiries, online orders, online sales), four 12-week charts, last week's online orders with the GA4 source of each, and Google rank movers. Code in [backend/src/services/weekly-report/](../../backend/src/services/weekly-report/): `collect.ts` (Search Console with `dataState: "all"`, GA4, orders via `fetchOrdersForReports`), `build.ts` (pure; the spec runs it on fixed rows), `charts.ts` (SVG → PNG with sharp; email apps don't show SVG). Things to know:
+- Channels count **engaged** sessions: raw sessions are swamped by bot traffic on Direct (a desktop source in Singapore, ~160 sessions a week, none engaged, Nov 2026).
+- The Google Maps listing is the `utm_campaign=gbp` link; AI is any source naming chatgpt, openai, perplexity, claude, gemini or copilot, or medium `ai-assistant`.
+- Online orders = checkout orders (`isCheckoutOrder`, `isNotProceeding`), Sydney dates. GA4 misses some (both team-store orders in the week of 30 Nov), so the order list comes from the database and says "not tracked" where GA4 has no purchase.
+- Rank movers: non-brand searches seen 10+ times in both weeks and within position 30 in one of them.
+- A note appears when Google's last day has under half the usual impressions (data still filling in).

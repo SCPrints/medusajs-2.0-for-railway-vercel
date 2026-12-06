@@ -43,6 +43,7 @@ Preview templates locally: `cd backend && pnpm email:dev` (boots [react-email](h
 | `nps-request.tsx` | `send-nps-requests` job | Customer | 1-5 score, HMAC-signed |
 | `winback.tsx` | `send-winback-emails` job | Lapsed customer | Three severity tiers (drifting / at_risk / lost) |
 | `monthly-digest.tsx` | `send-monthly-digest` job | Internal staff | 2nd of month at 22:00 UTC |
+| `weekly-report.tsx` | `send-weekly-report` job | `WEEKLY_REPORT_RECIPIENTS` | Wednesday morning; Google, GA4 and online-order numbers for the last week with four charts sent as inline PNG attachments (`cid:`) |
 | `threshold-alert.tsx` | `run-report-alerts` job | Staff | Stock / SLA / capacity threshold breach |
 | `contact-submission.tsx` | `POST /contact` route | `CONTACT_NOTIFICATION_EMAIL` | Quote submissions also use this path |
 | `invite-user.tsx` | `invite.created` / `invite.resent` | Admin invitee | Branded SC Prints copy + token link |
@@ -79,6 +80,7 @@ All schedules in UTC. Hours shown also as AEST (+10) since the studio is in NSW.
 | `15 23 * * *` | 09:15 next day | [send-abandoned-cart-reminders.ts](../../backend/src/jobs/send-abandoned-cart-reminders.ts) | Cart reminder batch |
 | `30 23 * * *` | 09:30 next day | [send-reorder-reminders.ts](../../backend/src/jobs/send-reorder-reminders.ts) | Repeat-customer nudge |
 | `45 23 * * *` | 09:45 next day | [run-report-alerts.ts](../../backend/src/jobs/run-report-alerts.ts) | Evaluate threshold alerts and email staff |
+| `0 20 * * 2` | Wed 07:00 (06:00 in winter) | [send-weekly-report.ts](../../backend/src/jobs/send-weekly-report.ts) | Weekly search + traffic report: last Monday-to-Sunday week against the one before, 12-week charts drawn as SVG and turned into PNGs with sharp ([services/weekly-report/](../../backend/src/services/weekly-report/)). Wednesday because Search Console days run on US Pacific time and Sunday is only complete by Tuesday night Sydney time. Gated by `WEEKLY_REPORT_ENABLED`; send now with `npx medusa exec src/scripts/send-weekly-report.js` (`WEEKLY_REPORT_TO=` overrides recipients) |
 | `0 0 * * 1` | Mon 10:00 | [send-winback-emails.ts](../../backend/src/jobs/send-winback-emails.ts) | Weekly dormant-customer email |
 | `0 17 * * 0` | Mon 03:00 | [audit-product-images.ts](../../backend/src/jobs/audit-product-images.ts) | HEAD-check every product thumbnail + gallery image; flag dead URLs as `metadata.image_audit.status = "broken"` (gated by `IMAGE_AUDIT_ENABLED`) |
 | `0 19 * * 0` | Mon 05:00 | [repair-supplier-images.ts](../../backend/src/jobs/repair-supplier-images.ts) | Self-heal supplier CDN rot: AS Colour repair + website scrape + storefront cache purge (gated by `IMAGE_AUTO_REPAIR_ENABLED`) |

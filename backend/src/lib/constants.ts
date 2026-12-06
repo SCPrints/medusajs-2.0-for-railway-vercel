@@ -266,6 +266,15 @@ export const NEWSLETTER_NOTIFICATION_EMAIL = process.env.NEWSLETTER_NOTIFICATION
 export const MONTHLY_DIGEST_RECIPIENTS = process.env.MONTHLY_DIGEST_RECIPIENTS
 
 /**
+ * Weekly search + traffic report (Wednesdays, ~07:00 Sydney): Google, GA4 and
+ * online-order numbers for the last Monday-to-Sunday week against the one
+ * before, with charts. Off unless WEEKLY_REPORT_ENABLED=true; sent to the
+ * comma-separated WEEKLY_REPORT_RECIPIENTS.
+ */
+export const WEEKLY_REPORT_ENABLED = process.env.WEEKLY_REPORT_ENABLED === "true"
+export const WEEKLY_REPORT_RECIPIENTS = process.env.WEEKLY_REPORT_RECIPIENTS
+
+/**
  * Used to build the "Open the full Reports page →" link in the digest email.
  * Falls back to BACKEND_URL.
  */

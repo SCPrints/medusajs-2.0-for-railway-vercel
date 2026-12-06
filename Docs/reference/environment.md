@@ -68,6 +68,8 @@ Every reminder/digest job is gated behind an `*_ENABLED` flag so accidental boot
 | `REORDER_REMINDERS_ENABLED` | Gate the daily reorder-reminder cron. | `false` |
 | `WINBACK_EMAILS_ENABLED` | Gate the weekly win-back cron. | `false` |
 | `MONTHLY_DIGEST_RECIPIENTS` | Comma-separated admin emails for the 2nd-of-month internal digest. Empty disables. | unset |
+| `WEEKLY_REPORT_ENABLED` | `true` turns on the Wednesday weekly search + traffic report email. | `false` |
+| `WEEKLY_REPORT_RECIPIENTS` | Comma-separated inboxes for the weekly report. Empty = nothing sent. | unset |
 | `STALE_ORDER_ALERTS_ENABLED` | Gate the daily stale-order scan. | `false` |
 | `STALE_ORDER_THRESHOLD_DAYS` | Days a `production_stage` can sit before being flagged stale. | `3` |
 | `SLACK_PRODUCTION_WEBHOOK_URL` | Optional. Webhook for newly-stale orders digest. | unset — logged only |
