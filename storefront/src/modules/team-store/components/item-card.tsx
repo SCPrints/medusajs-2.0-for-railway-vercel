@@ -4,7 +4,8 @@ import { addTeamStoreItemsToCart } from "@lib/data/cart"
 import type { TeamStoreItem } from "@lib/data/team-stores"
 import LocalizedClientLink from "@modules/common/components/localized-client-link"
 import SafeImage from "@modules/common/components/safe-image"
-import { parseSizeGuide, SizeGuideView } from "@modules/products/components/size-guide"
+import { parseSizeGuide } from "@modules/products/components/size-guide"
+import SizeGuideButton from "@modules/team-store/components/size-guide-button"
 import { useParams } from "next/navigation"
 import { useState } from "react"
 
@@ -181,7 +182,7 @@ export default function ItemCard({ items, storeId, handle }: { items: TeamStoreI
           ) : null}
         </p>
       </div>
-      <SizeGuideView guide={parseSizeGuide(item.size_guide)} title={title} compact />
+      <SizeGuideButton guide={parseSizeGuide(item.size_guide)} title={title} />
       <div className="grid grid-cols-2 gap-2">
         {item.sizes.map((s) => (
           <div key={s.variant_id} className="flex items-center justify-between rounded-md border px-2">
