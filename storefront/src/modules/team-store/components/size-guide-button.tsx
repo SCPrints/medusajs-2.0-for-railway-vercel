@@ -34,7 +34,7 @@ export default function SizeGuideButton({ guide, title }: { guide: SizeGuideMeta
                 <thead>
                   <tr className="border-b-2 border-ui-border-strong align-bottom">
                     {guide.table.header.map((cell, i) => (
-                      <th key={i} className="px-1.5 py-2 text-xs font-semibold tablet:px-4 tablet:text-base">
+                      <th key={i} className="px-0.5 py-2 text-xs font-semibold tablet:px-4 tablet:text-base">
                         {cell}
                       </th>
                     ))}
@@ -44,7 +44,7 @@ export default function SizeGuideButton({ guide, title }: { guide: SizeGuideMeta
                   {guide.table.rows.map((row, ri) => (
                     <tr key={ri} className="border-b border-ui-border-base odd:bg-ui-bg-subtle">
                       {row.map((cell, ci) => (
-                        <td key={ci} className={`px-1.5 py-2 text-sm tablet:px-4 tablet:text-lg ${ci === 0 ? "font-bold" : ""}`}>
+                        <td key={ci} className={`whitespace-nowrap px-0.5 py-2 text-sm tablet:px-4 tablet:text-lg ${ci === 0 ? "font-bold" : ""}`}>
                           {cell}
                         </td>
                       ))}
