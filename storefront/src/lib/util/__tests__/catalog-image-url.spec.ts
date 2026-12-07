@@ -1,6 +1,7 @@
 import {
   catalogImagesUnoptimized,
   catalogSwatchBackgroundImageUrl,
+  ownDomainImageUrl,
 } from "../catalog-image-url"
 
 describe("catalogImagesUnoptimized", () => {
@@ -55,5 +56,19 @@ describe("catalogSwatchBackgroundImageUrl", () => {
     expect(catalogSwatchBackgroundImageUrl(src, 256)).toBe(
       `/_next/image?url=${encodeURIComponent(src)}&w=256&q=75`
     )
+  })
+})
+
+describe("ownDomainImageUrl", () => {
+  const r2 = "https://pub-abc.r2.dev/customizer/mockup-front-01ABC.jpg"
+
+  it("serves a storage-bucket picture through this site", () => {
+    expect(ownDomainImageUrl(r2, 640)).toBe(`/_next/image?url=${encodeURIComponent(r2)}&w=640&q=75`)
+  })
+
+  it("leaves other hosts, vector files and empty values alone", () => {
+    for (const url of ["https://cdn11.bigcommerce.com/a.jpg", "https://pub-abc.r2.dev/logo.svg", "https://pub-abc.r2.dev/art.pdf", "https://evil.example/x.r2.dev/a.jpg", null, undefined, ""]) {
+      expect(ownDomainImageUrl(url, 640)).toBe(url)
+    }
   })
 })

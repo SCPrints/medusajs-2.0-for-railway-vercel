@@ -1,5 +1,6 @@
 "use client"
 
+import { ownDomainImageUrl } from "@lib/util/catalog-image-url"
 import { useEffect, useState } from "react"
 
 import { getBrandKit, saveBrandKit, type BrandKit, type BrandKitPayload } from "@lib/data/org-ops"
@@ -110,7 +111,7 @@ export default function BrandKitTab({ orgId }: { orgId: string }) {
                   <li key={a.id}>
                     <label className={`flex min-h-11 cursor-pointer flex-col items-center gap-1 rounded-md border p-2 text-center text-xs ${on ? "border-ink" : "border-ui-border-base"}`}>
                       {/* eslint-disable-next-line @next/next/no-img-element */}
-                      <img src={a.thumbnail_url ?? a.url} alt="" className="h-20 w-full object-contain" />
+                      <img src={ownDomainImageUrl(a.thumbnail_url ?? a.url, 256)} alt="" className="h-20 w-full object-contain" />
                       <span className="line-clamp-1">{a.name}</span>
                       {edit ? (
                         <input type="checkbox" className="size-4" checked={on} onChange={() => setKit({ ...kit, logo_artwork_ids: on ? kit.logo_artwork_ids.filter((x) => x !== a.id) : [...kit.logo_artwork_ids, a.id].slice(0, 20) })} />

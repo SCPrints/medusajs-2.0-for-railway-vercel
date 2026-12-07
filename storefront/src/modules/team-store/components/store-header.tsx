@@ -1,3 +1,4 @@
+import { ownDomainImageUrl } from "@lib/util/catalog-image-url"
 import type { TeamStoreView } from "@lib/data/team-stores"
 
 const day = (iso: string) =>
@@ -10,7 +11,7 @@ export default function StoreHeader({ store }: { store: TeamStoreView["store"] }
     <header className="flex flex-col gap-3" style={store.accent_colour ? ({ "--team-accent": store.accent_colour } as React.CSSProperties) : undefined}>
       {store.banner_url ? (
         // eslint-disable-next-line @next/next/no-img-element
-        <img src={store.banner_url} alt="" className="max-h-56 w-full rounded-xl object-cover" />
+        <img src={ownDomainImageUrl(store.banner_url, 1920)} alt="" className="max-h-56 w-full rounded-xl object-cover" />
       ) : null}
       {store.organisation_name ? <p className="text-sm font-semibold uppercase tracking-wide text-ui-fg-subtle">{store.organisation_name}</p> : null}
       <h1 className="text-3xl font-semibold" style={store.accent_colour ? { color: store.accent_colour } : undefined}>

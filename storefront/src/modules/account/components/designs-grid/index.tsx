@@ -1,5 +1,6 @@
 "use client"
 
+import { ownDomainImageUrl } from "@lib/util/catalog-image-url"
 import { useState, useTransition } from "react"
 import { useParams, useRouter } from "next/navigation"
 
@@ -55,7 +56,7 @@ const CardImage = ({ src, alt }: { src: string | null; alt: string }) => (
   <div className="flex aspect-square items-center justify-center bg-ui-bg-subtle">
     {src ? (
       // eslint-disable-next-line @next/next/no-img-element
-      <img src={src} alt={alt} loading="lazy" className="max-h-full max-w-full object-contain" />
+      <img src={ownDomainImageUrl(src, 640)} alt={alt} loading="lazy" className="max-h-full max-w-full object-contain" />
     ) : (
       <span className="text-sm text-ui-fg-subtle">No preview</span>
     )}

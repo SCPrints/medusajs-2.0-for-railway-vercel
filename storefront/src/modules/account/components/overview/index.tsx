@@ -1,3 +1,4 @@
+import { ownDomainImageUrl } from "@lib/util/catalog-image-url"
 import ChevronDown from "@modules/common/icons/chevron-down"
 import LocalizedClientLink from "@modules/common/components/localized-client-link"
 import { convertMinorToLocale } from "@lib/util/money"
@@ -189,7 +190,7 @@ const PickUpWhereYouLeftOff = ({
                     <span className="flex aspect-square items-center justify-center overflow-hidden rounded-lg bg-ui-bg-subtle">
                       {d.thumbnail_url ? (
                         // eslint-disable-next-line @next/next/no-img-element
-                        <img src={d.thumbnail_url} alt="" loading="lazy" className="max-h-full max-w-full object-contain transition group-hover:scale-[1.03]" />
+                        <img src={ownDomainImageUrl(d.thumbnail_url, 384)} alt="" loading="lazy" className="max-h-full max-w-full object-contain transition group-hover:scale-[1.03]" />
                       ) : null}
                     </span>
                     <span className="mt-1 block truncate text-xs font-medium text-ui-fg-base">{d.name}</span>

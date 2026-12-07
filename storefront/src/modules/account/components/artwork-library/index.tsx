@@ -1,5 +1,6 @@
 "use client"
 
+import { ownDomainImageUrl } from "@lib/util/catalog-image-url"
 import { useRef, useState, useTransition } from "react"
 import { useParams, useRouter } from "next/navigation"
 
@@ -230,7 +231,7 @@ const ArtworkLibrary = ({ artwork, organisations }: Props) => {
                 <div className="relative flex aspect-square items-center justify-center p-3" style={CHECKER}>
                   {/* eslint-disable-next-line @next/next/no-img-element */}
                   <img
-                    src={item.thumbnail_url ?? item.url}
+                    src={ownDomainImageUrl(item.thumbnail_url ?? item.url, 640)}
                     alt={item.name}
                     loading="lazy"
                     className="max-h-full max-w-full object-contain"

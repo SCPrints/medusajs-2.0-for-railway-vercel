@@ -1,5 +1,6 @@
 "use client"
 
+import { ownDomainImageUrl } from "@lib/util/catalog-image-url"
 import { useState } from "react"
 import type {
   InventoryRow,
@@ -47,7 +48,7 @@ export default function DesignsTab({ designs, inventory }: Props) {
                 {d.thumbnail_url ? (
                   // eslint-disable-next-line @next/next/no-img-element
                   <img
-                    src={d.thumbnail_url}
+                    src={ownDomainImageUrl(d.thumbnail_url, 640)}
                     alt={d.name}
                     className="absolute inset-0 h-full w-full object-contain"
                   />
@@ -124,7 +125,7 @@ function DesignModal({
             {design.thumbnail_url ? (
               // eslint-disable-next-line @next/next/no-img-element
               <img
-                src={design.thumbnail_url}
+                src={ownDomainImageUrl(design.thumbnail_url, 1080)}
                 alt={design.name}
                 className="h-full w-full object-contain"
               />

@@ -1,3 +1,4 @@
+import { emailImageUrl } from '../../../lib/email-image-url'
 import { Button, Column, Hr, Img, Row, Section, Text } from "react-email"
 
 import { Base, MAGENTA } from "./base"
@@ -79,7 +80,7 @@ export const QuoteDesignApprovalRequestEmail = ({
                 </Text>
               ) : null}
               <Img
-                src={img.url}
+                src={emailImageUrl(img.url)}
                 alt={img.sideLabel ?? img.side}
                 style={{ maxWidth: "100%", borderRadius: "8px", display: "block" }}
               />

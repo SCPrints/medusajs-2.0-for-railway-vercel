@@ -73,6 +73,9 @@ test("organisation buyer: sign in, open the organisation, order from the range, 
     await page.getByRole("tab", { name: /Our range/ }).click()
     // Each garment shows the buyer's price before any quantity is typed.
     await expect(page.getByTestId("range-item-price").first()).toContainText(/\$\d+\.\d\d each/, { timeout: 20_000 })
+    // The Defence network blocks the storage bucket's r2.dev host: portal pictures load through this site instead.
+    const direct = await page.locator("img").evaluateAll((els) => els.map((e) => (e as HTMLImageElement).src).filter((src) => /^https:\/\/[^/]+\.r2\.dev\//.test(src)))
+    expect(direct, "portal pictures must not link r2.dev directly").toEqual([])
     await page.locator('input[aria-label*=", size "]').first().fill("2")
     await page.getByRole("button", { name: "Add all to cart" }).click()
     // Let the add finish before leaving, as a person would. Clicking "View cart" the instant

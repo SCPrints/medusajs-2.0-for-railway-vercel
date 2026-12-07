@@ -1,3 +1,4 @@
+import { ownDomainImageUrl } from "@lib/util/catalog-image-url"
 import { acceptMyQuote, type AccountQuote, type AccountQuoteLine } from "@lib/data/quotes-account"
 import LocalizedClientLink from "@modules/common/components/localized-client-link"
 
@@ -25,7 +26,7 @@ export const QuoteLines = ({ lines, currency, limit }: { lines: AccountQuoteLine
         <li key={i} className="flex items-start gap-3 py-3">
           {l.thumbnail ? (
             // eslint-disable-next-line @next/next/no-img-element
-            <img src={l.thumbnail} alt="" className="h-14 w-14 flex-none rounded-md border border-gray-200 bg-white object-contain" />
+            <img src={ownDomainImageUrl(l.thumbnail, 128)} alt="" className="h-14 w-14 flex-none rounded-md border border-gray-200 bg-white object-contain" />
           ) : (
             <div className="h-14 w-14 flex-none rounded-md border border-gray-200 bg-ui-bg-subtle" aria-hidden />
           )}

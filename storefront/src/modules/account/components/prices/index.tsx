@@ -1,3 +1,4 @@
+import { ownDomainImageUrl } from "@lib/util/catalog-image-url"
 import type { PriceList, PriceRange } from "@lib/data/prices"
 import LocalizedClientLink from "@modules/common/components/localized-client-link"
 
@@ -55,7 +56,7 @@ const PriceListView = ({ list }: { list: PriceList }) => (
                     <div className="flex items-center gap-3">
                       {g.thumbnail ? (
                         // eslint-disable-next-line @next/next/no-img-element
-                        <img src={g.thumbnail} alt="" className="h-10 w-10 flex-none rounded-sm border border-gray-200 bg-white object-contain" />
+                        <img src={ownDomainImageUrl(g.thumbnail, 128)} alt="" className="h-10 w-10 flex-none rounded-sm border border-gray-200 bg-white object-contain" />
                       ) : null}
                       {g.handle ? (
                         <LocalizedClientLink href={`/products/${g.handle}`} className="font-medium text-ui-fg-base underline">

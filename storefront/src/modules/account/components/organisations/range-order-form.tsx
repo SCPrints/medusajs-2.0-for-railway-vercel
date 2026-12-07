@@ -1,5 +1,6 @@
 "use client"
 
+import { ownDomainImageUrl } from "@lib/util/catalog-image-url"
 import { useEffect, useMemo, useRef, useState } from "react"
 import { useParams, useRouter } from "next/navigation"
 
@@ -441,7 +442,7 @@ export default function RangeOrderForm({
                           {item.thumbnail_url ?? item.product?.thumbnail ? (
                             // eslint-disable-next-line @next/next/no-img-element
                             <img
-                              src={(item.thumbnail_url ?? item.product?.thumbnail) as string}
+                              src={ownDomainImageUrl((item.thumbnail_url ?? item.product?.thumbnail) as string, 128)}
                               alt=""
                               loading="lazy"
                               className="max-h-full max-w-full object-contain"

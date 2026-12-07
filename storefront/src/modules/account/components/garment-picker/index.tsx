@@ -1,5 +1,6 @@
 "use client"
 
+import { ownDomainImageUrl } from "@lib/util/catalog-image-url"
 import { useEffect, useRef, useState } from "react"
 import { createPortal } from "react-dom"
 
@@ -169,7 +170,7 @@ const GarmentPicker = ({ open, onClose, onPick, title = "Choose a garment" }: Pr
           {hit.thumbnail ? (
             // eslint-disable-next-line @next/next/no-img-element
             <img
-              src={hit.thumbnail}
+              src={ownDomainImageUrl(hit.thumbnail, 384)}
               alt=""
               loading="lazy"
               className="max-h-full max-w-full object-contain transition group-hover:scale-[1.03]"

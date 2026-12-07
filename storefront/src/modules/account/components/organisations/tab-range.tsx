@@ -1,5 +1,6 @@
 "use client"
 
+import { ownDomainImageUrl } from "@lib/util/catalog-image-url"
 import { useEffect, useMemo, useState } from "react"
 
 import { getOrganisationRoster, type OrgRange, type OrgRoster, type RosterMember } from "@lib/data/org-team"
@@ -108,7 +109,7 @@ export default function RangeTab({ orgId, orgName, range, roster }: Props) {
                 <span className="flex aspect-square w-full items-center justify-center bg-ui-bg-subtle">
                   {image ? (
                     // eslint-disable-next-line @next/next/no-img-element
-                    <img src={image} alt="" loading="lazy" className="max-h-full max-w-full object-contain" />
+                    <img src={ownDomainImageUrl(image, 640)} alt="" loading="lazy" className="max-h-full max-w-full object-contain" />
                   ) : (
                     <span className="text-xs text-ui-fg-muted">No picture</span>
                   )}

@@ -38,3 +38,19 @@ export function catalogSwatchBackgroundImageUrl(
   const encoded = encodeURIComponent(sourceUrl)
   return `/_next/image?url=${encoded}&w=${width}&q=75`
 }
+
+/**
+ * A picture kept in our storage bucket, served through this site's own image
+ * service. Some customer networks (Defence, Dec 2026) block the bucket's shared
+ * `r2.dev` host but allow scprints.com.au. Anything else comes back unchanged:
+ * other hosts are not known to be blocked, and the service refuses SVG and PDF.
+ * `width` must be in Next's imageSizes/deviceSizes or Vercel 400s.
+ */
+export function ownDomainImageUrl<T extends string | null | undefined>(
+  sourceUrl: T,
+  width: 128 | 256 | 384 | 640 | 1080 | 1920
+): T | string {
+  const ours = !!sourceUrl && /^https:\/\/[^/]+\.r2\.dev\/[^?#]+\.(jpe?g|png|webp|avif)$/i.test(sourceUrl)
+  if (!ours || catalogImagesUnoptimized()) return sourceUrl
+  return `/_next/image?url=${encodeURIComponent(sourceUrl as string)}&w=${width}&q=75`
+}

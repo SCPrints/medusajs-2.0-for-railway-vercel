@@ -1,5 +1,6 @@
 "use client"
 
+import { ownDomainImageUrl } from "@lib/util/catalog-image-url"
 import { useMemo, useState } from "react"
 import { useRouter } from "next/navigation"
 import LocalizedClientLink from "@modules/common/components/localized-client-link"
@@ -505,7 +506,7 @@ function AddItemPicker({
                         {d.thumbnail_url ? (
                           // eslint-disable-next-line @next/next/no-img-element
                           <img
-                            src={d.thumbnail_url}
+                            src={ownDomainImageUrl(d.thumbnail_url, 640)}
                             alt={d.name}
                             className="absolute inset-0 h-full w-full object-contain"
                           />

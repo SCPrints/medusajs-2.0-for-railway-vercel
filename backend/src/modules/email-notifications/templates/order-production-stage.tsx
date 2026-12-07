@@ -1,3 +1,4 @@
+import { emailImageUrl } from '../../../lib/email-image-url'
 import { Text, Section, Hr, Button, Img } from 'react-email'
 import * as React from 'react'
 import { Base, STYLES, NAVY, SLATE, MUTED } from './base'
@@ -135,7 +136,7 @@ export const OrderProductionStageTemplate: React.FC<OrderProductionStageTemplate
                 </Text>
               ) : null}
               <Img
-                src={img.url}
+                src={emailImageUrl(img.url)}
                 alt={img.sideLabel ?? img.side}
                 style={{ maxWidth: '100%', borderRadius: '8px', display: 'block' }}
               />
@@ -147,7 +148,7 @@ export const OrderProductionStageTemplate: React.FC<OrderProductionStageTemplate
       {productionPhoto?.url ? (
         <Section style={{ margin: '24px 0 0', textAlign: 'center' }}>
           <Img
-            src={productionPhoto.url}
+            src={emailImageUrl(productionPhoto.url)}
             alt={productionPhoto.caption ?? 'Production photo'}
             style={{
               maxWidth: '100%',

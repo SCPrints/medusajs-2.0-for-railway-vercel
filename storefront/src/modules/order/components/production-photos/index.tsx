@@ -1,3 +1,4 @@
+import { ownDomainImageUrl } from "@lib/util/catalog-image-url"
 import { HttpTypes } from "@medusajs/types"
 
 type Photo = { id?: string; url: string; caption?: string | null; uploaded_at?: string }
@@ -36,7 +37,7 @@ const ProductionPhotos = ({ order }: { order: HttpTypes.StoreOrder }) => {
             >
               {/* Plain img: photos are shrunk in the browser before staff upload them. */}
               <img
-                src={p.url}
+                src={ownDomainImageUrl(p.url, 640)}
                 alt={p.caption ?? "Photo of your job in production"}
                 loading="lazy"
                 decoding="async"
