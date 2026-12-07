@@ -26,21 +26,8 @@ export default function SizeGuideButton({ guide, title }: { guide: SizeGuideMeta
       </button>
       <Modal isOpen={open} close={() => setOpen(false)} size="large" data-testid="size-guide-modal">
         <Modal.Title>{title}: size guide</Modal.Title>
-        <div className="mt-4 flex flex-col gap-5 overflow-y-auto text-ui-fg-base">
-          <div className="flex flex-col items-center gap-4 tablet:flex-row tablet:items-start">
-            {images.map((url) => (
-              // A supplier's chart picture is the whole guide, so it gets the full width; a measuring diagram sits beside the tips.
-              // eslint-disable-next-line @next/next/no-img-element
-              <img key={url} src={url} alt={`${title} size chart`} className={guide.table ? "w-44 shrink-0 tablet:w-52" : "w-full"} />
-            ))}
-            {tips.length ? (
-              <ul className="list-disc space-y-2 pl-5 text-sm tablet:text-base">
-                {tips.map((tip) => (
-                  <li key={tip}>{tip}</li>
-                ))}
-              </ul>
-            ) : null}
-          </div>
+        {/* Not a flex column: its children would shrink (the table's sideways-scroll box first) and cut rows off instead of this box scrolling. */}
+        <div className="mt-4 min-h-0 space-y-5 overflow-y-auto text-ui-fg-base">
           {guide.table ? (
             <div className="overflow-x-auto">
               <table className="w-full text-left tabular-nums">
@@ -67,6 +54,20 @@ export default function SizeGuideButton({ guide, title }: { guide: SizeGuideMeta
               </table>
             </div>
           ) : null}
+          <div className="flex flex-col items-center gap-4 tablet:flex-row tablet:items-start">
+            {images.map((url) => (
+              // A supplier's chart picture is the whole guide, so it gets the full width; a measuring diagram sits beside the tips.
+              // eslint-disable-next-line @next/next/no-img-element
+              <img key={url} src={url} alt={`${title} size chart`} className={guide.table ? "w-44 shrink-0 tablet:w-52" : "w-full"} />
+            ))}
+            {tips.length ? (
+              <ul className="list-disc space-y-2 pl-5 text-sm tablet:text-base">
+                {tips.map((tip) => (
+                  <li key={tip}>{tip}</li>
+                ))}
+              </ul>
+            ) : null}
+          </div>
         </div>
         <div className="mt-4">
           <Modal.Footer>
