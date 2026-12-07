@@ -16,7 +16,11 @@ export type SizeGuideMetadata = {
 export function getSizeGuide(
   product: HttpTypes.StoreProduct
 ): SizeGuideMetadata | null {
-  const raw = (product.metadata as Record<string, unknown> | null)?.size_guide
+  return parseSizeGuide((product.metadata as Record<string, unknown> | null)?.size_guide)
+}
+
+/** The same check on the bare value, for callers with no product (a team store item). */
+export function parseSizeGuide(raw: unknown): SizeGuideMetadata | null {
   if (!raw || typeof raw !== "object") return null
   const images = Array.isArray((raw as SizeGuideMetadata).images)
     ? (raw as SizeGuideMetadata).images!.filter(
@@ -48,8 +52,11 @@ export function getSizeGuide(
  * "Size & fit" section for the PDP info column. Native <details> so it ships
  * zero JS and stays collapsed until the shopper asks — charts are tall images.
  */
-const SizeGuide = ({ product }: { product: HttpTypes.StoreProduct }) => {
-  const guide = getSizeGuide(product)
+const SizeGuide = ({ product }: { product: HttpTypes.StoreProduct }) => (
+  <SizeGuideView guide={getSizeGuide(product)} title={product.title ?? ""} />
+)
+
+export const SizeGuideView = ({ guide, title }: { guide: SizeGuideMetadata | null; title: string }) => {
   if (!guide) return null
 
   return (
@@ -114,7 +121,7 @@ const SizeGuide = ({ product }: { product: HttpTypes.StoreProduct }) => {
           <img
             key={url}
             src={url}
-            alt={`${product.title} size chart`}
+            alt={`${title} size chart`}
             loading="lazy"
             className="w-full rounded-md"
           />

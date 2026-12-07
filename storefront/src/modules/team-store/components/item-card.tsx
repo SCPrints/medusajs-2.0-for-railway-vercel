@@ -3,6 +3,8 @@
 import { addTeamStoreItemsToCart } from "@lib/data/cart"
 import type { TeamStoreItem } from "@lib/data/team-stores"
 import LocalizedClientLink from "@modules/common/components/localized-client-link"
+import SafeImage from "@modules/common/components/safe-image"
+import { parseSizeGuide, SizeGuideView } from "@modules/products/components/size-guide"
 import { useParams } from "next/navigation"
 import { useState } from "react"
 
@@ -120,10 +122,13 @@ export default function ItemCard({ items, storeId, handle }: { items: TeamStoreI
     <div className="flex flex-col gap-3 rounded-xl border bg-white p-3">
       {images.length ? (
         <div className="relative">
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img
+          {/* Served by our own image optimiser, so a network that allows scprints.com.au but blocks the storage host (r2.dev) still shows it. */}
+          <SafeImage
             src={images[shown]}
             alt={`${title} in ${item.colour}`}
+            width={828}
+            height={828}
+            sizes="(min-width: 1024px) 33vw, (min-width: 768px) 50vw, 100vw"
             onLoad={(e) => setNatural({ w: e.currentTarget.naturalWidth || 1277, h: e.currentTarget.naturalHeight || 1600 })}
             className="aspect-square w-full rounded-lg bg-ui-bg-subtle object-contain"
           />
@@ -140,8 +145,7 @@ export default function ItemCard({ items, storeId, handle }: { items: TeamStoreI
                 setPreview("")
               }}
               className={`h-11 w-11 rounded border ${i === shown ? "border-(--brand-primary)" : ""}`} aria-label={`View ${i + 1}`}>
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src={src} alt="" className="h-full w-full object-contain" />
+              <SafeImage src={src} alt="" width={96} height={96} className="h-full w-full object-contain" />
             </button>
           ))}
         </div>
@@ -177,6 +181,7 @@ export default function ItemCard({ items, storeId, handle }: { items: TeamStoreI
           ) : null}
         </p>
       </div>
+      <SizeGuideView guide={parseSizeGuide(item.size_guide)} title={title} />
       <div className="grid grid-cols-2 gap-2">
         {item.sizes.map((s) => (
           <div key={s.variant_id} className="flex items-center justify-between rounded-md border px-2">

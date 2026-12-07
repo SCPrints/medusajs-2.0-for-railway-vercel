@@ -75,6 +75,7 @@ export async function publicStoreView(container: MedusaContainer, store: any, op
           thumbnail: mockups[0] ?? colourFrontImage(p.images, i.colour) ?? p.thumbnail,
           mockups,
           print_areas: designPrintAreas(i.customizer_design),
+          size_guide: p.size_guide,
           sizes,
           group_label: i.group_label ?? null,
           ask_name: i.ask_name === true,

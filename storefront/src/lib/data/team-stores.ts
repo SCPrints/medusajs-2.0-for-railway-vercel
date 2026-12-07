@@ -19,6 +19,8 @@ export type TeamStoreItem = {
   mockups: string[]
   /** Each decorated position and its size (cm); older backends send none. */
   print_areas?: { side: string; method: string; width_cm: number; height_cm: number }[]
+  /** The product's `metadata.size_guide` (measurements), when it has one. */
+  size_guide?: unknown
   /** `price`: what this size costs (bigger sizes cost more); absent on old responses. */
   sizes: Array<{ variant_id: string; size: string; price?: number }>
   /** Items with the same label are one card with a colour picker. */

@@ -44,8 +44,10 @@ r = await A("POST", `/admin/team-stores/${sid}/open`)
 check("opened", r.status === 200, r.body)
 
 describe("Store page")
+await db.query(`update product set metadata = coalesce(metadata, '{}'::jsonb) || $1::jsonb where handle = 'test-polo'`, [JSON.stringify({ size_guide: { table: { header: ["Size", "Chest"], rows: [["M", "56"]] } } })])
 r = await api("GET", `/store/team-stores/${handle}`, {})
 const pub = r.body.items ?? []
+check("an item carries its product's measurements", pub[0]?.size_guide?.table?.rows?.[0]?.[1] === "56", pub[0]?.size_guide)
 check("both colours carry the shared label and ask for a name", pub.length === 2 && pub.every((i) => i.group_label === "Crest polo" && i.ask_name === true), pub.map((i) => [i.colour, i.group_label, i.ask_name]))
 check("each shows its own design picture", pub.find((i) => i.colour === "White")?.thumbnail === "https://example.com/white-mock.png", pub.map((i) => i.thumbnail))
 

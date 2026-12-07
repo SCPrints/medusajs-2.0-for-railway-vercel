@@ -15,6 +15,8 @@ export type CatalogProduct = {
   thumbnail: string | null
   /** Gallery URLs, for each colour's own front photo. */
   images: string[]
+  /** `metadata.size_guide` (measurements table, tips, chart pictures), when the product has one. */
+  size_guide: unknown
   variants: Array<VariantLike & { metadata?: Record<string, unknown> | null }>
 }
 
@@ -34,6 +36,7 @@ export async function loadProductsByHandle(
       "handle",
       "title",
       "thumbnail",
+      "metadata",
       "images.url",
       "variants.id",
       "variants.title",
@@ -50,6 +53,7 @@ export async function loadProductsByHandle(
       title: p.title,
       thumbnail: p.thumbnail ?? null,
       images: ((p.images ?? []) as any[]).map((i) => i?.url).filter(Boolean),
+      size_guide: p.metadata?.size_guide ?? null,
       variants: (p.variants ?? []).map((v: any) => ({ ...v, product: { handle: p.handle } })),
     })
   }
