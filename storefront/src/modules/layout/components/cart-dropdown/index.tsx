@@ -9,7 +9,7 @@ import { Fragment, useEffect, useRef, useState } from "react"
 import { convertMinorToLocale } from "@lib/util/money"
 import { HttpTypes } from "@medusajs/types"
 import DeleteButton from "@modules/common/components/delete-button"
-import LineItemOptions from "@modules/common/components/line-item-options"
+import LineItemOptions, { savedVariantTitle } from "@modules/common/components/line-item-options"
 import LineItemPrice from "@modules/common/components/line-item-price"
 import AggregatedTierBanner from "@modules/cart/components/aggregated-tier-banner"
 import LineItemMockupPreview from "@modules/customizer/components/line-item-mockup-preview"
@@ -185,6 +185,7 @@ const CartDropdown = ({
                                 </h3>
                                 <LineItemOptions
                                   variant={item.variant}
+                                  title={savedVariantTitle(item)}
                                   data-testid="cart-item-variant"
                                   data-value={item.variant}
                                 />

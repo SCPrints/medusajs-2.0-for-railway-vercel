@@ -9,7 +9,7 @@ import CartItemSelect from "@modules/cart/components/cart-item-select"
 import SampleFirst from "@modules/cart/components/sample-first"
 import ErrorMessage from "@modules/checkout/components/error-message"
 import DeleteButton from "@modules/common/components/delete-button"
-import LineItemOptions from "@modules/common/components/line-item-options"
+import LineItemOptions, { savedVariantTitle } from "@modules/common/components/line-item-options"
 import LineItemPrice from "@modules/common/components/line-item-price"
 import LineItemUnitPrice from "@modules/common/components/line-item-unit-price"
 import LocalizedClientLink from "@modules/common/components/localized-client-link"
@@ -184,7 +184,7 @@ const Item = ({ item, type = "full" }: ItemProps) => {
         >
           {displayTitle}
         </Text>
-        <LineItemOptions variant={item.variant} data-testid="product-variant" />
+        <LineItemOptions variant={item.variant} title={savedVariantTitle(item)} data-testid="product-variant" />
         {(item.metadata as Record<string, unknown> | null)?.sizing_kit === true ? (
           <p className="mt-1 text-xs text-ui-fg-subtle" data-testid="sizing-kit-note">
             Sizing kit: send it back within 14 days and we refund the garments.

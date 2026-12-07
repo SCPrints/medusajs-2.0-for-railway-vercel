@@ -3,7 +3,7 @@ import { Table, Text } from "@medusajs/ui"
 
 import { convertMinorToLocale } from "@lib/util/money"
 import { isSampleLine } from "@modules/cart/lib/sample"
-import LineItemOptions from "@modules/common/components/line-item-options"
+import LineItemOptions, { savedVariantTitle } from "@modules/common/components/line-item-options"
 import LineItemPrice from "@modules/common/components/line-item-price"
 import LineItemUnitPrice from "@modules/common/components/line-item-unit-price"
 import LineItemDesignPreview from "@modules/customizer/components/line-item-design-preview"
@@ -67,9 +67,7 @@ const Item = ({ item, currencyCode }: ItemProps) => {
         {isSampleLine(item) ? (
           <Text className="txt-small font-medium text-emerald-700">Sample: one garment</Text>
         ) : null}
-        {item.variant && (
-          <LineItemOptions variant={item.variant} data-testid="product-variant" />
-        )}
+        <LineItemOptions variant={item.variant} title={savedVariantTitle(item)} data-testid="product-variant" />
         {customizerMetadata && (
           <>
             <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1">
