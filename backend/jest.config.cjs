@@ -10,6 +10,8 @@ module.exports = {
       {
         jsc: {
           target: "es2022",
+          // Email templates use JSX without importing React (tsconfig "react-jsx").
+          transform: { react: { runtime: "automatic" } },
         },
         module: {
           type: "commonjs",

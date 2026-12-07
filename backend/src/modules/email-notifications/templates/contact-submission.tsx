@@ -17,6 +17,8 @@ export interface ContactSubmissionEmailData {
   lastName?: string | null
   email: string
   phone?: string | null
+  /** The customer's own deadline, YYYY-MM-DD. */
+  neededBy?: string | null
   subject?: string | null
   message: string
   sourceOrigin?: string | null
@@ -127,6 +129,18 @@ export const ContactSubmissionEmail = ({
           <strong style={{ color: NAVY }}>Phone:</strong>{" "}
           {submission.phone || "Not provided"}
         </Text>
+        {submission.neededBy ? (
+          <Text style={{ ...STYLES.body, margin: "4px 0 0" }}>
+            <strong style={{ color: NAVY }}>Needed by:</strong>{" "}
+            {new Date(`${submission.neededBy}T00:00:00Z`).toLocaleDateString("en-AU", {
+              timeZone: "UTC",
+              weekday: "short",
+              day: "numeric",
+              month: "long",
+              year: "numeric",
+            })}
+          </Text>
+        ) : null}
         <Text style={{ ...STYLES.body, margin: "4px 0 0" }}>
           <strong style={{ color: NAVY }}>Subject:</strong>{" "}
           {submission.subject || "Not provided"}
@@ -208,6 +222,7 @@ ContactSubmissionEmail.PreviewProps = {
     lastName: "Doe",
     email: "jane@example.com",
     phone: "0412 345 678",
+    neededBy: "2026-12-11",
     subject: "Order question",
     message: "Hi team,\nI need help with my latest order.",
     sourceOrigin: "https://www.scprints.com.au",

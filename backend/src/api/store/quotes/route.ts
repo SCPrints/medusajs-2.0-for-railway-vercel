@@ -186,6 +186,8 @@ export async function POST(req: MedusaRequest, res: MedusaResponse) {
             firstName: parsed.contact_name ?? null,
             lastName: null,
             email,
+            phone: parsed.contact_phone ?? null,
+            neededBy: parsed.needed_by ?? null,
             subject: parsed.subject ?? null,
             message: parsed.message,
             sourceOrigin: req.headers.origin ?? null,

@@ -191,6 +191,7 @@ export async function POST(req: MedusaRequest, res: MedusaResponse) {
             lastName,
             email,
             phone,
+            neededBy,
             subject,
             message,
             sourceOrigin,
