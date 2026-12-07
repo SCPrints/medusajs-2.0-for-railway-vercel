@@ -75,6 +75,13 @@ export const usesStaffEditor = (d: StudioDestination) => d.kind === "proof" || d
 export const capsArtworkSize = (d: StudioDestination) => !usesStaffEditor(d)
 
 /**
+ * Supacolour has no transfer above A3, so an oversize print on a polyester
+ * garment has no price: a cart or a sale must refuse it. A staff mockup saves
+ * at whatever size the job needs and staff price it on the job.
+ */
+export const blocksSupacolourOversize = (d: StudioDestination) => !usesStaffEditor(d)
+
+/**
  * Embroidery needs a stitch count to price a cart or a sale. A quote design
  * saves artwork only, so staff can save without one.
  */

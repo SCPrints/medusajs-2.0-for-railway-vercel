@@ -70,6 +70,7 @@ import {
 } from "@modules/customizer/lib/destinations/staff"
 import {
   blocksSupacolourAddBelowMinimum,
+  blocksSupacolourOversize,
   enforcesScreenMinimum,
   overStitchCapAction,
   readDestination,
@@ -5031,8 +5032,13 @@ export default function CustomizerTemplate({
 
     // Supacolour garments have no transfer size above A3 — an oversize
     // full-colour print can't be auto-priced. The size tile is disabled in
-    // the UI; this is the belt-and-braces server of the same rule.
-    if (isSupacolourGarment && pricing.supacolourQuoteRequired) {
+    // the UI; this is the belt-and-braces server of the same rule. Staff
+    // mockups skip it: the job prices the print.
+    if (
+      isSupacolourGarment &&
+      pricing.supacolourQuoteRequired &&
+      blocksSupacolourOversize(destination)
+    ) {
       setUploadError(
         "Oversize prints aren't available on this fabric through the site — choose up to A3, or contact us for an oversize quote."
       )

@@ -1,6 +1,7 @@
 import {
   attachesToQuoteGroup,
   blocksSupacolourAddBelowMinimum,
+  blocksSupacolourOversize,
   capsArtworkSize,
   enforcesScreenMinimum,
   overStitchCapAction,
@@ -55,6 +56,11 @@ describe("rules", () => {
 
   it("only POS stops a Supacolour add below the minimum", () => {
     expect([shop, pos, quote].map(blocksSupacolourAddBelowMinimum)).toEqual([false, true, false])
+  })
+
+  it("oversize on polyester: staff mockups save, carts and sales refuse", () => {
+    const proof = read("adminProof=o:l:back")
+    expect([shop, pos, quote, proof].map(blocksSupacolourOversize)).toEqual([true, true, false, false])
   })
 
   it("over-cap embroidery: staff price quotes, POS is refused, shop asks for a quote", () => {
