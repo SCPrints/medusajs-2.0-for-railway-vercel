@@ -181,7 +181,7 @@ export default function ItemCard({ items, storeId, handle }: { items: TeamStoreI
           ) : null}
         </p>
       </div>
-      <SizeGuideView guide={parseSizeGuide(item.size_guide)} title={title} />
+      <SizeGuideView guide={parseSizeGuide(item.size_guide)} title={title} compact />
       <div className="grid grid-cols-2 gap-2">
         {item.sizes.map((s) => (
           <div key={s.variant_id} className="flex items-center justify-between rounded-md border px-2">

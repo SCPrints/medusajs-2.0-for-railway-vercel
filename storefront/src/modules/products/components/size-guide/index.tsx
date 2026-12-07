@@ -56,8 +56,18 @@ const SizeGuide = ({ product }: { product: HttpTypes.StoreProduct }) => (
   <SizeGuideView guide={getSizeGuide(product)} title={product.title ?? ""} />
 )
 
-export const SizeGuideView = ({ guide, title }: { guide: SizeGuideMetadata | null; title: string }) => {
+/** `compact`: for a narrow card (team store). Tighter cells and headers that wrap, so six columns fit a phone. */
+export const SizeGuideView = ({
+  guide,
+  title,
+  compact = false,
+}: {
+  guide: SizeGuideMetadata | null
+  title: string
+  compact?: boolean
+}) => {
   if (!guide) return null
+  const pad = compact ? "px-1.5" : "px-3"
 
   return (
     <details
@@ -73,7 +83,7 @@ export const SizeGuideView = ({ guide, title }: { guide: SizeGuideMetadata | nul
           ▾
         </span>
       </summary>
-      <div className="flex flex-col gap-4 border-t border-ui-border-base px-4 py-4">
+      <div className={`flex flex-col gap-4 border-t border-ui-border-base ${compact ? "px-2 py-3" : "px-4 py-4"}`}>
         {guide.tips!.length > 0 ? (
           <ul className="list-disc space-y-1 pl-5 text-sm text-ui-fg-subtle">
             {guide.tips!.map((tip) => (
@@ -83,11 +93,11 @@ export const SizeGuideView = ({ guide, title }: { guide: SizeGuideMetadata | nul
         ) : null}
         {guide.table ? (
           <div className="overflow-x-auto">
-            <table className="w-full min-w-max text-left text-sm">
+            <table className={`w-full text-left text-sm ${compact ? "" : "min-w-max"}`}>
               <thead>
-                <tr className="border-b border-ui-border-base text-xs uppercase tracking-wide text-ui-fg-muted">
+                <tr className={`border-b border-ui-border-base text-xs text-ui-fg-muted ${compact ? "align-bottom" : "uppercase tracking-wide"}`}>
                   {guide.table.header.map((cell, i) => (
-                    <th key={i} className="px-3 py-2 font-medium">
+                    <th key={i} className={`${pad} py-2 font-medium`}>
                       {cell}
                     </th>
                   ))}
@@ -101,8 +111,8 @@ export const SizeGuideView = ({ guide, title }: { guide: SizeGuideMetadata | nul
                         key={ci}
                         className={
                           ci === 0
-                            ? "px-3 py-2 font-medium text-ui-fg-base"
-                            : "px-3 py-2 text-ui-fg-subtle"
+                            ? `${pad} py-2 font-medium text-ui-fg-base`
+                            : `${pad} py-2 text-ui-fg-subtle`
                         }
                       >
                         {cell}
@@ -123,7 +133,7 @@ export const SizeGuideView = ({ guide, title }: { guide: SizeGuideMetadata | nul
             src={url}
             alt={`${title} size chart`}
             loading="lazy"
-            className="w-full rounded-md"
+            className={compact ? "mx-auto w-full max-w-64 rounded-md" : "w-full rounded-md"}
           />
         ))}
       </div>
