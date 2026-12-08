@@ -1,0 +1,873 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>SC Dither Lab</title>
+<style>
+  :root {
+    --bg: #0e0e11; --panel: #17171c; --panel-2: #202028; --border: #2e2e3a;
+    --text: #e8e8ef; --muted: #8e8ea0; --accent: #7c5cff; --accent-2: #00e5a0;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Inter', system-ui, -apple-system, sans-serif; }
+  body { background: var(--bg); color: var(--text); height: 100vh; display: flex; flex-direction: column; overflow: hidden; }
+  header {
+    height: 48px; background: var(--panel); border-bottom: 1px solid var(--border);
+    display: flex; align-items: center; justify-content: space-between; padding: 0 16px; gap: 12px;
+  }
+  .brand { font-weight: 800; letter-spacing: 0.06em; font-size: 14px; display: flex; align-items: center; gap: 8px; }
+  .badge { background: var(--accent); color: #fff; font-size: 10px; padding: 2px 6px; border-radius: 4px; }
+  .toolbar { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+  button, select {
+    background: var(--panel-2); color: var(--text); border: 1px solid var(--border);
+    border-radius: 6px; padding: 5px 10px; font-size: 12px; cursor: pointer;
+  }
+  button:hover { border-color: var(--accent); }
+  button.primary { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 600; }
+  .main { display: grid; grid-template-columns: 300px 1fr 290px; flex: 1; overflow: hidden; }
+  .sidebar {
+    background: var(--panel); border-right: 1px solid var(--border);
+    display: flex; flex-direction: column; overflow-y: auto; padding: 12px; gap: 12px;
+  }
+  .sidebar.right { border-right: none; border-left: 1px solid var(--border); }
+  .section-title { font-size: 11px; text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); font-weight: 700; margin-bottom: 6px; }
+  .control-group { background: var(--panel-2); border: 1px solid var(--border); border-radius: 8px; padding: 10px; display: flex; flex-direction: column; gap: 8px; }
+  .row { display: flex; justify-content: space-between; align-items: center; gap: 8px; font-size: 12px; }
+  input[type="range"] { width: 100%; accent-color: var(--accent); }
+  .viewport {
+    position: relative; display: flex; align-items: center; justify-content: center;
+    background: radial-gradient(circle at center, #1a1a22 0%, #0b0b0e 100%);
+    overflow: auto; padding: 20px;
+  }
+  canvas { max-width: 100%; max-height: 100%; box-shadow: 0 12px 40px rgba(0,0,0,0.6); image-rendering: pixelated; background: #000; }
+  canvas.smooth { image-rendering: auto; }
+  canvas.pick { cursor: crosshair; }
+  .hint { font-size: 11px; color: var(--muted); line-height: 1.35; }
+  .btns { display: flex; gap: 4px; flex-wrap: wrap; }
+  .btns button { padding: 3px 7px; font-size: 11px; }
+  .btns button.on { border-color: var(--accent); background: #2c2550; }
+  input[type="number"] { width: 70px; background: var(--panel-2); color: var(--text); border: 1px solid var(--border); border-radius: 6px; padding: 4px 6px; font-size: 12px; }
+  [hidden] { display: none !important; }
+  .stack-item {
+    background: var(--panel-2); border: 1px solid var(--border); border-radius: 8px;
+    padding: 8px 10px; display: flex; flex-direction: column; gap: 6px;
+  }
+  .stack-header { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
+  .stack-name { font-size: 12px; font-weight: 600; flex: 1; }
+  .mini-btn { padding: 2px 6px; font-size: 11px; }
+  .status-bar {
+    height: 26px; background: var(--panel); border-top: 1px solid var(--border);
+    display: flex; align-items: center; justify-content: space-between; padding: 0 14px; font-size: 11px; color: var(--muted);
+  }
+  #asciiPreview {
+    display: none; position: fixed; inset: 60px; background: #0a0a0d; border: 1px solid var(--accent);
+    border-radius: 10px; z-index: 100; padding: 14px; flex-direction: column; gap: 10px;
+  }
+  #asciiText {
+    flex: 1; background: #000; color: var(--accent-2); font-family: monospace; font-size: 9px;
+    line-height: 1; overflow: auto; white-space: pre; padding: 10px; border-radius: 6px;
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="brand">SC DITHER LAB <span class="badge">64 EFFECTS · PRINT</span></div>
+  <div class="toolbar">
+    <input type="file" id="fileInput" accept="image/*" style="display:none">
+    <button onclick="document.getElementById('fileInput').click()">Upload Image</button>
+    <select id="sampleSelect" onchange="loadSample(this.value)">
+      <option value="sphere">Sample: Neon Sphere</option>
+      <option value="landscape">Sample: Synth Horizon</option>
+      <option value="portrait">Sample: High-Contrast Bust</option>
+    </select>
+    <button class="primary" onclick="exportPNG()" title="The picture at print size, with its print size stored in the file">Save PNG</button>
+    <button onclick="exportSVG()" title="Vectors: the halftone dots, or every dark pixel of the result">Save SVG</button>
+    <button id="sepBtn" onclick="exportSeparations()" hidden title="One black-on-white film per ink: cyan, magenta, yellow, black">Save 4 films</button>
+    <button onclick="openASCII()">ASCII .TXT</button>
+  </div>
+</header>
+
+<div class="main">
+  <div class="sidebar">
+    <div>
+      <div class="section-title">1. Print size</div>
+      <div class="control-group">
+        <div class="row"><span>Print width</span><span><input type="number" id="printCm" min="1" max="200" step="0.5" value="28" oninput="render()"> cm</span></div>
+        <div class="row"><span>File resolution</span>
+          <select id="dpi" onchange="render()"><option value="150">150 dpi</option><option value="300" selected>300 dpi</option><option value="600">600 dpi (films)</option></select></div>
+        <div class="row"><span>Pixel grid</span><span id="resVal">960 px across</span></div>
+        <input type="range" id="resSlider" min="160" max="4000" step="40" value="960" oninput="render()">
+        <div class="hint" id="sizeInfo"></div>
+      </div>
+    </div>
+
+    <div>
+      <div class="section-title">2. Print screen</div>
+      <div class="control-group">
+        <select id="screenMode" onchange="render()">
+          <option value="none">None: print the pixels as they are</option>
+          <option value="mono">Halftone dots, one colour</option>
+          <option value="cmyk">CMYK separations (4 films)</option>
+        </select>
+        <div id="screenRows" hidden>
+          <div class="row"><span>Dots</span><span id="lpiVal"></span></div>
+          <div class="btns" id="lpiBtns"><button data-lpi="25">Coarse</button><button data-lpi="35">Standard</button><button data-lpi="45">Fine</button><button data-lpi="55">Extra fine</button></div>
+          <input type="range" id="lpi" min="15" max="85" value="35" oninput="render()">
+          <div class="row" id="angleRow"><span>Screen angle</span><span id="angleVal"></span></div>
+          <input type="range" id="angle" min="0" max="90" step="0.5" value="22.5" oninput="render()">
+          <div class="hint" id="cmykAngles" hidden>Angles: cyan 15°, magenta 75°, yellow 0°, black 45°.</div>
+          <div class="row"><span>Dot shape</span><select id="shape" onchange="render()"><option value="round">Round</option><option value="line">Lines</option></select></div>
+        </div>
+        <label class="row" style="justify-content:flex-start"><input type="checkbox" id="zoom100" onchange="show()"> Show at print size (100%)</label>
+        <div class="hint">Or click the picture to see that spot at 100%.</div>
+      </div>
+    </div>
+
+    <div>
+      <div class="section-title">3. Adjust</div>
+      <div class="control-group">
+        <div class="row"><span>Brightness</span><span id="briVal">0</span></div>
+        <input type="range" id="briSlider" min="-100" max="100" value="0" oninput="briVal.textContent=this.value; render()">
+        <div class="row"><span>Contrast</span><span id="conVal">0</span></div>
+        <input type="range" id="conSlider" min="-100" max="100" value="0" oninput="conVal.textContent=this.value; render()">
+      </div>
+    </div>
+
+    <div>
+      <div class="section-title">4. Colour palette</div>
+      <div class="control-group">
+        <select id="paletteSelect" onchange="render()">
+          <option value="rgb">Full colour (dithers: black &amp; white)</option>
+          <option value="bw">1-Bit Black & White</option>
+          <option value="gameboy">GameBoy (4-Color)</option>
+          <option value="cga">CGA Cyber (4-Color)</option>
+          <option value="amber">Amber CRT (4-Color)</option>
+          <option value="phosphor">Green Phosphor (4-Color)</option>
+          <option value="vapor">Vaporwave (6-Color)</option>
+          <option value="sepia">Woodcut Sepia (4-Color)</option>
+          <option value="pico8">PICO-8 (16-Color)</option>
+        </select>
+      </div>
+    </div>
+
+    <div>
+      <div class="section-title">5. Add effect (64)</div>
+      <div class="control-group">
+        <select id="effectPicker">
+          <optgroup label="Error Diffusion (15)">
+            <option value="ed_floyd">1. Floyd-Steinberg</option>
+            <option value="ed_atkinson">2. Atkinson (Mac Classic)</option>
+            <option value="ed_jjn">3. Jarvis-Judice-Ninke</option>
+            <option value="ed_stucki">4. Stucki</option>
+            <option value="ed_burkes">5. Burkes</option>
+            <option value="ed_sierra">6. Sierra (Full)</option>
+            <option value="ed_sierra2">7. Sierra Two-Row</option>
+            <option value="ed_sierralite">8. Sierra Lite</option>
+            <option value="ed_falsefloyd">9. False Floyd-Steinberg</option>
+            <option value="ed_shiaufan1">10. Shiau-Fan 1</option>
+            <option value="ed_shiaufan2">11. Shiau-Fan 2</option>
+            <option value="ed_fan">12. Fan Dither</option>
+            <option value="ed_stevenson">13. Stevenson-Arce</option>
+            <option value="ed_serpentine">14. Serpentine Floyd-Steinberg</option>
+            <option value="ed_random_ed">15. Stochastic Error Diffusion</option>
+          </optgroup>
+          <optgroup label="Ordered, Halftone & Pattern (14)">
+            <option value="ord_bayer2">16. Bayer 2×2</option>
+            <option value="ord_bayer4">17. Bayer 4×4</option>
+            <option value="ord_bayer8">18. Bayer 8×8</option>
+            <option value="ord_bayer16">19. Bayer 16×16</option>
+            <option value="ord_bluenoise">20. Blue Noise (IGN)</option>
+            <option value="pat_halftone">21. Dot pattern (look only)</option>
+            <option value="pat_cmyk">22. CMY colour dots (look only)</option>
+            <option value="pat_diamond">23. Diamond dots (look only)</option>
+            <option value="pat_lines">24. Horizontal Line Screen</option>
+            <option value="pat_diag">25. Diagonal Engraving</option>
+            <option value="pat_concentric">26. Concentric Rings</option>
+            <option value="pat_crosshatch">27. Cross-Hatching</option>
+            <option value="pat_woodcut">28. Medieval Woodcut</option>
+            <option value="pat_stipple">29. Stippling / Pointillism</option>
+          </optgroup>
+          <optgroup label="Glitch & CRT (17)">
+            <option value="gl_pixelsort">30. Pixel Sort (Horizontal)</option>
+            <option value="gl_pixelsort_v">31. Pixel Sort (Vertical)</option>
+            <option value="gl_crt">32. CRT Scanlines + Grille</option>
+            <option value="gl_barrel">33. CRT Barrel Distortion</option>
+            <option value="gl_interlace">34. Interlaced Field Shift</option>
+            <option value="gl_chroma">35. Chromatic Aberration</option>
+            <option value="gl_rgbdelay">36. RGB Vertical Delay</option>
+            <option value="gl_wave">37. Sine Wave Displacement</option>
+            <option value="gl_vhs">38. VHS Tracking Noise</option>
+            <option value="gl_slice">39. Databend Slice Shift</option>
+            <option value="gl_blocks">40. Datamosh Block Shift</option>
+            <option value="gl_melt">41. Pixel Melt / Drip</option>
+            <option value="gl_xor">42. Bitwise XOR Glitch</option>
+            <option value="gl_posterize">43. Bit-Crush / Posterize</option>
+            <option value="gl_solarize">44. Solarize</option>
+            <option value="gl_thermal">45. Thermal / False Color</option>
+            <option value="gl_static">46. TV Bad Signal Static</option>
+          </optgroup>
+          <optgroup label="Special FX & Optical (14)">
+            <option value="fx_glow">47. Glow (bloom)</option>
+            <option value="fx_sobel">48. Sobel Edge Detection</option>
+            <option value="fx_emboss">49. 3D Emboss</option>
+            <option value="fx_voronoi">50. Voronoi / Crystallize</option>
+            <option value="fx_kaleido">51. Kaleidoscope</option>
+            <option value="fx_flare">52. Anamorphic Lens Flare</option>
+            <option value="fx_starburst">53. Starburst Cross Flare</option>
+            <option value="fx_aurora">54. Aurora Borealis Overlay</option>
+            <option value="fx_sky">55. Procedural Synth Sky</option>
+            <option value="fx_particles">56. Floating Light Particles</option>
+            <option value="fx_vignette">57. Vignette + Film Grain</option>
+            <option value="fx_invert">58. Negative Invert</option>
+            <option value="fx_duotone">59. Duotone Gradient Map</option>
+            <option value="fx_pixelate">60. Mosaic Pixelate</option>
+          </optgroup>
+          <optgroup label="Characters &amp; shapes (4)">
+            <option value="ss_ascii">61. ASCII characters</option>
+            <option value="ss_braille">62. Braille dots</option>
+            <option value="ss_shapes">63. Squares</option>
+            <option value="ss_triangles">64. Triangles</option>
+          </optgroup>
+        </select>
+        <button class="primary" onclick="addEffect()">+ Add to Stack</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="viewport">
+    <canvas id="outCanvas"></canvas>
+  </div>
+
+  <div class="sidebar right">
+    <div class="row">
+      <div class="section-title" style="margin:0">Active Effect Stack</div>
+      <button class="mini-btn" onclick="stack=[]; renderStackUI(); render()">Clear</button>
+    </div>
+    <div id="stackContainer" style="display:flex; flex-direction:column; gap:8px;"></div>
+  </div>
+</div>
+
+<div class="status-bar">
+  <span id="statusLeft">Ready</span>
+  <span id="statusRight">0 ms</span>
+</div>
+
+<div id="asciiPreview">
+  <div class="row">
+    <strong>ASCII text</strong>
+    <div style="display:flex; gap:8px;">
+      <select id="asciiCharset" onchange="generateASCII()">
+        <option value=" .:-=+*#%@">Standard ASCII</option>
+        <option value=" .'`^&quot;,:;Il!i><~+_-?][}{1)(|\/tfjrxnuvczXYUJCLQ0OZmwqpdbkhao*#MW&8%B@$">Dense ASCII</option>
+        <option value=" ░▒▓█">Unicode Blocks</option>
+        <option value=" ⠁⠃⠇⠏⠟⠿⡿⣿">Braille Dots</option>
+        <option value=" ·∘○◎●">Geometric</option>
+      </select>
+      <button class="primary" onclick="downloadASCII()">Download .TXT</button>
+      <button onclick="document.getElementById('asciiPreview').style.display='none'">Close</button>
+    </div>
+  </div>
+  <pre id="asciiText"></pre>
+</div>
+
+<script src="dither-lab.js?v=1"></script>
+<script>
+if (!window.DitherLab) document.body.innerHTML = '<p style="padding:24px;color:#fff">dither-lab.js is missing. Keep index.html and dither-lab.js in the same folder.</p>';
+const { clamp, lumOf, closestColor, KERNELS: ED_KERNELS } = DitherLab;
+const $ = (id) => document.getElementById(id);
+const outCanvas = $('outCanvas'), outCtx = outCanvas.getContext('2d');       // what you see
+const gridCanvas = document.createElement('canvas');                         // the effects work here, 1 px = 1 grid pixel
+const gridCtx = gridCanvas.getContext('2d', { willReadFrequently: true });
+let printCanvas = null, screens = null, masks = null;                        // halftone at print size (screen on only)
+let focus = [0.5, 0.5];                                                      // centre of the 100% view, 0..1
+const srcCanvas = document.createElement('canvas');
+const srcCtx = srcCanvas.getContext('2d', { willReadFrequently: true });
+
+let sourceImg = null;
+let stack = [
+  { id: 1, type: 'ed_atkinson', enabled: true, strength: 100, param: 6 },
+  { id: 2, type: 'gl_crt', enabled: true, strength: 40, param: 4 }
+];
+let nextId = 3;
+
+const PALETTES = {
+  rgb: null,
+  bw: [[0,0,0],[255,255,255]],
+  gameboy: [[15,56,15],[48,98,48],[139,172,15],[155,188,15]],
+  cga: [[0,0,0],[85,255,255],[255,85,255],[255,255,255]],
+  amber: [[16,8,0],[110,55,0],[215,130,0],[255,210,100]],
+  phosphor: [[4,18,6],[18,88,24],[45,190,65],[160,255,175]],
+  vapor: [[18,4,40],[90,24,154],[255,0,127],[0,245,212],[254,228,64],[255,255,255]],
+  sepia: [[28,18,12],[96,68,45],[180,145,105],[242,226,198]],
+  pico8: [[0,0,0],[29,43,83],[126,37,83],[0,135,81],[171,82,54],[95,87,79],[194,195,199],[255,241,232],[255,0,77],[255,163,0],[255,236,39],[0,228,54],[41,173,255],[131,118,156],[255,119,168],[255,204,170]]
+};
+
+function makeBayer(n) {
+  if (n === 2) return [[0,2],[3,1]];
+  const prev = makeBayer(n / 2), h = n / 2;
+  const m = Array.from({length: n}, () => new Array(n));
+  for (let y = 0; y < h; y++) for (let x = 0; x < h; x++) {
+    const v = prev[y][x] * 4;
+    m[y][x] = v; m[y][x+h] = v + 2; m[y+h][x] = v + 3; m[y+h][x+h] = v + 1;
+  }
+  return m;
+}
+const BAYER = { ord_bayer2: makeBayer(2), ord_bayer4: makeBayer(4), ord_bayer8: makeBayer(8), ord_bayer16: makeBayer(16) };
+
+function getEffectLabel(type) {
+  const opt = document.querySelector(`#effectPicker option[value="${type}"]`);
+  return opt ? opt.textContent.replace(/^\d+\.\s*/, '') : type;
+}
+function addEffect() {
+  stack.push({ id: nextId++, type: document.getElementById('effectPicker').value, enabled: true, strength: 80, param: 6 });
+  renderStackUI(); render();
+}
+function moveEffect(idx, dir) {
+  const t = idx + dir;
+  if (t < 0 || t >= stack.length) return;
+  [stack[idx], stack[t]] = [stack[t], stack[idx]];
+  renderStackUI(); render();
+}
+function renderStackUI() {
+  const c = document.getElementById('stackContainer');
+  c.innerHTML = '';
+  stack.forEach((fx, i) => {
+    const div = document.createElement('div');
+    div.className = 'stack-item';
+    div.innerHTML = `
+      <div class="stack-header">
+        <input type="checkbox" ${fx.enabled?'checked':''} onchange="stack[${i}].enabled=this.checked; render()">
+        <span class="stack-name">${getEffectLabel(fx.type)}</span>
+        <button class="mini-btn" onclick="moveEffect(${i},-1)">↑</button>
+        <button class="mini-btn" onclick="moveEffect(${i},1)">↓</button>
+        <button class="mini-btn" onclick="stack.splice(${i},1); renderStackUI(); render()">✕</button>
+      </div>
+      <div class="row"><span>Intensity</span><span>${fx.strength}%</span></div>
+      <input type="range" min="1" max="100" value="${fx.strength}" oninput="stack[${i}].strength=+this.value; this.previousElementSibling.lastChild.textContent=this.value+'%'; render()">
+      <div class="row"><span>Scale / Param</span><span>${fx.param}</span></div>
+      <input type="range" min="1" max="24" value="${fx.param}" oninput="stack[${i}].param=+this.value; this.previousElementSibling.lastChild.textContent=this.value; render()">
+    `;
+    c.appendChild(div);
+  });
+}
+
+
+function loadSample(name) {
+  srcCanvas.width = 640; srcCanvas.height = 480;
+  const ctx = srcCtx, w = 640, h = 480;
+  ctx.clearRect(0, 0, w, h);
+  if (name === 'sphere') {
+    const bg = ctx.createLinearGradient(0, 0, w, h);
+    bg.addColorStop(0, '#09001f'); bg.addColorStop(0.5, '#2b0a4e'); bg.addColorStop(1, '#041c32');
+    ctx.fillStyle = bg; ctx.fillRect(0, 0, w, h);
+    const rg = ctx.createRadialGradient(270, 190, 20, 320, 240, 175);
+    rg.addColorStop(0, '#ffffff'); rg.addColorStop(0.25, '#00f5d4'); rg.addColorStop(0.65, '#ff007f'); rg.addColorStop(1, '#120024');
+    ctx.fillStyle = rg; ctx.beginPath(); ctx.arc(320, 240, 165, 0, Math.PI*2); ctx.fill();
+  } else if (name === 'landscape') {
+    const sky = ctx.createLinearGradient(0, 0, 0, 280);
+    sky.addColorStop(0, '#0d0221'); sky.addColorStop(0.6, '#7b2cbf'); sky.addColorStop(1, '#ff6d00');
+    ctx.fillStyle = sky; ctx.fillRect(0, 0, w, 280);
+    ctx.fillStyle = '#ffbe0b'; ctx.beginPath(); ctx.arc(320, 240, 95, 0, Math.PI*2); ctx.fill();
+    ctx.fillStyle = '#10002b'; ctx.fillRect(0, 280, w, 200);
+    ctx.strokeStyle = '#ff007f'; ctx.lineWidth = 2;
+    for (let y = 285; y < h; y += (y - 275) * 0.28 + 4) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(w, y); ctx.stroke(); }
+    for (let x = -300; x <= w + 300; x += 60) { ctx.beginPath(); ctx.moveTo(320, 280); ctx.lineTo(x, h); ctx.stroke(); }
+  } else {
+    ctx.fillStyle = '#111'; ctx.fillRect(0, 0, w, h);
+    const g = ctx.createRadialGradient(300, 180, 15, 320, 240, 220);
+    g.addColorStop(0, '#fff'); g.addColorStop(0.5, '#888'); g.addColorStop(1, '#080808');
+    ctx.fillStyle = g;
+    ctx.beginPath(); ctx.ellipse(320, 190, 95, 125, 0, 0, Math.PI*2); ctx.fill();
+    ctx.beginPath(); ctx.ellipse(320, 420, 180, 120, 0, 0, Math.PI*2); ctx.fill();
+  }
+  sourceImg = srcCanvas; render();
+}
+
+document.getElementById('fileInput').addEventListener('change', e => {
+  const file = e.target.files[0]; if (!file) return;
+  const img = new Image();
+  img.onload = () => { srcCanvas.width = img.width; srcCanvas.height = img.height; srcCtx.drawImage(img, 0, 0); sourceImg = srcCanvas; render(); };
+  img.src = URL.createObjectURL(file);
+});
+
+function renderNow() {
+  if (!sourceImg) return;
+  const t0 = performance.now();
+  const maxW = +document.getElementById('resSlider').value;
+  const scale = Math.min(1, maxW / sourceImg.width);
+  const w = Math.max(16, Math.round(sourceImg.width * scale));
+  const h = Math.max(16, Math.round(sourceImg.height * scale));
+  gridCanvas.width = w; gridCanvas.height = h;
+  gridCtx.imageSmoothingQuality = 'high';
+  gridCtx.drawImage(sourceImg, 0, 0, w, h);
+
+  let imgData = gridCtx.getImageData(0, 0, w, h), d = imgData.data;
+  const bri = +document.getElementById('briSlider').value, con = +document.getElementById('conSlider').value;
+  const cf = (259 * (con + 255)) / (255 * (259 - con));
+  if (bri !== 0 || con !== 0) {
+    for (let i = 0; i < d.length; i += 4) {
+      d[i] = clamp(cf * (d[i] + bri - 128) + 128);
+      d[i+1] = clamp(cf * (d[i+1] + bri - 128) + 128);
+      d[i+2] = clamp(cf * (d[i+2] + bri - 128) + 128);
+    }
+  }
+
+  const rawPal = PALETTES[document.getElementById('paletteSelect').value];
+  const usePal = rawPal || PALETTES.bw;
+
+  for (const fx of stack) {
+    if (!fx.enabled) continue;
+    const str = fx.strength / 100, p = fx.param;
+
+    if (fx.type.startsWith('ed_')) {
+      DitherLab.diffuse(d, w, h, ED_KERNELS[fx.type], usePal, str, Math.random);
+    } else if (fx.type.startsWith('ord_')) {
+      for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+        const idx = (y * w + x) * 4;
+        let t = 0;
+        if (fx.type === 'ord_bluenoise') {
+          const ign = (52.9829189 * ((0.06711056 * x + 0.00583715 * y) % 1)) % 1;
+          t = (ign - 0.5) * 140 * str;
+        } else {
+          const mat = BAYER[fx.type], n = mat.length;
+          t = ((mat[y % n][x % n] / (n * n)) - 0.5) * 128 * str;
+        }
+        const [nr, ng, nb] = closestColor(clamp(d[idx]+t), clamp(d[idx+1]+t), clamp(d[idx+2]+t), usePal);
+        d[idx] = nr; d[idx+1] = ng; d[idx+2] = nb;
+      }
+    } else if (['pat_halftone','pat_cmyk','pat_diamond','pat_stipple'].includes(fx.type)) {
+      const cell = Math.max(3, p);
+      gridCtx.putImageData(imgData, 0, 0);
+      const copy = new Uint8ClampedArray(d);
+      gridCtx.fillStyle = (fx.type === 'pat_cmyk' || fx.type === 'pat_stipple') ? '#fff' : '#000';
+      gridCtx.fillRect(0, 0, w, h);
+      for (let y = 0; y < h; y += cell) for (let x = 0; x < w; x += cell) {
+        const idx = (Math.min(h-1, y + (cell>>1)) * w + Math.min(w-1, x + (cell>>1))) * 4;
+        const r = copy[idx], g = copy[idx+1], b = copy[idx+2], lum = lumOf(r,g,b)/255;
+        if (fx.type === 'pat_cmyk') {
+          gridCtx.globalCompositeOperation = 'multiply';
+          [['cyan', 1-r/255, -1, 0], ['magenta', 1-g/255, 1, 0], ['yellow', 1-b/255, 0, 1]].forEach(([col, val, ox, oy]) => {
+            gridCtx.fillStyle = col; gridCtx.beginPath(); gridCtx.arc(x+cell/2+ox, y+cell/2+oy, val*cell*0.55*str, 0, Math.PI*2); gridCtx.fill();
+          });
+          gridCtx.globalCompositeOperation = 'source-over';
+        } else if (fx.type === 'pat_diamond') {
+          const [nr, ng, nb] = closestColor(r, g, b, rawPal);
+          const sz = lum * cell * 0.65 * str, cx = x + cell/2, cy = y + cell/2;
+          gridCtx.fillStyle = `rgb(${nr},${ng},${nb})`;
+          gridCtx.beginPath(); gridCtx.moveTo(cx, cy-sz); gridCtx.lineTo(cx+sz, cy); gridCtx.lineTo(cx, cy+sz); gridCtx.lineTo(cx-sz, cy); gridCtx.closePath(); gridCtx.fill();
+        } else if (fx.type === 'pat_stipple') {
+          const dots = Math.round((1 - lum) * 6 * str);
+          gridCtx.fillStyle = '#000';
+          for (let k = 0; k < dots; k++) gridCtx.fillRect(x + Math.random()*cell, y + Math.random()*cell, 1.5, 1.5);
+        } else {
+          const [nr, ng, nb] = closestColor(r, g, b, rawPal);
+          gridCtx.fillStyle = `rgb(${nr},${ng},${nb})`;
+          gridCtx.beginPath(); gridCtx.arc(x+cell/2, y+cell/2, lum*cell*0.55*str, 0, Math.PI*2); gridCtx.fill();
+        }
+      }
+      imgData = gridCtx.getImageData(0, 0, w, h); d = imgData.data;
+    } else if (['pat_lines','pat_diag','pat_concentric','pat_crosshatch','pat_woodcut'].includes(fx.type)) {
+      const step = Math.max(3, p), cx = w/2, cy = h/2;
+      for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+        const idx = (y * w + x) * 4, lum = lumOf(d[idx], d[idx+1], d[idx+2]) / 255;
+        let ink = 255;
+        if (fx.type === 'pat_lines') ink = (y % step) < (1 - lum) * step * str ? 0 : 255;
+        else if (fx.type === 'pat_diag') ink = ((x + y) % step) < (1 - lum) * step * str ? 0 : 255;
+        else if (fx.type === 'pat_concentric') ink = (Math.hypot(x-cx, y-cy) % step) < (1 - lum) * step * str ? 0 : 255;
+        else if (fx.type === 'pat_woodcut') ink = ((y + Math.sin(x*0.08 + lum*6)*2) % step) < (1 - lum) * step * str ? 0 : 255;
+        else {
+          const h1 = ((x+y)%step===0) && lum<0.75, h2 = ((x-y+1000)%step===0) && lum<0.45, h3 = (y%step===0) && lum<0.25;
+          ink = (h1 || h2 || h3) ? 0 : 255;
+        }
+        d[idx] = d[idx+1] = d[idx+2] = ink;
+      }
+    } else if (fx.type === 'gl_pixelsort' || fx.type === 'gl_pixelsort_v') {
+      const thresh = 255 * (1 - str * 0.85), vert = fx.type === 'gl_pixelsort_v';
+      const outer = vert ? w : h, inner = vert ? h : w;
+      for (let a = 0; a < outer; a++) {
+        let start = -1;
+        for (let b = 0; b <= inner; b++) {
+          const x = vert ? a : b, y = vert ? b : a, idx = (y * w + x) * 4;
+          const lum = b < inner ? lumOf(d[idx], d[idx+1], d[idx+2]) : 0;
+          if (b < inner && lum > thresh) { if (start === -1) start = b; }
+          else if (start !== -1) {
+            const span = [];
+            for (let s = start; s < b; s++) {
+              const si = ((vert ? s : a) * w + (vert ? a : s)) * 4;
+              span.push([d[si], d[si+1], d[si+2], lumOf(d[si], d[si+1], d[si+2])]);
+            }
+            span.sort((u, v) => u[3] - v[3]);
+            for (let k = 0; k < span.length; k++) {
+              const si = ((vert ? start+k : a) * w + (vert ? a : start+k)) * 4;
+              d[si] = span[k][0]; d[si+1] = span[k][1]; d[si+2] = span[k][2];
+            }
+            start = -1;
+          }
+        }
+      }
+    } else if (fx.type === 'gl_crt') {
+      const gap = Math.max(2, Math.round(p / 2));
+      for (let y = 0; y < h; y++) {
+        const scan = (y % gap === 0) ? (1 - str * 0.65) : 1;
+        for (let x = 0; x < w; x++) {
+          const i = (y * w + x) * 4, m = x % 3;
+          d[i] = clamp(d[i]*scan*(m===0?1.15:0.92)); d[i+1] = clamp(d[i+1]*scan*(m===1?1.15:0.92)); d[i+2] = clamp(d[i+2]*scan*(m===2?1.15:0.92));
+        }
+      }
+    } else if (fx.type === 'gl_barrel') {
+      const copy = new Uint8ClampedArray(d), k = str * 0.45;
+      for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+        const nx = (x / w) * 2 - 1, ny = (y / h) * 2 - 1, r2 = nx*nx + ny*ny;
+        const sx = Math.round(((nx * (1 + k * r2)) + 1) * 0.5 * w);
+        const sy = Math.round(((ny * (1 + k * r2)) + 1) * 0.5 * h);
+        const di = (y * w + x) * 4;
+        if (sx >= 0 && sx < w && sy >= 0 && sy < h) {
+          const si = (sy * w + sx) * 4;
+          d[di] = copy[si]; d[di+1] = copy[si+1]; d[di+2] = copy[si+2];
+        } else { d[di] = d[di+1] = d[di+2] = 0; }
+      }
+    } else if (fx.type === 'gl_interlace' || fx.type === 'gl_wave' || fx.type === 'gl_slice' || fx.type === 'gl_vhs') {
+      const copy = new Uint8ClampedArray(d);
+      for (let y = 0; y < h; y++) {
+        let shift = 0;
+        if (fx.type === 'gl_interlace') shift = (y & 1) ? Math.round(p * str) : -Math.round(p * str);
+        else if (fx.type === 'gl_wave') shift = Math.round(Math.sin(y / Math.max(2, p)) * 18 * str);
+        else if (fx.type === 'gl_slice') shift = (Math.floor(y / Math.max(4, p*2)) % 3 === 0) ? Math.round(Math.sin(y)*24*str) : 0;
+        else shift = Math.random() < 0.08 * str ? Math.round((Math.random()-0.5) * p * 6) : 0;
+        for (let x = 0; x < w; x++) {
+          const sx = (x + shift + w) % w, di = (y*w+x)*4, si = (y*w+sx)*4;
+          const n = fx.type === 'gl_vhs' ? (Math.random()-0.5)*60*str : 0;
+          d[di] = clamp(copy[si]+n); d[di+1] = clamp(copy[si+1]+n); d[di+2] = clamp(copy[si+2]+n);
+        }
+      }
+    } else if (fx.type === 'gl_chroma' || fx.type === 'gl_rgbdelay') {
+      const copy = new Uint8ClampedArray(d), sh = Math.round(p * str);
+      for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+        const i = (y*w+x)*4;
+        if (fx.type === 'gl_chroma') {
+          d[i] = copy[(y*w + Math.min(w-1, Math.max(0, x+sh)))*4];
+          d[i+2] = copy[(y*w + Math.min(w-1, Math.max(0, x-sh)))*4 + 2];
+        } else {
+          d[i] = copy[(Math.min(h-1, Math.max(0, y+sh))*w + x)*4];
+          d[i+2] = copy[(Math.min(h-1, Math.max(0, y-sh))*w + x)*4 + 2];
+        }
+      }
+    } else if (fx.type === 'gl_blocks') {
+      const copy = new Uint8ClampedArray(d), bs = Math.max(8, p * 3);
+      for (let y = 0; y < h; y += bs) for (let x = 0; x < w; x += bs) {
+        if (Math.random() > str * 0.5) continue;
+        const ox = Math.round((Math.random()-0.5)*bs*2), oy = Math.round((Math.random()-0.5)*bs*2);
+        for (let by = 0; by < bs && y+by < h; by++) for (let bx = 0; bx < bs && x+bx < w; bx++) {
+          const sx = (x+bx+ox+w)%w, sy = (y+by+oy+h)%h, di = ((y+by)*w+x+bx)*4, si = (sy*w+sx)*4;
+          d[di] = copy[si]; d[di+1] = copy[si+1]; d[di+2] = copy[si+2];
+        }
+      }
+    } else if (fx.type === 'gl_melt') {
+      const copy = new Uint8ClampedArray(d);
+      for (let x = 0; x < w; x++) {
+        const drip = Math.round((Math.sin(x * 0.09) * 0.5 + 0.5) * p * 4 * str);
+        for (let y = 0; y < h; y++) {
+          const sy = Math.max(0, y - drip), di = (y*w+x)*4, si = (sy*w+x)*4;
+          d[di] = copy[si]; d[di+1] = copy[si+1]; d[di+2] = copy[si+2];
+        }
+      }
+    } else if (fx.type === 'gl_xor') {
+      const mask = Math.round(str * 255) ^ (p * 11);
+      for (let i = 0; i < d.length; i += 4) { d[i] ^= mask; d[i+1] ^= (mask >> 1); d[i+2] ^= (mask << 1) & 255; }
+    } else if (fx.type === 'gl_posterize') {
+      const step = 255 / Math.max(1, Math.round(1 + (1 - str) * 14));
+      for (let i = 0; i < d.length; i += 4) { d[i] = Math.round(d[i]/step)*step; d[i+1] = Math.round(d[i+1]/step)*step; d[i+2] = Math.round(d[i+2]/step)*step; }
+    } else if (fx.type === 'gl_solarize') {
+      const th = 255 * (1 - str * 0.7);
+      for (let i = 0; i < d.length; i += 4) { if (d[i]>th) d[i]=255-d[i]; if (d[i+1]>th) d[i+1]=255-d[i+1]; if (d[i+2]>th) d[i+2]=255-d[i+2]; }
+    } else if (fx.type === 'gl_thermal') {
+      for (let i = 0; i < d.length; i += 4) {
+        const t = lumOf(d[i], d[i+1], d[i+2]) / 255;
+        d[i] = clamp(t < 0.5 ? t * 510 : 255);
+        d[i+1] = clamp(t < 0.5 ? 0 : (t - 0.5) * 510);
+        d[i+2] = clamp(t < 0.5 ? (1 - t * 2) * 255 : (t - 0.75) * 1020);
+      }
+    } else if (fx.type === 'gl_static') {
+      for (let i = 0; i < d.length; i += 4) {
+        if (Math.random() < str * 0.45) { const v = Math.random()*255; d[i] = d[i+1] = d[i+2] = v; }
+      }
+    } else if (fx.type === 'fx_sobel' || fx.type === 'fx_emboss') {
+      const copy = new Uint8ClampedArray(d);
+      const lum = (x, y) => { const i = (y*w+x)*4; return lumOf(copy[i], copy[i+1], copy[i+2]); };
+      for (let y = 1; y < h-1; y++) for (let x = 1; x < w-1; x++) {
+        const i = (y*w+x)*4;
+        if (fx.type === 'fx_sobel') {
+          const gx = -lum(x-1,y-1)-2*lum(x-1,y)-lum(x-1,y+1)+lum(x+1,y-1)+2*lum(x+1,y)+lum(x+1,y+1);
+          const gy = -lum(x-1,y-1)-2*lum(x,y-1)-lum(x+1,y-1)+lum(x-1,y+1)+2*lum(x,y+1)+lum(x+1,y+1);
+          d[i] = d[i+1] = d[i+2] = clamp(Math.hypot(gx, gy) * str);
+        } else {
+          const v = clamp(128 + (lum(x+1,y+1) - lum(x-1,y-1)) * str * 2);
+          d[i] = d[i+1] = d[i+2] = v;
+        }
+      }
+    } else if (fx.type === 'fx_voronoi') {
+      const count = Math.max(20, (25 - p) * 12), pts = [];
+      for (let k = 0; k < count; k++) {
+        const px = Math.floor(Math.random()*w), py = Math.floor(Math.random()*h), i = (py*w+px)*4;
+        pts.push([px, py, d[i], d[i+1], d[i+2]]);
+      }
+      for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+        let best = pts[0], minD = 1e9;
+        for (let k = 0; k < count; k++) {
+          const dist = (x-pts[k][0])**2 + (y-pts[k][1])**2;
+          if (dist < minD) { minD = dist; best = pts[k]; }
+        }
+        const i = (y*w+x)*4; d[i] = best[2]; d[i+1] = best[3]; d[i+2] = best[4];
+      }
+    } else if (fx.type === 'fx_kaleido') {
+      const copy = new Uint8ClampedArray(d), segs = Math.max(4, p), cx = w/2, cy = h/2, angStep = (Math.PI*2)/segs;
+      for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+        const dx = x - cx, dy = y - cy, r = Math.hypot(dx, dy);
+        let a = Math.atan2(dy, dx) + Math.PI;
+        a = a % angStep; if (a > angStep/2) a = angStep - a;
+        const sx = Math.min(w-1, Math.max(0, Math.round(cx + Math.cos(a)*r)));
+        const sy = Math.min(h-1, Math.max(0, Math.round(cy + Math.sin(a)*r)));
+        const di = (y*w+x)*4, si = (sy*w+sx)*4;
+        d[di] = copy[si]; d[di+1] = copy[si+1]; d[di+2] = copy[si+2];
+      }
+    } else if (['fx_glow','fx_flare','fx_starburst','fx_aurora','fx_sky','fx_particles'].includes(fx.type)) {
+      gridCtx.putImageData(imgData, 0, 0);
+      gridCtx.save(); gridCtx.globalCompositeOperation = 'screen';
+      if (fx.type === 'fx_glow') {
+        gridCtx.globalAlpha = str * 0.85; gridCtx.filter = `blur(${Math.max(2, p)}px) brightness(1.4)`; gridCtx.drawImage(gridCanvas, 0, 0);
+      } else if (fx.type === 'fx_flare' || fx.type === 'fx_starburst') {
+        const cx = w*0.5, cy = h*0.38;
+        const g = gridCtx.createRadialGradient(cx, cy, 2, cx, cy, w*0.35);
+        g.addColorStop(0, `rgba(255,255,255,${str})`); g.addColorStop(0.25, `rgba(0,220,255,${str*0.6})`); g.addColorStop(1, 'rgba(0,0,0,0)');
+        gridCtx.fillStyle = g; gridCtx.fillRect(0, 0, w, h);
+        gridCtx.strokeStyle = `rgba(180,240,255,${str*0.8})`; gridCtx.lineWidth = Math.max(2, p/2);
+        const rays = fx.type === 'fx_starburst' ? 8 : 2;
+        for (let r = 0; r < rays; r++) {
+          const a = (r / rays) * Math.PI;
+          gridCtx.beginPath(); gridCtx.moveTo(cx - Math.cos(a)*w, cy - Math.sin(a)*w); gridCtx.lineTo(cx + Math.cos(a)*w, cy + Math.sin(a)*w); gridCtx.stroke();
+        }
+      } else if (fx.type === 'fx_aurora' || fx.type === 'fx_sky') {
+        const ag = gridCtx.createLinearGradient(0, 0, fx.type==='fx_aurora'?w:0, h*0.7);
+        if (fx.type === 'fx_aurora') { ag.addColorStop(0, `rgba(0,255,170,${str*0.55})`); ag.addColorStop(0.5, `rgba(124,92,255,${str*0.55})`); ag.addColorStop(1, `rgba(255,0,127,${str*0.4})`); }
+        else { ag.addColorStop(0, `rgba(15,0,50,${str*0.7})`); ag.addColorStop(0.5, `rgba(255,0,128,${str*0.5})`); ag.addColorStop(1, `rgba(255,190,0,${str*0.4})`); }
+        gridCtx.fillStyle = ag; gridCtx.fillRect(0, 0, w, h);
+      } else {
+        for (let k = 0; k < p * 8; k++) {
+          const px = Math.random()*w, py = Math.random()*h, r = Math.random()*3 + 1;
+          gridCtx.fillStyle = `rgba(255,240,200,${Math.random()*str})`;
+          gridCtx.beginPath(); gridCtx.arc(px, py, r, 0, Math.PI*2); gridCtx.fill();
+        }
+      }
+      gridCtx.restore(); imgData = gridCtx.getImageData(0, 0, w, h); d = imgData.data;
+    } else if (fx.type === 'fx_vignette') {
+      const cx = w/2, cy = h/2, maxD = Math.hypot(cx, cy);
+      for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+        const i = (y*w+x)*4, v = 1 - Math.pow(Math.hypot(x-cx, y-cy)/maxD, 2) * str, g = (Math.random()-0.5)*p*4*str;
+        d[i] = clamp(d[i]*v+g); d[i+1] = clamp(d[i+1]*v+g); d[i+2] = clamp(d[i+2]*v+g);
+      }
+    } else if (fx.type === 'fx_invert') {
+      for (let i = 0; i < d.length; i += 4) { d[i] = 255-d[i]; d[i+1] = 255-d[i+1]; d[i+2] = 255-d[i+2]; }
+    } else if (fx.type === 'fx_duotone') {
+      for (let i = 0; i < d.length; i += 4) {
+        const t = lumOf(d[i], d[i+1], d[i+2]) / 255;
+        d[i] = 20 + t * 235; d[i+1] = 10 + t * 80; d[i+2] = 60 + (1 - t) * 195;
+      }
+    } else if (fx.type === 'fx_pixelate') {
+      const bs = Math.max(2, p);
+      for (let y = 0; y < h; y += bs) for (let x = 0; x < w; x += bs) {
+        const i = (y*w+x)*4, r = d[i], g = d[i+1], b = d[i+2];
+        for (let by = 0; by < bs && y+by < h; by++) for (let bx = 0; bx < bs && x+bx < w; bx++) {
+          const di = ((y+by)*w+x+bx)*4; d[di] = r; d[di+1] = g; d[di+2] = b;
+        }
+      }
+    } else if (fx.type.startsWith('ss_')) {
+      const cell = Math.max(5, p + 3), copy = new Uint8ClampedArray(d);
+      const chars = fx.type === 'ss_braille' ? ' ⠁⠃⠇⠏⠟⠿⡿⣿' : ' .:-=+*#%@';
+      gridCtx.fillStyle = '#000'; gridCtx.fillRect(0, 0, w, h);
+      gridCtx.font = `bold ${cell}px monospace`; gridCtx.textBaseline = 'top';
+      for (let y = 0; y < h; y += cell) for (let x = 0; x < w; x += cell) {
+        const i = (y*w+x)*4, r = copy[i], g = copy[i+1], b = copy[i+2], lum = lumOf(r,g,b)/255;
+        const [nr, ng, nb] = closestColor(r, g, b, rawPal);
+        gridCtx.fillStyle = `rgb(${nr},${ng},${nb})`;
+        if (fx.type === 'ss_ascii' || fx.type === 'ss_braille') {
+          gridCtx.fillText(chars[Math.min(chars.length-1, Math.floor(lum*chars.length))], x, y);
+        } else if (fx.type === 'ss_shapes') {
+          const sz = lum * cell * str; gridCtx.fillRect(x+(cell-sz)/2, y+(cell-sz)/2, sz, sz);
+        } else {
+          const sz = lum * cell * str;
+          gridCtx.beginPath(); gridCtx.moveTo(x+cell/2, y+(cell-sz)/2); gridCtx.lineTo(x+(cell+sz)/2, y+(cell+sz)/2); gridCtx.lineTo(x+(cell-sz)/2, y+(cell+sz)/2); gridCtx.closePath(); gridCtx.fill();
+        }
+      }
+      imgData = gridCtx.getImageData(0, 0, w, h); d = imgData.data;
+    }
+  }
+
+  gridCtx.putImageData(imgData, 0, 0);
+  printStage();
+  show();
+  document.getElementById('statusRight').textContent = `grid ${w}×${h} | ${Math.round(performance.now() - t0)} ms`;
+}
+
+// ---- Render scheduling: a slider drag asks for many renders; draw at most once a frame.
+let queued = false;
+function render() { if (queued) return; queued = true; requestAnimationFrame(() => { if (queued) { queued = false; renderNow(); } }); }
+function flush() { if (queued) { queued = false; renderNow(); } }
+
+const MAX_PX = 120e6, MAX_SIDE = 16384; // a bigger canvas fails in the browser
+function printSettings() {
+  const cm = Math.min(200, Math.max(1, +$('printCm').value || 28)), dpi = +$('dpi').value;
+  const W = DitherLab.printPx(cm, dpi), H = Math.max(1, Math.round(W * gridCanvas.height / gridCanvas.width));
+  return { cm, dpi, W, H, mode: $('screenMode').value, lpi: +$('lpi').value, angle: +$('angle').value, shape: $('shape').value,
+    tooBig: W * H > MAX_PX || W > MAX_SIDE || H > MAX_SIDE };
+}
+
+// Halftone at print size, made from the effect result (the grid): one ink mask per plate, then a preview
+// with the inks multiplied on white paper.
+function printStage() {
+  const P = printSettings(), mode = P.mode, gw = gridCanvas.width, gh = gridCanvas.height;
+  $('screenRows').hidden = mode === 'none';
+  $('angleRow').hidden = $('angle').hidden = mode === 'cmyk';
+  $('cmykAngles').hidden = mode !== 'cmyk';
+  $('sepBtn').hidden = mode !== 'cmyk';
+  $('lpiVal').textContent = `${P.lpi} per inch · ${(25.4 / P.lpi).toFixed(2)} mm apart`;
+  $('angleVal').textContent = `${P.angle}°`;
+  for (const b of $('lpiBtns').children) b.classList.toggle('on', +b.dataset.lpi === P.lpi);
+  $('resVal').textContent = `${gw} px across` + (+$('resSlider').value > gw ? ' (the whole picture)' : '');
+  $('sizeInfo').textContent = P.tooBig ? `${P.W} × ${P.H} px is too big to make in the browser. Lower the print width or the resolution.`
+    : `Saves ${P.cm} × ${(P.cm * P.H / P.W).toFixed(1)} cm at ${P.dpi} dpi (${P.W} × ${P.H} px). Each grid pixel prints ${(P.cm * 10 / gw).toFixed(2)} mm wide.`;
+  printCanvas = screens = masks = null;
+  if (mode === 'none' || P.tooBig) return;
+  const pl = DitherLab.plates(gridCtx.getImageData(0, 0, gw, gh).data, gw * gh, mode);
+  screens = Object.keys(pl).map((name) => ({ name, s: DitherLab.screen(pl[name], gw, gh, P.W, P.H,
+    { ppi: P.dpi, lpi: P.lpi, angle: mode === 'cmyk' ? DitherLab.CMYK_ANGLES[name] : P.angle, shape: P.shape }) }));
+  masks = screens.map((x) => DitherLab.screenMask(x.s));
+  printCanvas = document.createElement('canvas'); printCanvas.width = P.W; printCanvas.height = P.H;
+  const pc = printCanvas.getContext('2d'), img = pc.createImageData(P.W, P.H), d = img.data, n = P.W * P.H;
+  const inks = screens.map((x) => (mode === 'mono' ? [0, 0, 0] : DitherLab.INKS[x.name]).map((v) => v / 255));
+  for (let i = 0; i < n; i++) {
+    let r = 1, g = 1, b = 1;
+    for (let k = 0; k < masks.length; k++) if (masks[k][i]) { r *= inks[k][0]; g *= inks[k][1]; b *= inks[k][2]; }
+    d[i * 4] = r * 255; d[i * 4 + 1] = g * 255; d[i * 4 + 2] = b * 255; d[i * 4 + 3] = 255;
+  }
+  pc.putImageData(img, 0, 0);
+}
+
+// The view: the whole picture, or a window at print size (1 print pixel = 1 screen pixel).
+function show() {
+  const P = printSettings(), zoom = $('zoom100').checked, gw = gridCanvas.width, gh = gridCanvas.height;
+  outCanvas.style.width = outCanvas.style.height = '';
+  outCanvas.classList.add('pick');
+  if (zoom && !P.tooBig) {
+    const box = outCanvas.parentElement, dpr = window.devicePixelRatio || 1;
+    const vw = Math.min(P.W, Math.floor((box.clientWidth - 40) * dpr)), vh = Math.min(P.H, Math.floor((box.clientHeight - 40) * dpr));
+    const sx = Math.round(Math.max(0, Math.min(P.W - vw, focus[0] * P.W - vw / 2))), sy = Math.round(Math.max(0, Math.min(P.H - vh, focus[1] * P.H - vh / 2)));
+    outCanvas.width = vw; outCanvas.height = vh; outCanvas.style.width = vw / dpr + 'px'; outCanvas.style.height = vh / dpr + 'px';
+    outCtx.imageSmoothingEnabled = false;
+    if (printCanvas) outCtx.drawImage(printCanvas, sx, sy, vw, vh, 0, 0, vw, vh);
+    else outCtx.drawImage(gridCanvas, sx * gw / P.W, sy * gh / P.H, vw * gw / P.W, vh * gh / P.H, 0, 0, vw, vh);
+    outCanvas.classList.remove('smooth');
+    outCanvas.dataset.view = JSON.stringify([sx, sy, vw, vh]);
+  } else if (printCanvas) {
+    // the dots scaled down smoothly, so the whole view shows the tone instead of moiré
+    const s = Math.min(1, 1600 / P.W);
+    outCanvas.width = Math.round(P.W * s); outCanvas.height = Math.round(P.H * s);
+    outCtx.imageSmoothingEnabled = true; outCtx.imageSmoothingQuality = 'high';
+    outCtx.drawImage(printCanvas, 0, 0, outCanvas.width, outCanvas.height);
+    outCanvas.classList.add('smooth');
+  } else {
+    outCanvas.width = gw; outCanvas.height = gh; outCtx.drawImage(gridCanvas, 0, 0);
+    outCanvas.classList.remove('smooth');
+  }
+}
+
+// Click: on the whole picture, look at that spot at 100%; at 100%, move the window there.
+outCanvas.addEventListener('click', (e) => {
+  const r = outCanvas.getBoundingClientRect(), fx = (e.clientX - r.left) / r.width, fy = (e.clientY - r.top) / r.height;
+  const P = printSettings();
+  if ($('zoom100').checked && outCanvas.dataset.view) {
+    const [sx, sy, vw, vh] = JSON.parse(outCanvas.dataset.view);
+    focus = [(sx + fx * vw) / P.W, (sy + fy * vh) / P.H];
+  } else { focus = [fx, fy]; $('zoom100').checked = true; }
+  show();
+});
+window.addEventListener('resize', () => $('zoom100').checked && show());
+for (const b of $('lpiBtns').children) b.onclick = () => { $('lpi').value = b.dataset.lpi; render(); };
+
+function download(blob, name) {
+  const a = document.createElement('a'); a.download = name; a.href = URL.createObjectURL(blob); a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+}
+async function pngAtPrintSize(canvas, dpi) {
+  const blob = await new Promise((r) => canvas.toBlob(r, 'image/png'));
+  return new Blob([DitherLab.withPrintSize(new Uint8Array(await blob.arrayBuffer()), dpi)], { type: 'image/png' });
+}
+const fileBase = (P) => `dither-lab-${P.cm}cm-${P.dpi}dpi` + (P.mode === 'none' ? '' : '-' + P.mode);
+
+// PNG at print size: the halftone, or the grid scaled up with hard edges so every pixel stays a crisp square.
+async function exportPNG() {
+  flush();
+  const P = printSettings();
+  if (P.tooBig) return alert($('sizeInfo').textContent);
+  let c = printCanvas;
+  if (!c) {
+    c = document.createElement('canvas'); c.width = P.W; c.height = P.H;
+    const x = c.getContext('2d');
+    x.imageSmoothingEnabled = P.W < gridCanvas.width; x.imageSmoothingQuality = 'high';
+    x.drawImage(gridCanvas, 0, 0, P.W, P.H);
+  }
+  download(await pngAtPrintSize(c, P.dpi), fileBase(P) + '.png');
+}
+
+// SVG at print size: the halftone dots as circles / lines, or every dark pixel of the effect result as one black shape.
+function exportSVG() {
+  flush();
+  const P = printSettings();
+  let doc;
+  if (screens) {
+    const fill = (name) => (P.mode === 'mono' ? '#000' : `rgb(${DitherLab.INKS[name].join(',')})`);
+    const blend = P.mode === 'cmyk' ? ' style="mix-blend-mode:multiply"' : '';
+    doc = DitherLab.svgDoc(P.W, P.H, P.cm, screens.map(({ name, s }) => DitherLab.screenSvg(s, fill(name), name, blend)).join(''));
+  } else {
+    const gw = gridCanvas.width, gh = gridCanvas.height;
+    doc = DitherLab.svgDoc(gw, gh, P.cm, `<path id="dark" fill="#000" d="${DitherLab.tracePath(gridCtx.getImageData(0, 0, gw, gh).data, gw, gh)}"/>`);
+  }
+  download(new Blob([doc], { type: 'image/svg+xml' }), fileBase(P) + '.svg');
+}
+
+// CMYK: one film per ink, black dots on white, at print size.
+async function exportSeparations() {
+  flush();
+  if (!masks || $('screenMode').value !== 'cmyk') return;
+  const P = printSettings(), c = document.createElement('canvas'); c.width = P.W; c.height = P.H;
+  const x = c.getContext('2d'), img = x.createImageData(P.W, P.H), d = img.data;
+  for (let k = 0; k < masks.length; k++) {
+    const m = masks[k];
+    for (let i = 0; i < m.length; i++) { const v = m[i] ? 0 : 255; d[i * 4] = d[i * 4 + 1] = d[i * 4 + 2] = v; d[i * 4 + 3] = 255; }
+    x.putImageData(img, 0, 0);
+    download(await pngAtPrintSize(c, P.dpi), `${fileBase(P)}-${screens[k].name}.png`);
+    await new Promise((r) => setTimeout(r, 400)); // the browser drops downloads fired in the same instant
+  }
+}
+
+function openASCII() { document.getElementById('asciiPreview').style.display = 'flex'; generateASCII(); }
+function generateASCII() {
+  const chars = document.getElementById('asciiCharset').value, w = gridCanvas.width, h = gridCanvas.height, d = gridCtx.getImageData(0,0,w,h).data;
+  const stepX = Math.max(2, Math.floor(w/100)), stepY = stepX * 2;
+  let txt = '';
+  for (let y = 0; y < h; y += stepY) {
+    for (let x = 0; x < w; x += stepX) { const i = (y*w+x)*4; txt += chars[Math.min(chars.length-1, Math.floor((lumOf(d[i],d[i+1],d[i+2])/255)*chars.length))]; }
+    txt += '\n';
+  }
+  document.getElementById('asciiText').textContent = txt;
+}
+function downloadASCII() {
+  const a = document.createElement('a'); a.download = 'dither-lab-ascii.txt';
+  a.href = URL.createObjectURL(new Blob([document.getElementById('asciiText').textContent], { type: 'text/plain' })); a.click();
+}
+
+renderStackUI();
+loadSample('sphere');
+</script>
+</body>
+</html>
