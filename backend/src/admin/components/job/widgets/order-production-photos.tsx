@@ -193,7 +193,7 @@ const OrderProductionPhotosWidget = ({
             onChange={(e) => setCaption(e.target.value)}
             disabled={uploading}
           />
-          <div className="flex items-center justify-between gap-x-2">
+          <div className="flex items-center gap-x-2">
             <input
               ref={inputRef}
               type="file"
@@ -206,8 +206,17 @@ const OrderProductionPhotosWidget = ({
                   await onUpload(file)
                 }
               }}
-              className="text-sm text-ui-fg-base"
+              className="hidden"
             />
+            <Button
+              type="button"
+              size="small"
+              variant="secondary"
+              disabled={uploading}
+              onClick={() => inputRef.current?.click()}
+            >
+              Choose photos
+            </Button>
             {uploading ? (
               <Badge color="blue">Uploading…</Badge>
             ) : null}
