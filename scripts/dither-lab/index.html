@@ -39,7 +39,7 @@
     background: radial-gradient(circle at center, #1a1a22 0%, #0b0b0e 100%);
     overflow: auto; padding: 20px;
   }
-  canvas { max-width: 100%; max-height: 100%; box-shadow: 0 12px 40px rgba(0,0,0,0.6); image-rendering: pixelated; background: #000; }
+  canvas { max-width: 100%; max-height: 100%; box-shadow: 0 12px 40px rgba(0,0,0,0.6); image-rendering: pixelated; background: repeating-conic-gradient(#d4d4d4 0 25%, #fff 0 50%) 0 0 / 16px 16px; } /* the checkerboard shows only through see-through areas */
   canvas.smooth { image-rendering: auto; }
   canvas.pick { cursor: crosshair; }
   .hint { font-size: 11px; color: var(--muted); line-height: 1.35; }
@@ -290,10 +290,11 @@
             <option value="gl_slitscan">92. Slit-scan smear</option>
             <option value="gl_radial">93. Radial stretch</option>
           </optgroup>
-          <optgroup label="Physical media &amp; tactile (5)">
+          <optgroup label="Physical media &amp; tactile (6)">
             <option value="pm_xerox">94. Photocopy / zine</option>
             <option value="pm_lino">95. Lino-cut</option>
             <option value="ss_stitch">96. Cross-stitch</option>
+            <option value="ss_weave">117. Woven tapestry (jacquard)</option>
             <option value="pm_fluted">97. Fluted glass</option>
             <option value="pm_anaglyph">98. Red / cyan 3D anaglyph</option>
           </optgroup>
@@ -371,7 +372,7 @@
   <div class="bd"><div id="helpText"></div><div id="helpEx"></div></div>
 </dialog>
 
-<script src="dither-lab.js?v=4"></script>
+<script src="dither-lab.js?v=6"></script>
 <script>
 if (!window.DitherLab) document.body.innerHTML = '<p style="padding:24px;color:#fff">dither-lab.js is missing. Keep index.html and dither-lab.js in the same folder.</p>';
 const { clamp, lumOf, closestColor, KERNELS: ED_KERNELS } = DitherLab;
@@ -487,8 +488,10 @@ function loadSample(name) {
 
 document.getElementById('fileInput').addEventListener('change', e => {
   const file = e.target.files[0]; if (!file) return;
+  e.target.value = ''; // so picking the same file again (saved over in Photoshop) loads it again
   const img = new Image();
   img.onload = () => { srcCanvas.width = img.width; srcCanvas.height = img.height; srcCtx.drawImage(img, 0, 0); sourceImg = srcCanvas; render(); };
+  img.onerror = () => alert(`Can't open "${file.name}" here. Save it as a JPG or PNG first (iPhone HEIC photos and PDFs don't open in the browser).`);
   img.src = URL.createObjectURL(file);
 });
 
@@ -512,6 +515,15 @@ function renderNow() {
       d[i+1] = clamp(cf * (d[i+1] + bri - 128) + 128);
       d[i+2] = clamp(cf * (d[i+2] + bri - 128) + 128);
     }
+  }
+
+  // A see-through picture (a logo PNG): the effects see white paper there, and the result gets the picture's own
+  // see-through back at the end, so every effect keeps the logo's outline and the screens put no ink outside it.
+  let alpha = null;
+  for (let i = 3; i < d.length; i += 4) if (d[i] < 255) { alpha = new Uint8ClampedArray(w * h); break; }
+  if (alpha) for (let k = 0, i = 0; k < alpha.length; k++, i += 4) {
+    const a = d[i + 3] / 255; alpha[k] = d[i + 3];
+    d[i] = d[i] * a + 255 * (1 - a); d[i + 1] = d[i + 1] * a + 255 * (1 - a); d[i + 2] = d[i + 2] * a + 255 * (1 - a); d[i + 3] = 255;
   }
 
   const rawPal = PALETTES[document.getElementById('paletteSelect').value];
@@ -809,6 +821,7 @@ function renderNow() {
     }
   }
 
+  if (alpha) for (let k = 0; k < alpha.length; k++) d[k * 4 + 3] = alpha[k];
   gridCtx.putImageData(imgData, 0, 0);
   printStage();
   show();
@@ -828,6 +841,15 @@ function printSettings() {
     tooBig: W * H > MAX_PX || W > MAX_SIDE || H > MAX_SIDE };
 }
 
+// The result as it prints: see-through areas are bare white paper (read back from the canvas they are black).
+function gridOnPaper() {
+  const d = gridCtx.getImageData(0, 0, gridCanvas.width, gridCanvas.height).data;
+  for (let i = 0; i < d.length; i += 4) if (d[i + 3] < 255) {
+    const a = d[i + 3] / 255; d[i] = d[i] * a + 255 * (1 - a); d[i + 1] = d[i + 1] * a + 255 * (1 - a); d[i + 2] = d[i + 2] * a + 255 * (1 - a); d[i + 3] = 255;
+  }
+  return d;
+}
+
 // Halftone at print size, made from the effect result (the grid): one ink mask per plate, then a preview
 // with the inks multiplied on white paper.
 function printStage() {
@@ -844,7 +866,7 @@ function printStage() {
     : `Saves ${P.cm} × ${(P.cm * P.H / P.W).toFixed(1)} cm at ${P.dpi} dpi (${P.W} × ${P.H} px). Each grid pixel prints ${(P.cm * 10 / gw).toFixed(2)} mm wide.`;
   printCanvas = screens = masks = null;
   if (mode === 'none' || P.tooBig) return;
-  const pl = DitherLab.plates(gridCtx.getImageData(0, 0, gw, gh).data, gw * gh, mode);
+  const pl = DitherLab.plates(gridOnPaper(), gw * gh, mode);
   screens = Object.keys(pl).map((name) => ({ name, s: DitherLab.screen(pl[name], gw, gh, P.W, P.H,
     { ppi: P.dpi, lpi: P.lpi, angle: mode === 'cmyk' ? DitherLab.CMYK_ANGLES[name] : P.angle, shape: P.shape }) }));
   masks = screens.map((x) => DitherLab.screenMask(x.s));
@@ -936,7 +958,7 @@ function exportSVG() {
     doc = DitherLab.svgDoc(P.W, P.H, P.cm, screens.map(({ name, s }) => DitherLab.screenSvg(s, fill(name), name, blend)).join(''));
   } else {
     const gw = gridCanvas.width, gh = gridCanvas.height;
-    doc = DitherLab.svgDoc(gw, gh, P.cm, `<path id="dark" fill="#000" d="${DitherLab.tracePath(gridCtx.getImageData(0, 0, gw, gh).data, gw, gh)}"/>`);
+    doc = DitherLab.svgDoc(gw, gh, P.cm, `<path id="dark" fill="#000" d="${DitherLab.tracePath(gridOnPaper(), gw, gh)}"/>`);
   }
   download(new Blob([doc], { type: 'image/svg+xml' }), fileBase(P) + '.svg');
 }
@@ -958,7 +980,7 @@ async function exportSeparations() {
 
 function openASCII() { document.getElementById('asciiPreview').style.display = 'flex'; generateASCII(); }
 function generateASCII() {
-  const v = $('asciiCharset').value, w = gridCanvas.width, h = gridCanvas.height, d = gridCtx.getImageData(0,0,w,h).data;
+  const v = $('asciiCharset').value, w = gridCanvas.width, h = gridCanvas.height, d = gridOnPaper();
   const mode = ['edge', 'quad', 'sext'].includes(v) ? v : 'ramp';
   $('asciiText').textContent = DitherLab.textArt(d, w, h, mode, mode === 'ramp' ? v : ' .:-=+*#%@');
 }
@@ -971,7 +993,8 @@ function downloadASCII() {
 // your own picture made again by the real code with only that one thing changed.
 
 // What each effect does, and what Intensity and Scale do for it (null: that slider does nothing for it).
-const ED_I = 'How much of each pixel\'s rounding error is passed on. 100% is the true dither; lower gives flatter areas and bands of one colour.';
+const ED_I = 'How strongly the dots replace the picture. 100% is the true dither, palette colours only; lower lets the original picture show through the dots.';
+const ED_E = 'How much of each pixel\'s rounding error is passed on. 100% is the true dither; lower gives flatter areas and bands of one colour.'; // Riemersma, Ostromoukhov
 const ORD_I = 'How hard the pattern pushes the tones. Lower snaps more of the picture to flat colours.';
 const PAT = (look) => [look, 'Dot size: lower makes every dot smaller.', 'Cell size: how far apart the dots are, in grid pixels.'];
 const LINES = (look) => [look, 'Line thickness: lower makes every line thinner.', 'Line spacing, in grid pixels.'];
@@ -1040,8 +1063,8 @@ const FX_INFO = {
   ss_braille: ['Redraws the picture from braille dots on black, more dots where lighter.', null, 'Character size.'],
   ss_shapes: ['Squares on black, bigger where the picture is lighter, in the palette colours.', 'Square size: lower makes every square smaller.', 'Cell size, in grid pixels.'],
   ss_triangles: ['Triangles on black, bigger where the picture is lighter, in the palette colours.', 'Triangle size: lower makes every triangle smaller.', 'Cell size, in grid pixels.'],
-  ed_riemersma: ['Dithers along a Hilbert curve, a path that winds through the picture in small turns instead of running along rows. No streaks in any direction: an even, hand-stippled grain.', ED_I, null],
-  ed_ostromoukhov: ['An error-diffusion dither whose weights change with the tone (Ostromoukhov, 2001). Cleaner mid-tones than Floyd-Steinberg, with fewer worm-like patterns.', ED_I, null],
+  ed_riemersma: ['Dithers along a Hilbert curve, a path that winds through the picture in small turns instead of running along rows. No streaks in any direction: an even, hand-stippled grain.', ED_E, null],
+  ed_ostromoukhov: ['An error-diffusion dither whose weights change with the tone (Ostromoukhov, 2001). Cleaner mid-tones than Floyd-Steinberg, with fewer worm-like patterns.', ED_E, null],
   pr_riso: ['A risograph print: the picture split into two inks, fluorescent pink and teal, that overlap on cream paper, with ink grain and the teal plate slightly out of line. Same every time.', 'How heavy the ink grain is.', 'How far out of line the teal plate is, in grid pixels.'],
   pr_guilloche: ['Banknote engraving: wavy lines, thicker where the picture is darker, with a second set crossing them in the darker parts. The tone also bends the waves. Dark ink on cream.', 'Line thickness: lower makes every line thinner.', 'Line spacing, in grid pixels.'],
   pr_cyanotype: ['A cyanotype (blueprint): tones become Prussian blue, the lightest parts go to bare paper, with paper fibres and uneven chemistry. Same every time.', 'How strong the paper fibres and blotches are.', 'How long the paper fibres are.'],
@@ -1072,6 +1095,7 @@ const FX_INFO = {
   pm_xerox: ['A photocopied zine or punk flyer: the sheet fed in a little crooked, the tones crushed to near black and white, grey toner haloes round the dark areas, toner dust and a drum streak. Same every time.', 'How hard the tones are crushed, and how dirty the copy is.', 'How far the grey haloes spread round the dark areas.'],
   pm_lino: ['A lino-cut print: the picture flattened into 5 bands. The darkest prints solid black, the lightest is carved away to paper, and the bands between are carved with short gouge marks that follow the shapes. Black on cream. Same every time.', 'How wide the carved marks are: higher carves more away and prints lighter.', 'Size of the gouge marks and the gaps between them.'],
   ss_stitch: ['Cross-stitch: each square of the grid an X of thread in that square\'s colour, with a sheen, a twist and a small shadow, over the cloth\'s weave. Near-white squares stay bare cloth. Uses the palette colours if one is picked: a small palette looks like real thread colours.', 'How round and shiny the threads look (sheen, shadow and twist).', 'Stitch size, in grid pixels.'],
+  ss_weave: ['A woven tapestry (jacquard): the picture woven in a few thread colours as a diagonal twill, each thread lying over three cross threads and dipping under one. In-between colours come out as two threads mixed, like gold flecks in brown. Threads: the picture\'s own 8 main colours, or the palette colours if one is picked.', 'How raised the weave looks: the thread rounding, the grooves and the sheen.', 'Thread size, in grid pixels.'],
   pm_fluted: ['Fluted (reeded) glass: upright ribs, each showing a mirrored, squeezed strip of the picture behind it, with a highlight down each rib.', 'How strongly each rib bends the picture.', 'Rib width.'],
   pm_anaglyph: ['Red / cyan 3D: through red / cyan 3D glasses (red over the left eye), brighter parts pop out of the page and darker parts sink back. Mid grey sits on the page.', 'How far it pops out: how far apart the red and cyan views are pulled.', 'How smooth the depth is: higher blurs the brightness more before it is used as depth, so shapes pop as a whole.'],
   hw_gbcam: ['Game Boy Camera: the picture at the camera\'s 128 × 112 pixels in 4 greens, with its harsh contrast, sharpened edges and checkerboard dither, inside a border frame.', 'How blown-out the contrast and sharpening are.', 'Picks the frame: 1 dotted, 2 checks, 3 film strip, 4 stripes (then they repeat).'],
@@ -1095,7 +1119,7 @@ const FX_INFO = {
 };
 const SOFT = ['fx_glow', 'fx_flare', 'fx_starburst', 'fx_aurora', 'fx_sky', 'fx_particles', 'fx_vignette', 'fx_emboss',
   'op_halation', 'op_prism', 'op_chrome', 'pt_kuwahara', 'pr_cyanotype', 'pr_riso', 'hw_ntsc', 'hw_jpeg',
-  'pm_xerox', 'ss_stitch', 'pm_fluted', 'pm_anaglyph', 'hw_scope', 'hw_radar', 'hw_eink', 'hw_sonar', 'op_oilslick', 'op_diffract6', 'op_diffract4',
+  'pm_xerox', 'ss_stitch', 'ss_weave', 'pm_fluted', 'pm_anaglyph', 'hw_scope', 'hw_radar', 'hw_eink', 'hw_sonar', 'op_oilslick', 'op_diffract6', 'op_diffract4',
   'op_tiltshift', 'op_heathaze', 'op_darkfield', 'pt_quadtree', 'pt_stringart'];
 const SOFT_NOTE = 'For print, this adds soft tones. Put a dither after it, or use a Print screen, if the job needs solid ink.';
 const usesPalette = (t) => /^(ed_|ord_|ss_)/.test(t) || t === 'pat_halftone' || t === 'pat_diamond';
@@ -1126,6 +1150,7 @@ const HELP = {
     '<b>Save SVG</b> saves vectors. With a print screen on, every dot is a circle (or every line a stripe) at its real place and angle. With no screen, it traces every dark pixel of the result as one black shape: right for black and white art, but it drops colours and light tones.',
     '<b>Save 4 films</b> shows when the Print screen is CMYK. It saves one black-on-white PNG for each ink (cyan, magenta, yellow and black), each with its dots at its own angle, ready to print as films.',
     '<b>ASCII .TXT</b> turns the picture into lines of characters you can copy as text. It is for fun, not for printing.',
+    'A picture with a see-through background (a logo PNG) keeps it. The effects treat it as white paper, <b>Save PNG</b> keeps the logo\'s outline see-through (ready for DTF), and the screens, films and SVG put no ink there. Effects that spread past the logo, like Glow, are trimmed to its outline. The checkerboard on screen marks the see-through parts.',
     'The file names carry the size, for example <i>dither-lab-28cm-300dpi.png</i>.',
   ] },
   size: { title: 'Print size', text: [

@@ -51,7 +51,9 @@
         const x = rev ? w - 1 - xi : xi, idx = (y * w + x) * 4;
         const or = clamp(buf[idx]), og = clamp(buf[idx + 1]), ob = clamp(buf[idx + 2]);
         const [nr, ng, nb] = closestColor(or, og, ob, pal);
-        d[idx] = or + (nr - or) * str; d[idx + 1] = og + (ng - og) * str; d[idx + 2] = ob + (nb - ob) * str;
+        // Under 100% the dot is mixed with the original pixel (d, not yet written), never the error-carried
+        // value: that drifts per channel, and a plain grey wall came out yellow and pink at 80%.
+        d[idx] += (nr - d[idx]) * str; d[idx + 1] += (ng - d[idx + 1]) * str; d[idx + 2] += (nb - d[idx + 2]) * str;
         const er = or - nr, eg = og - ng, eb = ob - nb, jitter = kern.rand ? 0.6 + random() * 0.8 : 1;
         for (let j = 0; j < kern.k.length; j++) {
           const nx = x + (rev ? -kern.k[j][0] : kern.k[j][0]), ny = y + kern.k[j][1];
@@ -850,7 +852,9 @@
     RD_CACHE.set(key, V); return V;
   }
   function ptReaction(d, w, h, o) {
-    const cw = Math.round(340 - o.p * 12), ch = Math.max(8, Math.round((cw * h) / w)), V = grayScott(cw, ch, rng(4242));
+    // At most 2 x a square of cells: a tall sliver asked for 268 x 11725 and took 36 s. Normal pictures are unchanged.
+    const n = Math.round(340 - o.p * 12), k = Math.min(1, Math.sqrt((2 * w) / h));
+    const cw = Math.max(8, Math.round(n * k)), ch = Math.max(8, Math.round((n * k * h) / w)), V = grayScott(cw, ch, rng(4242));
     for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
       const fx = (x / w) * cw - 0.5, fy = (y / h) * ch - 0.5, x0 = Math.floor(fx), y0 = Math.floor(fy), ax = fx - x0, ay = fy - y0;
       const at = (xx, yy) => V[((yy + ch) % ch) * cw + ((xx + cw) % cw)];
@@ -1018,6 +1022,64 @@
       if (m && onThread(u - sh, v - sh)) f *= 1 - 0.4 * s;
       d[i] = 234 * f; d[i + 1] = 228 * f; d[i + 2] = 212 * f;
     }
+  }
+
+  // ---- Woven tapestry (jacquard): the picture woven in a few thread colours as a 3/1 twill: each thread
+  // lies over three cross threads, then dips under one, and every row starts one later, which makes the diagonal
+  // ribs. Like a jacquard loom, the colour can change at every cross thread: each cell takes its colour by
+  // dithering the picture with the thread colours, so an in-between colour comes out as two threads mixed (gold
+  // flecks in brown), and a thread dips where its colour changes. Threads: the palette if one is picked,
+  // otherwise the picture's own 8 main colours. Intensity: how raised (rounding, grooves, sheen).
+  function ssWeave(d, w, h, o) {
+    const c = Math.max(2, Math.round(1 + o.p * 0.4)), P = 4 * c, s = o.str, cw = Math.ceil(w / c), ch = Math.ceil(h / c);
+    const cell = new Uint8ClampedArray(cw * ch * 4), jit = new Float32Array(cw * ch);
+    for (let cy = 0; cy < ch; cy++) for (let cx = 0; cx < cw; cx++) {
+      let r = 0, g = 0, b = 0, k = 0;
+      for (let y = cy * c; y < Math.min(h, cy * c + c); y++) for (let x = cx * c; x < Math.min(w, cx * c + c); x++) { const i = (y * w + x) * 4; r += d[i]; g += d[i + 1]; b += d[i + 2]; k++; }
+      const q = (cy * cw + cx) * 4; cell[q] = r / k; cell[q + 1] = g / k; cell[q + 2] = b / k; cell[q + 3] = 255;
+      jit[cy * cw + cx] = 1 + s * 0.08 * (o.rand() - 0.5);
+    }
+    diffuse(cell, cw, ch, KERNELS.ed_floyd, o.pal || mainColours(cell, 8), 1, o.rand);
+    const same = (a, b) => cell[a] === cell[b] && cell[a + 1] === cell[b + 1] && cell[a + 2] === cell[b + 2];
+    // the look of one twill period (a float three cells long, then the groove where it dips), the same everywhere
+    const F = new Float32Array(P * c), S = new Float32Array(P * c);
+    for (let vy = 0; vy < c; vy++) for (let ux = 0; ux < P; ux++) {
+      const u = (ux + 0.5) / P, v = (vy + 0.5) / c, round = Math.sin(Math.PI * v), j = vy * P + ux;
+      if (u < 0.75) {
+        const t = u / 0.75, lit = round * Math.pow(Math.sin(Math.PI * t), 0.35);
+        F[j] = 1 + s * (0.5 * (lit - 0.55) + 0.06 * Math.sin(2 * Math.PI * (t * 5 + v * 1.2)));
+        S[j] = 250 * s * Math.max(0, lit - 0.84);
+      } else F[j] = 1 - s * 0.35;
+    }
+    for (let y = 0; y < h; y++) {
+      const cy = (y / c) | 0, vy = y - cy * c, sh = (ch - cy) * c; // each row starts one cell later
+      for (let x = 0; x < w; x++) {
+        const cx = (x / c) | 0, k = cy * cw + cx, q = k * 4, ux = x - cx * c, j = vy * P + ((x + sh) % P), i = (y * w + x) * 4;
+        let f = F[j] * jit[k];
+        // where the colour changes along the row the thread dips under, like the end of a float
+        if (ux < c / 3 && cx && !same(q, q - 4)) f *= 1 - s * 0.3 * (1 - (ux + 0.5) / (c / 3));
+        else if (ux >= c - c / 3 && cx < cw - 1 && !same(q, q + 4)) f *= 1 - s * 0.3 * (1 - (c - ux - 0.5) / (c / 3));
+        for (let e = 0; e < 3; e++) d[i + e] = cell[q + e] * f + S[j];
+      }
+    }
+  }
+
+  // The picture's n main colours: k-means on a sample of up to 4000 pixels, started from evenly spaced tones.
+  function mainColours(px, n) {
+    const m = px.length / 4, step = Math.max(1, Math.floor(m / 4000)), pts = [];
+    for (let k = 0; k < m; k += step) pts.push([px[k * 4], px[k * 4 + 1], px[k * 4 + 2]]);
+    pts.sort((a, b) => lumOf(a[0], a[1], a[2]) - lumOf(b[0], b[1], b[2]));
+    let cen = Array.from({ length: n }, (_, j) => pts[Math.floor(((j + 0.5) / n) * pts.length)].slice());
+    for (let it = 0; it < 10; it++) {
+      const acc = cen.map(() => [0, 0, 0, 0]);
+      for (const p of pts) {
+        let b = 0, bd = Infinity;
+        for (let j = 0; j < n; j++) { const q = cen[j], dd = (p[0] - q[0]) ** 2 + (p[1] - q[1]) ** 2 + (p[2] - q[2]) ** 2; if (dd < bd) { bd = dd; b = j; } }
+        acc[b][0] += p[0]; acc[b][1] += p[1]; acc[b][2] += p[2]; acc[b][3]++;
+      }
+      cen = cen.map((q, j) => (acc[j][3] ? acc[j].slice(0, 3).map((v) => v / acc[j][3]) : q));
+    }
+    return cen.map((q) => q.map(Math.round));
   }
 
   // ---- Fluted (reeded) glass: upright ribs, each a half-round lens that shows a mirrored, squeezed strip of
@@ -1516,7 +1578,7 @@
     ss_quad: (d, w, h, o) => blockShade(d, w, h, o, 2), ss_sext: (d, w, h, o) => blockShade(d, w, h, o, 3),
     gl_headswitch: glHeadSwitch, gl_planet: (d, w, h, o) => glPolar(d, w, h, o, false), gl_tunnel: (d, w, h, o) => glPolar(d, w, h, o, true),
     gl_slitscan: (d, w, h, o) => glSlitScan(d, w, h, o, false), gl_radial: (d, w, h, o) => glSlitScan(d, w, h, o, true),
-    pm_xerox: pmXerox, pm_lino: pmLino, ss_stitch: ssStitch, pm_fluted: pmFluted, pm_anaglyph: pmAnaglyph,
+    pm_xerox: pmXerox, pm_lino: pmLino, ss_stitch: ssStitch, ss_weave: ssWeave, pm_fluted: pmFluted, pm_anaglyph: pmAnaglyph,
     hw_gbcam: hwGbcam, hw_teletext: hwTeletext, hw_scope: hwScope, hw_radar: hwRadar, hw_eink: hwEink, hw_sonar: hwSonar,
     op_oilslick: opOilslick, op_diffract6: (d, w, h, o) => opDiffract(d, w, h, o, 6), op_diffract4: (d, w, h, o) => opDiffract(d, w, h, o, 4),
     op_tiltshift: opTiltShift, op_heathaze: opHeatHaze, op_darkfield: opDarkfield,
@@ -1526,5 +1588,5 @@
   };
 
   return { clamp, lumOf, closestColor, KERNELS, diffuse, printPx, INKS, CMYK_ANGLES, plates, radiusFor, screen, screenMask, screenSvg, tracePath, svgDoc, withPrintSize,
-    rng, seedOf, lumArr, gaussBlur, noiseField, OSTRO, edgeChar, cellSlope, blockChar, textArt, jpegCrush, delaunay, EFFECTS };
+    rng, seedOf, lumArr, gaussBlur, noiseField, OSTRO, edgeChar, cellSlope, blockChar, textArt, jpegCrush, delaunay, mainColours, EFFECTS };
 });

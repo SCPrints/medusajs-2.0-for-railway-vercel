@@ -25,6 +25,14 @@ let seed = 7; const rand = () => ((seed = (seed * 16807) % 2147483647) / 2147483
   L.diffuse(d, 200, 50, L.KERNELS.ed_floyd, BW, 1, rand);
   for (let i = 0; i < d.length; i += 4) { after += d[i]; assert(d[i] === 0 || d[i] === 255, "100% must give palette colours only"); }
   assert(Math.abs(after / before - 1) < 0.02, "Floyd-Steinberg changed the overall tone: " + (after / before).toFixed(3));
+  // under 100% a near-grey stays grey: the error-carried colour drifts per channel, and a grey wall
+  // (188,186,187) came out (255,255,231) and (255,238,255) at 80% before the mix used the original pixel
+  for (const name of Object.keys(L.KERNELS)) {
+    const g = img(300, 200, () => [188, 186, 187]);
+    L.diffuse(g, 300, 200, L.KERNELS[name], BW, 0.8, rand);
+    let worst = 0; for (let i = 0; i < g.length; i += 4) worst = Math.max(worst, Math.abs(g[i] - g[i + 1]), Math.abs(g[i + 1] - g[i + 2]), Math.abs(g[i] - g[i + 2]));
+    assert(worst <= 2, `${name}: grey tinted by ${worst}`);
+  }
 }
 
 // 2. Print size.
@@ -299,6 +307,24 @@ assert.deepStrictEqual([[1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, -1]].map(
   }
   const w = 120, h = 90, d = img(w, h, () => [128, 128, 128]); run("hw_sonar", d, w, h, { str: 0 });
   for (let y = 0; y < h * 0.7; y++) for (let x = 0; x < w; x++) assert(px(d, w, x, y)[0] < 40, `sonar: an echo in empty water at ${x}, ${y}`);
+}
+
+// 17. Woven tapestry: with no relief, only thread colours; a colour between two threads comes out as both,
+//     about half each (the flecks); with no palette, at most 8 threads; the grooves run diagonally, one thread
+//     further along each row; a line one thread wide survives (the colour changes at every cross thread).
+{
+  const w = 120, h = 90, RB = [[200, 30, 30], [30, 30, 200]], keys = (d) => { const s = new Set(); for (let i = 0; i < d.length; i += 4) s.add(`${d[i]},${d[i + 1]},${d[i + 2]}`); return s; };
+  let d = img(w, h, () => [115, 30, 115]); run("ss_weave", d, w, h, { str: 0, pal: RB });
+  const ks = keys(d); let red = 0; for (let i = 0; i < d.length; i += 4) red += d[i] === 200;
+  assert.deepStrictEqual([...ks].sort(), ["200,30,30", "30,30,200"], "weave: thread colours only, both mixed in");
+  assert(Math.abs(red / (w * h) - 0.5) < 0.1, `weave: half-way colour gives ${((100 * red) / (w * h)).toFixed(0)}% red`);
+  d = busy(w, h); run("ss_weave", d, w, h, { str: 0, pal: undefined });
+  assert(keys(d).size <= 8, `weave: ${keys(d).size} thread colours with no palette`);
+  d = img(w, h, () => [150, 150, 150]); run("ss_weave", d, w, h, { str: 1, pal: [[150, 150, 150]] }); // p 6: threads 3 px, a twill period 12 px
+  const groove = (y) => { let best = 0; for (let x = 0; x < 12; x++) if (d[(y * w + x) * 4] < d[(y * w + best) * 4]) best = x; return best; };
+  for (let row = 0; row < 5; row++) assert.strictEqual((groove(row * 3 + 1) - groove(0 * 3 + 1) + 120) % 12, (row * 3) % 12, `weave: groove of row ${row} not one thread further along`);
+  d = img(w, h, (x) => (x >= 30 && x < 33 ? [0, 0, 0] : [255, 255, 255])); run("ss_weave", d, w, h, { str: 0, pal: BW });
+  for (let y = 0; y < h; y++) assert.strictEqual(d[(y * w + 31) * 4], 0, `weave: one-thread line lost at row ${y}`);
 }
 
 console.log("dither-lab: all checks passed");
