@@ -7,7 +7,7 @@ import { withWidgetBoundary } from "../../../components/widget-error-boundary"
 import { HelpTooltip } from "../../../components/reports/help-tooltip"
 import { SIDE_LABELS } from "../../../../lib/print-profile"
 import { computeSidePlacements, formatPlacement, measuresInMm } from "../../../../lib/print-placement"
-import { designTextLayers, googleFontUrl, isGoogleFont } from "../../../../lib/design-text-layers"
+import { designTextLayers, googleFontUrl, isGoogleFont, textColour } from "../../../../lib/design-text-layers"
 
 /**
  * Per-order widget that surfaces — for every line item carrying
@@ -384,14 +384,23 @@ const OrderCustomizerPrintDetailsWidget = ({
                   {t.italic ? " Italic" : ""}
                 </span>
                 {t.fill ? (
-                  <span className="inline-flex items-center gap-1 text-ui-fg-subtle">
+                  <span className="inline-flex items-center gap-1">
+                    <span className="text-ui-fg-subtle">Colour</span>
                     <span
-                      className="inline-block h-3 w-3 rounded-sm border border-ui-border-base"
+                      className="inline-block h-3.5 w-3.5 rounded-sm border border-ui-border-strong"
                       style={{ background: t.fill }}
                     />
-                    {t.fill}
+                    <span className="font-medium text-ui-fg-base">{textColour(t.fill).name}</span>
+                    <span className="text-ui-fg-subtle">{t.fill}</span>
+                    {textColour(t.fill).defaultOn ? (
+                      <span className="text-ui-fg-muted">
+                        (the text tool&apos;s starting colour on {textColour(t.fill).defaultOn} garments: may not be a choice)
+                      </span>
+                    ) : null}
                   </span>
-                ) : null}
+                ) : (
+                  <span className="text-ui-fg-subtle">Colour not recorded</span>
+                )}
                 {t.charSpacing ? (
                   <span className="text-ui-fg-subtle">
                     letter spacing {t.charSpacing}

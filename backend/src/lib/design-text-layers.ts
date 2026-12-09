@@ -20,6 +20,32 @@ export type DesignTextLayer = {
 /** Fonts that ship with the OS; every other Studio font is a Google font. */
 const SYSTEM_FONTS = new Set(["arial", "times new roman", "helvetica"])
 
+/**
+ * The Studio's text colour swatches, by name. Mirrors TEXT_COLOR_SWATCHES in
+ * storefront input-panel.tsx; a hex not listed reads "Custom colour".
+ */
+export const STUDIO_TEXT_COLOURS: Record<string, string> = {
+  "#111827": "Ink black",
+  "#ffffff": "White",
+  "#ff2e63": "SC Prints pink",
+  "#e11d48": "Red",
+  "#1d4ed8": "Royal blue",
+  "#0f766e": "Teal",
+  "#f59e0b": "Amber",
+  "#22c55e": "Green",
+}
+
+/** The text tool starts on these (input-panel.tsx defaultColor), so the customer may not have picked them. */
+const DEFAULT_TEXT_COLOURS: Record<string, string> = {
+  "#111827": "light",
+  "#ffffff": "dark",
+}
+
+export function textColour(fill: string): { name: string; defaultOn: string | null } {
+  const hex = fill.trim().toLowerCase()
+  return { name: STUDIO_TEXT_COLOURS[hex] ?? "Custom colour", defaultOn: DEFAULT_TEXT_COLOURS[hex] ?? null }
+}
+
 export function isGoogleFont(family: string): boolean {
   return !SYSTEM_FONTS.has(family.trim().toLowerCase())
 }

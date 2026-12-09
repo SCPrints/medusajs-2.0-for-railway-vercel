@@ -1,4 +1,4 @@
-import { designTextLayers, googleFontUrl, isGoogleFont } from "../design-text-layers"
+import { designTextLayers, googleFontUrl, isGoogleFont, textColour } from "../design-text-layers"
 
 describe("designTextLayers", () => {
   it("reads typed text and its font per side, including curved and grouped text", () => {
@@ -31,5 +31,14 @@ describe("designTextLayers", () => {
     expect(isGoogleFont("Playfair Display")).toBe(true)
     expect(isGoogleFont("Arial")).toBe(false)
     expect(googleFontUrl("Playfair Display")).toBe("https://fonts.google.com/specimen/Playfair+Display")
+  })
+})
+
+describe("textColour", () => {
+  it("names Studio swatches and flags the text tool's starting colours", () => {
+    expect(textColour("#111827")).toEqual({ name: "Ink black", defaultOn: "light" })
+    expect(textColour("#FFFFFF")).toEqual({ name: "White", defaultOn: "dark" })
+    expect(textColour("#1d4ed8")).toEqual({ name: "Royal blue", defaultOn: null })
+    expect(textColour("#123456")).toEqual({ name: "Custom colour", defaultOn: null })
   })
 })
