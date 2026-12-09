@@ -1,4 +1,4 @@
-// Browser check of the Dither Lab page: every effect runs, and every save button gives the right file.
+// Browser check of the Dither Lab page: every ? opens its help, every effect runs, and every save button gives the right file.
 // Run: node scripts/dither-lab/page.check.mjs [photo.jpg] [folder to keep the saved files]
 // Uses the storefront's Playwright (cd storefront && pnpm install, once).
 import { chromium } from "../../storefront/node_modules/@playwright/test/index.mjs";
@@ -57,6 +57,45 @@ ok("loads, no Studio AAA names");
 
 await page.setInputFiles("#fileInput", photo || (await testPicture()));
 await page.waitForFunction(() => sourceImg && gridCanvas.width > 16, null, { timeout: 15000 });
+
+// 0. Help: a ? on every section and every slider row, each opens its words and, where it has them, pictures
+// that differ; afterwards every setting and the picture are exactly as they were.
+{
+  const missing = await page.evaluate(() => [...document.querySelectorAll(".section-title, .sidebar .row")]
+    .filter((e) => !e.querySelector(".qm") && !e.closest(".row")?.querySelector(".qm")).map((e) => e.textContent.trim()));
+  assert.deepStrictEqual(missing, [], "sections / rows with no ?");
+  const noInfo = await page.$$eval("#effectPicker option", (os) => os.map((o) => o.value).filter((t) => !(FX_INFO[t] && FX_INFO[t].length === 3)));
+  assert.deepStrictEqual(noInfo, [], "effects with no help");
+  const state = () => page.evaluate(() => {
+    const d = gridCtx.getImageData(0, 0, gridCanvas.width, gridCanvas.height).data; let h = 0;
+    for (let i = 0; i < d.length; i += 7) h = (h * 31 + d[i]) | 0;
+    return JSON.stringify([saveState().vals.map(([e, v]) => [e.id, v]), stack, h]);
+  });
+  const open = async (k) => {
+    const b = page.locator(`.qm[data-help="${k}"]`).first();
+    if (await b.isVisible()) await b.click(); else await page.evaluate((k) => openHelp(k), k); // rows hidden by the screen mode
+    await page.waitForFunction(() => !document.querySelector("#helpEx .wait"), null, { timeout: 60000 });
+    const r = await page.evaluate((k) => {
+      const rows = [...document.querySelectorAll("#helpEx .ex")].map((row) => new Set([...row.querySelectorAll("canvas")].map((c) => c.toDataURL())).size);
+      return { title: document.getElementById("helpTitle").textContent, words: document.getElementById("helpText").textContent.length, pics: !!helpFor(k).ex, rows };
+    }, k);
+    await page.click("#helpClose");
+    assert(r.title && r.words > 15, `${k}: no help words`);
+    if (r.pics) assert(r.rows.length && r.rows.every((n) => n > 1), `${k}: pictures missing or all the same ${JSON.stringify(r.rows)}`);
+    return r;
+  };
+  const before = await state(), keys = await page.$$eval(".qm", (bs) => [...new Set(bs.map((b) => b.dataset.help))]);
+  let pics = 0;
+  for (const k of keys) pics += (await open(k)).pics;
+  for (const mode of ["mono", "cmyk"]) { // the dot settings with a screen on
+    await set("screenMode", mode, "change");
+    for (const k of ["screen", "dpi", "lpi", "shape", ...(mode === "mono" ? ["angle"] : [])]) await open(k);
+  }
+  await set("screenMode", "none", "change");
+  assert.deepStrictEqual(errors, [], "errors in help");
+  assert.strictEqual(await state(), before, "settings or picture changed by the help pictures");
+  ok(`${keys.length} ? buttons open their help (${pics} with pictures of your picture), every setting put back`);
+}
 
 // 1. Every effect runs, alone, without an error.
 const effects = await page.$$eval("#effectPicker option", (os) => os.map((o) => o.value));

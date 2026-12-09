@@ -67,12 +67,34 @@
     flex: 1; background: #000; color: var(--accent-2); font-family: monospace; font-size: 9px;
     line-height: 1; overflow: auto; white-space: pre; padding: 10px; border-radius: 6px;
   }
+  .qm { width: 18px; height: 18px; padding: 0; border-radius: 50%; font-size: 11px; font-weight: 700; line-height: 16px; color: var(--muted);
+    flex: none; margin-left: 6px; vertical-align: 1px; text-transform: none; letter-spacing: 0; }
+  .qm:hover { color: var(--accent); border-color: var(--accent); }
+  dialog#help { width: min(900px, 94vw); max-height: 90vh; margin: auto; border: 1px solid var(--border); border-radius: 10px; padding: 0;
+    background: var(--panel); color: var(--text); box-shadow: 0 20px 60px rgba(0,0,0,.6); font-size: 13px; line-height: 1.45; }
+  dialog#help::backdrop { background: rgba(0,0,0,.55); }
+  #help .hd { display: flex; align-items: center; padding: 12px 16px; border-bottom: 1px solid var(--border); font-size: 16px; }
+  #help .hd button { margin-left: auto; padding: 2px 9px; }
+  #help .bd { padding: 12px 16px 16px; max-height: calc(90vh - 50px); overflow: auto; }
+  #help p { margin: 0 0 8px; }
+  #help h4 { margin: 14px 0 6px; font-size: 13px; }
+  #help small { color: var(--muted); }
+  #help .where { display: flex; gap: 12px; align-items: center; margin: 0 0 10px; color: var(--muted); font-size: 12px; }
+  #help .where canvas { width: 140px; flex: none; }
+  #help .ex { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 10px; }
+  #help .ex.small { grid-template-columns: repeat(auto-fill, minmax(150px, 220px)); }
+  #help figure { margin: 0; }
+  #help canvas { display: block; width: 100%; max-height: none; border-radius: 6px; box-shadow: none; }
+  #help canvas.whole { image-rendering: auto; }
+  #help figcaption { text-align: center; font-weight: 600; margin-top: 4px; font-size: 12px; }
+  #help figcaption small { display: block; font-weight: 400; }
+  #help figcaption.now { color: var(--accent-2); }
 </style>
 </head>
 <body>
 
 <header>
-  <div class="brand">SC DITHER LAB <span class="badge">64 EFFECTS · PRINT</span></div>
+  <div class="brand">SC DITHER LAB <span class="badge">64 EFFECTS · PRINT</span><button class="qm" data-help="start" title="How do I use this?">?</button></div>
   <div class="toolbar">
     <input type="file" id="fileInput" accept="image/*" style="display:none">
     <button onclick="document.getElementById('fileInput').click()">Upload Image</button>
@@ -84,26 +106,26 @@
     <button class="primary" onclick="exportPNG()" title="The picture at print size, with its print size stored in the file">Save PNG</button>
     <button onclick="exportSVG()" title="Vectors: the halftone dots, or every dark pixel of the result">Save SVG</button>
     <button id="sepBtn" onclick="exportSeparations()" hidden title="One black-on-white film per ink: cyan, magenta, yellow, black">Save 4 films</button>
-    <button onclick="openASCII()">ASCII .TXT</button>
+    <button onclick="openASCII()">ASCII .TXT</button><button class="qm" data-help="save" title="What do I get?">?</button>
   </div>
 </header>
 
 <div class="main">
   <div class="sidebar">
     <div>
-      <div class="section-title">1. Print size</div>
+      <div class="section-title">1. Print size<button class="qm" data-help="size" title="What is this for?">?</button></div>
       <div class="control-group">
-        <div class="row"><span>Print width</span><span><input type="number" id="printCm" min="1" max="200" step="0.5" value="28" oninput="render()"> cm</span></div>
-        <div class="row"><span>File resolution</span>
+        <div class="row"><span>Print width<button class="qm" data-help="printCm" title="What does this do?">?</button></span><span><input type="number" id="printCm" min="1" max="200" step="0.5" value="28" oninput="render()"> cm</span></div>
+        <div class="row"><span>File resolution<button class="qm" data-help="dpi" title="What does this do?">?</button></span>
           <select id="dpi" onchange="render()"><option value="150">150 dpi</option><option value="300" selected>300 dpi</option><option value="600">600 dpi (films)</option></select></div>
-        <div class="row"><span>Pixel grid</span><span id="resVal">960 px across</span></div>
+        <div class="row"><span>Pixel grid<button class="qm" data-help="res" title="What does this do?">?</button></span><span id="resVal">960 px across</span></div>
         <input type="range" id="resSlider" min="160" max="4000" step="40" value="960" oninput="render()">
         <div class="hint" id="sizeInfo"></div>
       </div>
     </div>
 
     <div>
-      <div class="section-title">2. Print screen</div>
+      <div class="section-title">2. Print screen<button class="qm" data-help="screen" title="What do these do?">?</button></div>
       <div class="control-group">
         <select id="screenMode" onchange="render()">
           <option value="none">None: print the pixels as they are</option>
@@ -111,31 +133,31 @@
           <option value="cmyk">CMYK separations (4 films)</option>
         </select>
         <div id="screenRows" hidden>
-          <div class="row"><span>Dots</span><span id="lpiVal"></span></div>
+          <div class="row"><span>Dots<button class="qm" data-help="lpi" title="What does this do?">?</button></span><span id="lpiVal"></span></div>
           <div class="btns" id="lpiBtns"><button data-lpi="25">Coarse</button><button data-lpi="35">Standard</button><button data-lpi="45">Fine</button><button data-lpi="55">Extra fine</button></div>
           <input type="range" id="lpi" min="15" max="85" value="35" oninput="render()">
-          <div class="row" id="angleRow"><span>Screen angle</span><span id="angleVal"></span></div>
+          <div class="row" id="angleRow"><span>Screen angle<button class="qm" data-help="angle" title="What does this do?">?</button></span><span id="angleVal"></span></div>
           <input type="range" id="angle" min="0" max="90" step="0.5" value="22.5" oninput="render()">
           <div class="hint" id="cmykAngles" hidden>Angles: cyan 15°, magenta 75°, yellow 0°, black 45°.</div>
-          <div class="row"><span>Dot shape</span><select id="shape" onchange="render()"><option value="round">Round</option><option value="line">Lines</option></select></div>
+          <div class="row"><span>Dot shape<button class="qm" data-help="shape" title="What does this do?">?</button></span><select id="shape" onchange="render()"><option value="round">Round</option><option value="line">Lines</option></select></div>
         </div>
-        <label class="row" style="justify-content:flex-start"><input type="checkbox" id="zoom100" onchange="show()"> Show at print size (100%)</label>
+        <label class="row" style="justify-content:flex-start"><input type="checkbox" id="zoom100" onchange="show()"> Show at print size (100%)<button class="qm" data-help="view" title="How do I look round the picture?">?</button></label>
         <div class="hint">Or click the picture to see that spot at 100%.</div>
       </div>
     </div>
 
     <div>
-      <div class="section-title">3. Adjust</div>
+      <div class="section-title">3. Adjust<button class="qm" data-help="adjust" title="What is this for?">?</button></div>
       <div class="control-group">
-        <div class="row"><span>Brightness</span><span id="briVal">0</span></div>
+        <div class="row"><span>Brightness<button class="qm" data-help="bri" title="What does this do?">?</button></span><span id="briVal">0</span></div>
         <input type="range" id="briSlider" min="-100" max="100" value="0" oninput="briVal.textContent=this.value; render()">
-        <div class="row"><span>Contrast</span><span id="conVal">0</span></div>
+        <div class="row"><span>Contrast<button class="qm" data-help="con" title="What does this do?">?</button></span><span id="conVal">0</span></div>
         <input type="range" id="conSlider" min="-100" max="100" value="0" oninput="conVal.textContent=this.value; render()">
       </div>
     </div>
 
     <div>
-      <div class="section-title">4. Colour palette</div>
+      <div class="section-title">4. Colour palette<button class="qm" data-help="palette" title="What does this do?">?</button></div>
       <div class="control-group">
         <select id="paletteSelect" onchange="render()">
           <option value="rgb">Full colour (dithers: black &amp; white)</option>
@@ -152,7 +174,7 @@
     </div>
 
     <div>
-      <div class="section-title">5. Add effect (64)</div>
+      <div class="section-title">5. Add effect (64)<button class="qm" data-help="pick" title="What does the picked effect do?">?</button></div>
       <div class="control-group">
         <select id="effectPicker">
           <optgroup label="Error Diffusion (15)">
@@ -241,7 +263,7 @@
 
   <div class="sidebar right">
     <div class="row">
-      <div class="section-title" style="margin:0">Active Effect Stack</div>
+      <div class="section-title" style="margin:0">Active Effect Stack<button class="qm" data-help="stack" title="How does the stack work?">?</button></div>
       <button class="mini-btn" onclick="stack=[]; renderStackUI(); render()">Clear</button>
     </div>
     <div id="stackContainer" style="display:flex; flex-direction:column; gap:8px;"></div>
@@ -255,7 +277,7 @@
 
 <div id="asciiPreview">
   <div class="row">
-    <strong>ASCII text</strong>
+    <strong>ASCII text<button class="qm" data-help="ascii" title="What does this do?">?</button></strong>
     <div style="display:flex; gap:8px;">
       <select id="asciiCharset" onchange="generateASCII()">
         <option value=" .:-=+*#%@">Standard ASCII</option>
@@ -270,6 +292,11 @@
   </div>
   <pre id="asciiText"></pre>
 </div>
+
+<dialog id="help">
+  <div class="hd"><b id="helpTitle"></b><button id="helpClose" title="Close (Esc)">✕</button></div>
+  <div class="bd"><div id="helpText"></div><div id="helpEx"></div></div>
+</dialog>
 
 <script src="dither-lab.js?v=1"></script>
 <script>
@@ -338,14 +365,14 @@ function renderStackUI() {
     div.innerHTML = `
       <div class="stack-header">
         <input type="checkbox" ${fx.enabled?'checked':''} onchange="stack[${i}].enabled=this.checked; render()">
-        <span class="stack-name">${getEffectLabel(fx.type)}</span>
+        <span class="stack-name">${getEffectLabel(fx.type)}</span><button class="qm" data-help="fx:${i}" title="What does this effect do?">?</button>
         <button class="mini-btn" onclick="moveEffect(${i},-1)">↑</button>
         <button class="mini-btn" onclick="moveEffect(${i},1)">↓</button>
         <button class="mini-btn" onclick="stack.splice(${i},1); renderStackUI(); render()">✕</button>
       </div>
-      <div class="row"><span>Intensity</span><span>${fx.strength}%</span></div>
+      <div class="row"><span>Intensity<button class="qm" data-help="fxs:${i}" title="What does this do?">?</button></span><span>${fx.strength}%</span></div>
       <input type="range" min="1" max="100" value="${fx.strength}" oninput="stack[${i}].strength=+this.value; this.previousElementSibling.lastChild.textContent=this.value+'%'; render()">
-      <div class="row"><span>Scale / Param</span><span>${fx.param}</span></div>
+      <div class="row"><span>Scale<button class="qm" data-help="fxp:${i}" title="What does this do?">?</button></span><span>${fx.param}</span></div>
       <input type="range" min="1" max="24" value="${fx.param}" oninput="stack[${i}].param=+this.value; this.previousElementSibling.lastChild.textContent=this.value; render()">
     `;
     c.appendChild(div);
@@ -865,6 +892,293 @@ function downloadASCII() {
   const a = document.createElement('a'); a.download = 'dither-lab-ascii.txt';
   a.href = URL.createObjectURL(new Blob([document.getElementById('asciiText').textContent], { type: 'text/plain' })); a.click();
 }
+
+// ---- Help: a "?" by every section and setting. Each opens plain words and, where a picture says it better,
+// your own picture made again by the real code with only that one thing changed.
+
+// What each effect does, and what Intensity and Scale do for it (null: that slider does nothing for it).
+const ED_I = 'How much of each pixel\'s rounding error is passed on. 100% is the true dither; lower gives flatter areas and bands of one colour.';
+const ORD_I = 'How hard the pattern pushes the tones. Lower snaps more of the picture to flat colours.';
+const PAT = (look) => [look, 'Dot size: lower makes every dot smaller.', 'Cell size: how far apart the dots are, in grid pixels.'];
+const LINES = (look) => [look, 'Line thickness: lower makes every line thinner.', 'Line spacing, in grid pixels.'];
+const FX_INFO = {
+  ed_floyd: ['The standard dither: tones become a fine, even scatter of the palette colours.', ED_I, null],
+  ed_atkinson: ['The old Mac look. Passes on only part of each error, so lights and darks go clean and the contrast goes up.', ED_I, null],
+  ed_jjn: ['Spreads each error over three rows: smoother tones and a softer grain than Floyd-Steinberg.', ED_I, null],
+  ed_stucki: ['Like Jarvis-Judice-Ninke (three rows) but a little sharper.', ED_I, null],
+  ed_burkes: ['A two-row Stucki: clean, a little coarser.', ED_I, null],
+  ed_sierra: ['Three rows, close to Jarvis-Judice-Ninke: smooth tones.', ED_I, null],
+  ed_sierra2: ['Two-row Sierra: a little sharper than full Sierra.', ED_I, null],
+  ed_sierralite: ['The smallest spread: a coarse, grainy dither.', ED_I, null],
+  ed_falsefloyd: ['A cut-down Floyd-Steinberg: shows more lines and repeating patterns.', ED_I, null],
+  ed_shiaufan1: ['Passes the error mostly sideways, which avoids Floyd-Steinberg\'s worm-like patterns.', ED_I, null],
+  ed_shiaufan2: ['A wider Shiau-Fan: even smoother in flat areas.', ED_I, null],
+  ed_fan: ['A Floyd-Steinberg variant with a wider reach.', ED_I, null],
+  ed_stevenson: ['Spreads the error two pixels apart over four rows: an even, organic grain.', ED_I, null],
+  ed_serpentine: ['Floyd-Steinberg that runs left to right, then right to left on the next row, which stops diagonal streaks.', ED_I, null],
+  ed_random_ed: ['Floyd-Steinberg with a little randomness, which breaks up repeating patterns. Slightly different every time.', ED_I, null],
+  ord_bayer2: ['Ordered dither on a 2 × 2 grid: a bold, coarse checker pattern with only 5 tones.', ORD_I, null],
+  ord_bayer4: ['Ordered dither on a 4 × 4 grid: the classic cross-hatched retro computer look.', ORD_I, null],
+  ord_bayer8: ['Ordered dither on an 8 × 8 grid: more tones, a finer cross-hatch.', ORD_I, null],
+  ord_bayer16: ['Ordered dither on a 16 × 16 grid: the most tones of the Bayer patterns.', ORD_I, null],
+  ord_bluenoise: ['An even, random-looking pattern with no grid and no worms.', ORD_I, null],
+  pat_halftone: PAT('A round dot in each cell, bigger where the picture is lighter, in the palette colours, on black. A look only: for real print dots, use Print screen.'),
+  pat_cmyk: PAT('Cyan, magenta and yellow dots side by side on white, like a magnified comic. A look only: it is not colour separations.'),
+  pat_diamond: PAT('Like Dot pattern but with diamonds, bigger where lighter, on black. A look only.'),
+  pat_lines: LINES('Black horizontal lines on white, thicker where the picture is darker.'),
+  pat_diag: LINES('Black diagonal lines on white, thicker where darker, like an engraving.'),
+  pat_concentric: LINES('Black rings round the middle of the picture, thicker where darker.'),
+  pat_crosshatch: ['Pen hatching in black on white: one set of diagonal lines in the mid-tones, a second set across them in the darks, flat lines in the deepest shadows.', null, 'Line spacing, in grid pixels.'],
+  pat_woodcut: LINES('Wavy black lines on white that bend with the tone, like a woodcut print.'),
+  pat_stipple: ['Random black specks on white, more where the picture is darker: a hand-stippled look. Slightly different every time.', 'How many specks: lower gives fewer.', 'Cell size: the area each group of specks fills, in grid pixels.'],
+  gl_pixelsort: ['Sorts runs of bright pixels by brightness along each row: streaks of smeared light.', 'How bright a pixel must be to be sorted. Higher sorts more of the picture, so the streaks get longer.', null],
+  gl_pixelsort_v: ['Pixel Sort down each column instead of along each row: light runs down like drips.', 'How bright a pixel must be to be sorted. Higher gives longer streaks.', null],
+  gl_crt: ['An old TV screen: dark scan lines and a red, green and blue stripe on every pixel.', 'How dark the scan lines are.', 'How far apart the scan lines are.'],
+  gl_barrel: ['Bulges the picture out like a curved TV screen. The corners go black.', 'How much it bulges.', null],
+  gl_interlace: ['Moves every other row left and the rows between right, like a TV picture caught between two frames.', 'How far the rows move (together with Scale).', 'How far the rows move (together with Intensity).'],
+  gl_chroma: ['Pulls the red and blue apart sideways, so edges get colour fringes.', 'How far apart (together with Scale).', 'How far apart (together with Intensity).'],
+  gl_rgbdelay: ['Pulls the red and blue apart up and down, so edges get colour fringes.', 'How far apart (together with Scale).', 'How far apart (together with Intensity).'],
+  gl_wave: ['Bends the picture in sideways waves.', 'How far the waves bend.', 'How long each wave is.'],
+  gl_vhs: ['A worn video tape: random rows jump sideways, with noise over the picture. Different every time.', 'How many rows jump, and how much noise.', 'How far the rows jump.'],
+  gl_slice: ['Shifts bands of rows sideways, like corrupted data.', 'How far the bands move.', 'How tall the bands are.'],
+  gl_blocks: ['Moves random square blocks to the wrong place, like broken video. Different every time.', 'How many blocks move.', 'Block size.'],
+  gl_melt: ['Pixels run downwards in drips.', 'How long the drips are (together with Scale).', 'How long the drips are (together with Intensity).'],
+  gl_xor: ['Scrambles the colours with a computer XOR: harsh, unpredictable colour shifts.', 'Changes which colours you get (together with Scale).', 'Changes which colours you get (together with Intensity).'],
+  gl_posterize: ['Cuts the picture to a few shades of each colour: flat bands instead of smooth tones.', 'Higher gives fewer shades.', null],
+  gl_solarize: ['Flips the lightest tones to dark, like a photo overexposed in the darkroom.', 'How much of the light end flips.', null],
+  gl_thermal: ['Recolours by brightness like a heat camera: dark blue, red, then yellow to white.', null, null],
+  gl_static: ['Covers the picture in random grey snow. Different every time.', 'How much of the picture is snow.', null],
+  fx_glow: ['A soft glow round the light parts.', 'How strong the glow is.', 'How far the glow spreads, in grid pixels.'],
+  fx_sobel: ['Keeps only the edges, as light lines on black.', 'How bright the edge lines are.', null],
+  fx_emboss: ['A grey relief, as if the picture were pressed into metal.', 'How deep the relief looks.', null],
+  fx_voronoi: ['Breaks the picture into flat crystal-shaped cells. New cells every time.', null, 'Higher gives fewer, bigger cells.'],
+  fx_kaleido: ['Mirrors slices of the picture round the middle, like a kaleidoscope.', null, 'How many slices (at least 4).'],
+  fx_flare: ['A bright lens flare with a streak of light across it.', 'How bright the flare is.', 'How thick the streak is.'],
+  fx_starburst: ['A lens flare with eight rays.', 'How bright the flare is.', 'How thick the rays are.'],
+  fx_aurora: ['A green, purple and pink wash of light over the picture.', 'How strong the colour is.', null],
+  fx_sky: ['A purple, pink and orange sunset wash from top to bottom.', 'How strong the colour is.', null],
+  fx_particles: ['Scatters soft specks of light. Different every time.', 'How bright the specks are.', 'How many specks.'],
+  fx_vignette: ['Darkens the corners and adds film grain.', 'How dark the corners go, and how strong the grain is.', 'How strong the grain is.'],
+  fx_invert: ['Turns the picture into a negative.', null, null],
+  fx_duotone: ['Maps the tones to a gradient from deep blue (darks) to pink (lights).', null, null],
+  fx_pixelate: ['Big square blocks of one colour.', null, 'Block size, in grid pixels.'],
+  ss_ascii: ['Redraws the picture from letters and symbols on black, denser where lighter, in the palette colours.', null, 'Character size.'],
+  ss_braille: ['Redraws the picture from braille dots on black, more dots where lighter.', null, 'Character size.'],
+  ss_shapes: ['Squares on black, bigger where the picture is lighter, in the palette colours.', 'Square size: lower makes every square smaller.', 'Cell size, in grid pixels.'],
+  ss_triangles: ['Triangles on black, bigger where the picture is lighter, in the palette colours.', 'Triangle size: lower makes every triangle smaller.', 'Cell size, in grid pixels.'],
+};
+const SOFT = ['fx_glow', 'fx_flare', 'fx_starburst', 'fx_aurora', 'fx_sky', 'fx_particles', 'fx_vignette', 'fx_emboss'];
+const SOFT_NOTE = 'For print, this adds soft tones. Put a dither after it, or use a Print screen, if the job needs solid ink.';
+const usesPalette = (t) => /^(ed_|ord_|ss_)/.test(t) || t === 'pat_halftone' || t === 'pat_diamond';
+
+const NO_SCREEN = 'Your print screen is off, so these show it with <b>Halftone dots, one colour</b>.';
+const screenOn = (needMono) => { const m = $('screenMode').value; return m === 'none' || (needMono && m === 'cmyk') ? { screenMode: 'mono' } : {}; };
+const screenFrac = () => Math.min(1, 1.5 / printSettings().cm); // a 1.5 cm square of the print
+// Lower / Now / Higher for a number setting.
+function around(now, vals, fmt, set) {
+  return [...new Set([...vals, now])].sort((a, b) => a - b)
+    .map((v) => ({ cap: v === now ? 'Now' : v < now ? 'Lower' : 'Higher', sub: fmt(v), val: v, set: set(v) }));
+}
+// One picture per choice of a select.
+const choices = (id, list, extra = {}) => list.map(([v, cap]) => ({ cap, now: $(id).value === String(v), set: { ...extra, [id]: v } }));
+
+const HELP = {
+  start: { title: 'How to use SC Dither Lab', text: [
+    'Turns a picture into dots, pixels, lines or a retro effect, and saves it at the size it will be printed.',
+    '<b>1. Load a picture</b> with Upload Image, or try one of the samples.',
+    '<b>2. Set the Print size</b>: how wide it prints, in cm. The saved file is made at that size.',
+    '<b>3. Add effects</b> from Add effect. They stack up on the right and run from top to bottom. Untick one to compare without it.',
+    '<b>4. Pick a Print screen</b> if the job goes to film or screen: halftone dots for one colour, or CMYK for four films. For DTF, leave it on None.',
+    '<b>5. Check it at 100%</b>: click the picture to see that spot at print size. Then save.',
+    'Every section and setting has a <b>?</b> like this one. Most show what it does on your picture, with only that one thing changed.',
+  ] },
+  save: { title: 'Saving', text: [
+    '<b>Save PNG</b> saves the result at the print size: the Print width at the File resolution. The size is stored in the file, so Photoshop and the RIP open it at the right size in cm. Don\'t resize it there: the dots and pixels are made for that size. For another size, change it here and save again.',
+    '<b>Save SVG</b> saves vectors. With a print screen on, every dot is a circle (or every line a stripe) at its real place and angle. With no screen, it traces every dark pixel of the result as one black shape: right for black and white art, but it drops colours and light tones.',
+    '<b>Save 4 films</b> shows when the Print screen is CMYK. It saves one black-on-white PNG for each ink (cyan, magenta, yellow and black), each with its dots at its own angle, ready to print as films.',
+    '<b>ASCII .TXT</b> turns the picture into lines of characters you can copy as text. It is for fun, not for printing.',
+    'The file names carry the size, for example <i>dither-lab-28cm-300dpi.png</i>.',
+  ] },
+  size: { title: 'Print size', text: [
+    'How big the design prints, how many pixels the saved file has, and how many pixels the effects work on. Each setting has its own <b>?</b>.',
+    'The line under the slider gives the size of the saved file and how wide each pixel of the effect prints. A pixel wider than about 0.3 mm shows as a square to the eye: that is fine if you want the pixel look.',
+  ] },
+  printCm: { title: 'Print width', text: [
+    'How wide the design prints on the garment, in centimetres. The height follows the shape of the picture.',
+    'The saved PNG and SVG are made at exactly this size. For another size, change it here and save again rather than resizing the file later.',
+    'With a print screen on, the dots stay the same real size at any width: a bigger print gets more dots, not bigger ones. With no screen, a bigger print makes every pixel of the effect bigger.',
+  ] },
+  dpi: { title: 'File resolution', text: [
+    'How many pixels the saved file has for each inch of print. More pixels give cleaner dot edges and a bigger file.',
+    '<b>300 dpi</b> is right for DTF and most printing. <b>600 dpi</b> is for films for screen printing, where the dot edges matter most. <b>150 dpi</b> makes a quick, small file.',
+    'With no print screen it only changes the file size: the pixels of the effect are made bigger with hard edges either way.',
+  ], ex: () => ({ show: 'close', frac: screenFrac(), note: $('screenMode').value === 'none' ? 'With no print screen the resolution only changes the file size, so these show it with <b>Halftone dots, one colour</b>, where it matters.' : '',
+    variants: choices('dpi', [[150, '150 dpi'], [300, '300 dpi'], [600, '600 dpi']], screenOn()) }) },
+  res: { title: 'Pixel grid', text: [
+    'How many pixels across the effects work on. The picture is shrunk to this many pixels first, then every effect runs on those pixels.',
+    '<b>Fewer</b> gives big, chunky pixels and a bold retro look. <b>More</b> keeps fine detail. The line under the slider says how wide each pixel prints.',
+    'It can\'t go above the picture\'s own width: a 1000 px photo stays at 1000 px however far you slide it.',
+    'With a print screen on, it changes the picture under the dots, not the dots themselves.',
+  ], ex: () => ({ show: 'close', frac: 0.2, variants: around(+$('resSlider').value, [320, 1920], (v) => Math.min(v, sourceImg.width) + ' px across', (v) => ({ resSlider: v })) }) },
+  screen: { title: 'Print screen', text: [
+    'How the result is turned into ink.',
+    '<b>None</b> prints the pixels as they are. Right for DTF, where the printer handles colours and tones itself, and for effects that already make solid dots or lines.',
+    '<b>Halftone dots, one colour</b> turns every tone into solid black dots: bigger dots where it is darker. Use it for a one-colour screen print or a film. It goes by how dark each part is, not by its colour.',
+    '<b>CMYK separations</b> splits the colours into cyan, magenta, yellow and black, each as dots at its own angle, for four-colour process printing. <b>Save 4 films</b> then gives one film per ink. The picture shows the four inks printed on white.',
+    'Dots only show properly at 100%. The whole view shrinks them, so you see the tone instead.',
+  ], ex: () => ({ show: 'close', frac: screenFrac(), variants: choices('screenMode', [['none', 'None'], ['mono', 'Halftone, one colour'], ['cmyk', 'CMYK']]) }) },
+  lpi: { title: 'Dots', text: [
+    'How many rows of dots fit in an inch of print (lines per inch). The line above the buttons says how far apart they are.',
+    '<b>Coarse (25)</b> holds best on rough fabric, and the dots show as part of the look. <b>Standard (35)</b> suits most screen printing. <b>Fine (45)</b> gives smoother tones. <b>Extra fine (55)</b> is smoothest, but the smallest dots may not hold on the screen or the shirt: test it first.',
+    'The dots are sized in real units, so the same setting gives the same dots at any print width.',
+  ], ex: () => ({ show: 'close', frac: screenFrac(), note: $('screenMode').value === 'none' ? NO_SCREEN : '',
+    variants: around(+$('lpi').value, [25, 55], (v) => v + ' per inch', (v) => ({ ...screenOn(), lpi: v })) }) },
+  angle: { title: 'Screen angle', text: [
+    'Which way the rows of dots run. It changes how the pattern looks, not how much ink prints.',
+    '<b>22.5°</b> is the usual choice: the rows don\'t line up with the weave of the shirt or with straight edges in the art. <b>45°</b> is the least visible to the eye. <b>0°</b> lines the dots up square, which can show as a grid.',
+    'With CMYK the four inks have fixed angles (cyan 15°, magenta 75°, yellow 0°, black 45°), so their dots don\'t clash into a pattern (moiré).',
+  ], ex: () => ({ show: 'close', frac: screenFrac(), note: $('screenMode').value === 'none' ? NO_SCREEN : '',
+    variants: around(+$('angle').value, [0, 45], (v) => v + '°', (v) => ({ ...screenOn(true), angle: v })) }) },
+  shape: { title: 'Dot shape', text: [
+    '<b>Round</b> dots suit most art and hold well.',
+    '<b>Lines</b> swap the dots for straight stripes that get thicker where it is darker. A cleaner, engraved look on smooth fades, but the thinnest stripes in the light areas are easier to lose.',
+  ], ex: () => ({ show: 'close', frac: screenFrac(), note: $('screenMode').value === 'none' ? NO_SCREEN : '',
+    variants: choices('shape', [['round', 'Round'], ['line', 'Lines']], screenOn()) }) },
+  view: { title: 'Looking round the picture', text: [
+    'The middle shows the whole picture, shrunk to fit the window.',
+    'Tick <b>Show at print size (100%)</b>, or click the picture, to see it at print size: one pixel of the saved file for each pixel of your screen. It is the only view where halftone dots show as they will print.',
+    'At 100%, click the picture to move to that spot. Untick the box to see the whole picture again.',
+    'The spot you click is also where the close-ups in these help pictures come from.',
+  ] },
+  adjust: { title: 'Adjust', text: [
+    'Changes the picture before any effect runs. Each slider has its own <b>?</b>.',
+    'Dithers and halftones put dots in the mid-tones, so a flat, grey photo gives a muddy result. A little more contrast usually gives cleaner dots.',
+  ] },
+  bri: { title: 'Brightness', text: [
+    'Makes the whole picture lighter (right) or darker (left) before the effects run. Lighter means fewer and smaller dots, darker more. 0 leaves it as it is.',
+  ], ex: () => ({ show: 'whole', variants: around(+$('briSlider').value, [-50, 50].map((d) => clamp100(+$('briSlider').value + d)), String, (v) => ({ briSlider: v })) }) },
+  con: { title: 'Contrast', text: [
+    'Right pushes the lights lighter and the darks darker; left flattens everything towards grey. 0 leaves it as it is.',
+    'More contrast gives bolder, cleaner dots and fewer stray specks in flat areas. Too much loses the detail in the lightest and darkest parts.',
+  ], ex: () => ({ show: 'whole', variants: around(+$('conSlider').value, [-50, 50].map((d) => clamp100(+$('conSlider').value + d)), String, (v) => ({ conSlider: v })) }) },
+  palette: { title: 'Colour palette', text: [
+    'The colours the dithers and patterns may use. Each pixel becomes the nearest palette colour, and the dither mixes them to fake the tones in between.',
+    '<b>Full colour</b> keeps the picture\'s colours. The dithers (Error diffusion and Ordered) need a short list of colours to work with, so with Full colour they dither to black and white.',
+    '<b>1-Bit Black &amp; White</b> is the one for a one-colour print. The others are retro looks: Game Boy greens, CGA, an amber or green screen, and more.',
+    'It only changes the effects that pick colours: the dithers, Dot pattern, Diamond dots and the Characters &amp; shapes group. Glitch and FX effects ignore it.',
+    'The palette is a look: for a screen print, every colour in it is one more screen.',
+  ], ex: () => ({ show: 'whole', note: stack.some((f) => f.enabled && usesPalette(f.type)) ? '' : 'None of the effects in your stack use the palette right now, so these all look the same. Add a dither to see it work.',
+    variants: choices('paletteSelect', [...$('paletteSelect').options].map((o) => [o.value, o.textContent.replace(/ \(.*/, '')])) }) },
+  stack: { title: 'Effect stack', text: [
+    'The effects on your picture. They run from top to bottom: each one works on the result of the one above.',
+    'The <b>tick box</b> turns an effect off without losing its settings, so you can compare. <b>↑ ↓</b> move it up or down: the order changes the look (a glow after a dither softens the dots again). <b>✕</b> removes it, <b>Clear</b> removes them all.',
+    '<b>Intensity</b> and <b>Scale</b> do different things for each effect. The <b>?</b> on each effect, and on its sliders, says what they do for that one.',
+    'For print: when the last effect is a dither or a pattern, the result is solid colours with hard edges. A glow, flare or film grain after it puts soft tones back.',
+  ] },
+  ascii: { title: 'ASCII text', text: [
+    'Turns the picture into lines of characters, about 100 across: denser characters for the lighter parts.',
+    'Pick a set of characters, then <b>Download .TXT</b>. It is for fun and for posting as text, not a print file.',
+    'Most fonts are taller than they are wide, so the text version looks squashed or stretched depending on the font.',
+  ] },
+};
+const clamp100 = (v) => Math.max(-100, Math.min(100, v));
+
+// Help for an effect: the picked one in Add effect, or one in the stack (and its two sliders).
+function effectHelp(key) {
+  const [part, i] = key.split(':'), fx = part === 'pick' ? null : stack[+i];
+  const type = fx ? fx.type : $('effectPicker').value, name = getEffectLabel(type), [what, inten, scale] = FX_INFO[type];
+  const soft = SOFT.includes(type) ? [SOFT_NOTE] : [];
+  const sliders = [`<b>Intensity:</b> ${inten || 'does nothing for this effect.'}`, `<b>Scale:</b> ${scale || 'does nothing for this effect.'}`];
+  if (part === 'pick') return { title: 'Add effect', text: [
+    'Pick an effect, then press <b>+ Add to Stack</b>. It goes to the bottom of the stack on the right, at 80% intensity, and runs after the effects above it.',
+    '<b>Error diffusion</b>: dithers that turn tones into scattered pixels, the classic one-bit look. <b>Ordered, halftone &amp; pattern</b>: dithers on a regular grid, dots, lines and engraving. <b>Glitch &amp; CRT</b>: broken TV and data looks. <b>Special FX &amp; optical</b>: glows, edges and colour maps. <b>Characters &amp; shapes</b>: the picture redrawn from letters or shapes.',
+    'The ones marked <i>look only</i> imitate print dots on screen. For real print dots, use <b>Print screen</b>.',
+    `<b>Picked now: ${name}.</b> ${what}`, ...sliders, ...soft,
+  ], ex: () => ({ show: 'both', frac: 0.2, variants: [{ cap: 'Your stack now' },
+    { cap: 'With ' + name + ' added', stack: (s) => [...s, { id: 0, type, enabled: true, strength: 80, param: 6 }] }] }) };
+  if (part === 'fx') return { title: name, text: [what, ...sliders, ...soft], ex: () => ({ show: 'both', frac: 0.2,
+    variants: [{ cap: 'Off', now: !fx.enabled, stack: (s) => (s[i].enabled = false, s) }, { cap: 'On', now: fx.enabled, stack: (s) => (s[i].enabled = true, s) }] }) };
+  const intensity = part === 'fxs', says = intensity ? inten : scale, now = intensity ? fx.strength : fx.param;
+  return { title: `${name}: ${intensity ? 'Intensity' : 'Scale'}`, text: [says || `Does nothing for ${name}.` + (intensity ? (scale ? ' Try Scale.' : '') : (inten ? ' Try Intensity.' : '')), ...(fx.enabled ? [] : ['This effect is turned off in the stack, so these show it turned on.'])],
+    ex: says && (() => ({ show: 'both', frac: 0.2, variants: around(now, intensity ? [25, 100] : [Math.max(1, Math.round(now / 3)), Math.min(24, now * 2)],
+      (v) => v + (intensity ? '%' : ''), () => ({})).map((v) => ({ ...v, stack: (s) => (s[i].enabled = true, s[i][intensity ? 'strength' : 'param'] = v.val, s) })) })) };
+}
+
+// Run the real page once per variant, copying the result, then put every setting back.
+function saveState() {
+  return { vals: [...document.querySelectorAll('.sidebar input[id], .sidebar select[id]')].map((e) => [e, e.type === 'checkbox' ? e.checked : e.value]), stack: JSON.stringify(stack) };
+}
+function restoreState(st) {
+  for (const [e, v] of st.vals) e.type === 'checkbox' ? (e.checked = v) : (e.value = v);
+  stack = JSON.parse(st.stack);
+}
+function grab(frac) { // the result as a 360 px wide picture: all of it, or a square (frac of the width) round the clicked spot
+  const src = printCanvas || gridCanvas, W = src.width, H = src.height, c = document.createElement('canvas'), g = c.getContext('2d');
+  let sx = 0, sy = 0, sw = W, sh = H;
+  if (frac) {
+    sw = sh = Math.max(4, Math.min(W, H, Math.round(W * frac)));
+    sx = Math.round(Math.min(W - sw, Math.max(0, focus[0] * W - sw / 2))); sy = Math.round(Math.min(H - sh, Math.max(0, focus[1] * H - sh / 2)));
+  }
+  c.width = 360; c.height = Math.round(360 * sh / sw);
+  g.imageSmoothingEnabled = sw > c.width; g.imageSmoothingQuality = 'high';
+  g.drawImage(src, sx, sy, sw, sh, 0, 0, c.width, c.height);
+  c.className = frac && sw <= c.width ? '' : 'whole'; // zoomed in: show the real pixels
+  c.box = [sx / W, sy / H, sw / W, sh / H];
+  return c;
+}
+// shortcut: runs on the page, so CMYK at 600 dpi takes a few seconds per picture; move to a worker if that drags
+function runExamples(ex) {
+  flush();
+  const st = saveState(), shots = [];
+  for (const v of ex.variants) {
+    for (const [id, val] of Object.entries(v.set || {})) $(id).value = val;
+    if (v.stack) stack = v.stack(JSON.parse(st.stack));
+    renderNow();
+    shots.push({ ...v, whole: ex.show !== 'close' && grab(0), close: ex.show !== 'whole' && grab(ex.frac) });
+    restoreState(st);
+  }
+  renderNow();
+  return shots;
+}
+
+const helpFor = (key) => (/^(pick|fxs?|fxp)(:|$)/.test(key) ? effectHelp(key) : HELP[key]);
+function openHelp(key) {
+  const h = helpFor(key);
+  $('helpTitle').textContent = h.title;
+  $('helpText').innerHTML = h.text.map((p) => `<p>${p}</p>`).join('');
+  $('helpEx').innerHTML = '';
+  $('help').showModal();
+  if (!h.ex) return;
+  if (!sourceImg) return ($('helpEx').innerHTML = '<p><small>Load a picture to see this on it.</small></p>');
+  const ex = h.ex(), box = $('helpEx');
+  box.innerHTML = `<h4>On your picture</h4>${ex.note ? `<p><small>${ex.note}</small></p>` : ''}<p class="wait"><small>Making examples on your picture…</small></p>`;
+  setTimeout(() => { // let the pop-up paint first
+    if (!$('help').open) return;
+    const shots = runExamples(ex);
+    box.querySelector('.wait').remove();
+    if (ex.show !== 'whole') { // where the close-ups come from
+      const m = grab(0), g = m.getContext('2d'), [x, y, w, hh] = shots[0].close.box;
+      g.strokeStyle = '#ffd21f'; g.lineWidth = 6; g.strokeRect(x * m.width, y * m.height, w * m.width, hh * m.height);
+      const where = document.createElement('div'); where.className = 'where'; where.append(m);
+      where.insertAdjacentHTML('beforeend', '<span>The close-ups show the yellow square. Click the picture somewhere else to look at another spot.</span>');
+      box.append(where);
+    }
+    for (const part of ex.show === 'both' ? ['whole', 'close'] : [ex.show]) {
+      if (ex.show === 'both') box.insertAdjacentHTML('beforeend', `<h4>${part === 'whole' ? 'Whole picture' : 'Close-up'}</h4>`);
+      const row = document.createElement('div'); row.className = ex.show === 'both' && part === 'whole' ? 'ex small' : 'ex';
+      for (const s of shots) {
+        const f = document.createElement('figure'), now = s.now ?? s.cap === 'Now';
+        f.append(s[part]);
+        f.insertAdjacentHTML('beforeend', `<figcaption class="${now ? 'now' : ''}">${s.cap}${s.sub ? `<small>${s.sub}</small>` : ''}${now && s.cap !== 'Now' ? '<small>(now)</small>' : ''}</figcaption>`);
+        row.append(f);
+      }
+      box.append(row);
+    }
+  }, 30);
+}
+document.addEventListener('click', (e) => { const b = e.target.closest('.qm'); if (b) { e.preventDefault(); openHelp(b.dataset.help); } });
+$('helpClose').onclick = () => $('help').close();
+$('help').onclick = (e) => { if (e.target === $('help')) $('help').close(); }; // click outside closes
 
 renderStackUI();
 loadSample('sphere');
