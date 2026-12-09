@@ -97,6 +97,8 @@ export const AUDIT_ACTION = {
   SIZES_ENTERED: "sizes_entered",
   // Quote lines added after conversion, put on the order by an order edit
   QUOTE_LINES_ADDED_TO_ORDER: "quote_lines_added_to_order",
+  // Artwork vectorization fee put on a placed order (job panel button)
+  VECTORIZATION_FEE_ADDED: "vectorization_fee_added",
   // Dispatch
   PACKING_CHECK_COMPLETED: "packing_check_completed",
   DESIGN_CREATED: "design_created",
