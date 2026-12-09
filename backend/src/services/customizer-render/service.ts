@@ -862,6 +862,8 @@ export const renderMockupAsset = async (payload: RenderRequestPayload) => {
         blend: "over",
       },
     ])
+    // JPEG has no alpha: a see-through garment (the generic back photo) came out on black.
+    .flatten({ background: "#f3f4f6" })
     .jpeg({ quality: 82 })
     .toBuffer()
 
