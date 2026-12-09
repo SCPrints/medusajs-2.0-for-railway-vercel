@@ -7,6 +7,7 @@ import { withWidgetBoundary } from "../../../components/widget-error-boundary"
 import { HelpTooltip } from "../../../components/reports/help-tooltip"
 import { SIDE_LABELS } from "../../../../lib/print-profile"
 import { computeSidePlacements, formatPlacement, measuresInMm } from "../../../../lib/print-placement"
+import { designTextLayers, googleFontUrl, isGoogleFont } from "../../../../lib/design-text-layers"
 
 /**
  * Per-order widget that surfaces — for every line item carrying
@@ -267,8 +268,18 @@ const OrderCustomizerPrintDetailsWidget = ({
       0
     )
     const variantCount = groupItems.length
-    return { key, groupItems, design, sideSummaries, totalQty, productTitle, variantCount }
+    const textLayers = designTextLayers(design)
+    return { key, groupItems, design, sideSummaries, totalQty, productTitle, variantCount, textLayers }
   })
+
+  // Load the Google fonts the typed text uses, so each sample shows in its real font.
+  const googleFamilies = [
+    ...new Set(
+      designEntries.flatMap((e) =>
+        e.textLayers.map((t) => t.fontFamily).filter((f): f is string => !!f && isGoogleFont(f))
+      )
+    ),
+  ]
 
   return (
     <Container className="p-0 border-t border-ui-border-base">
@@ -286,7 +297,7 @@ const OrderCustomizerPrintDetailsWidget = ({
             <HelpTooltip
               text={{
                 title: "Print sizes & type",
-                body: "At-a-glance print position, size, and decoration type (Print or Embroidery) per designed line. Expand for the artwork's size and position in mm and the per-unit garment-vs-print cost split.",
+                body: "At-a-glance print position, size, and decoration type (Print or Embroidery) per designed line, plus any text the customer typed, with its font so it can be re-set cleanly. Expand for the artwork's size and position in mm and the per-unit garment-vs-print cost split.",
                 bullets: [
                   "Sizes come from the customer's choice in the customizer (A6 / A4 / A3 / Oversize); embroidery shows stitched dimensions.",
                   "Type is the decoration method per side — Print (DTF) or Embroidery.",
@@ -305,42 +316,100 @@ const OrderCustomizerPrintDetailsWidget = ({
       {/* Always-visible compact summary — one row per designed line so staff
           can read the print size + type without expanding. */}
       <div className="px-6 pb-4 flex flex-col gap-y-2.5">
+        {googleFamilies.length > 0 ? (
+          <link
+            rel="stylesheet"
+            href={`https://fonts.googleapis.com/css2?${googleFamilies
+              .map((f) => `family=${f.trim().replace(/\s+/g, "+")}`)
+              .join("&")}&display=swap`}
+          />
+        ) : null}
         {designEntries.map((e) => (
-          <div
-            key={e.key}
-            className="flex flex-wrap items-center gap-x-2 gap-y-1.5"
-          >
-            <Text size="small" weight="plus" className="mr-1">
-              {e.productTitle}
-            </Text>
-            {e.sideSummaries.length === 0 ? (
-              <Text size="xsmall" className="text-ui-fg-muted">
-                No decorated sides on record
+          <div key={e.key} className="flex flex-col gap-y-1.5">
+            <div className="flex flex-wrap items-center gap-x-2 gap-y-1.5">
+              <Text size="small" weight="plus" className="mr-1">
+                {e.productTitle}
               </Text>
-            ) : (
-              e.sideSummaries.map((row) => (
-                <span
-                  key={row.side}
-                  className="inline-flex items-center gap-1.5 rounded-full border border-ui-border-base bg-ui-bg-subtle px-2.5 py-0.5 text-xsmall"
-                >
-                  <span className="font-medium text-ui-fg-base">
-                    {SIDE_LABELS[row.side] ?? row.side}
-                  </span>
-                  <span className="text-ui-fg-muted">·</span>
-                  <span className="text-ui-fg-subtle">{sizeChipFor(row)}</span>
-                  <span className="text-ui-fg-muted">·</span>
+              {e.sideSummaries.length === 0 ? (
+                <Text size="xsmall" className="text-ui-fg-muted">
+                  No decorated sides on record
+                </Text>
+              ) : (
+                e.sideSummaries.map((row) => (
                   <span
-                    className={
-                      row.method === "embroidery"
-                        ? "text-purple-500"
-                        : "text-ui-fg-interactive"
-                    }
+                    key={row.side}
+                    className="inline-flex items-center gap-1.5 rounded-full border border-ui-border-base bg-ui-bg-subtle px-2.5 py-0.5 text-xsmall"
                   >
-                    {METHOD_LABELS[row.method] ?? row.method}
+                    <span className="font-medium text-ui-fg-base">
+                      {SIDE_LABELS[row.side] ?? row.side}
+                    </span>
+                    <span className="text-ui-fg-muted">·</span>
+                    <span className="text-ui-fg-subtle">{sizeChipFor(row)}</span>
+                    <span className="text-ui-fg-muted">·</span>
+                    <span
+                      className={
+                        row.method === "embroidery"
+                          ? "text-purple-500"
+                          : "text-ui-fg-interactive"
+                      }
+                    >
+                      {METHOD_LABELS[row.method] ?? row.method}
+                    </span>
                   </span>
+                ))
+              )}
+            </div>
+            {e.textLayers.map((t, i) => (
+              <div
+                key={i}
+                className="flex flex-wrap items-center gap-x-2 gap-y-1 rounded-md border border-ui-border-base bg-ui-bg-base px-2.5 py-1.5 text-xsmall"
+              >
+                <span className="text-ui-fg-subtle">
+                  Typed text · {SIDE_LABELS[t.side] ?? t.side}
                 </span>
-              ))
-            )}
+                <span
+                  className="text-base text-ui-fg-base"
+                  style={{
+                    fontFamily: t.fontFamily ? `"${t.fontFamily}"` : undefined,
+                    fontWeight: t.bold ? 700 : 400,
+                    fontStyle: t.italic ? "italic" : "normal",
+                  }}
+                >
+                  {t.text}
+                </span>
+                <span className="text-ui-fg-muted">·</span>
+                <span className="font-medium text-ui-fg-base">
+                  {t.fontFamily ?? "Font not recorded"}
+                  {t.bold ? " Bold" : ""}
+                  {t.italic ? " Italic" : ""}
+                </span>
+                {t.fill ? (
+                  <span className="inline-flex items-center gap-1 text-ui-fg-subtle">
+                    <span
+                      className="inline-block h-3 w-3 rounded-sm border border-ui-border-base"
+                      style={{ background: t.fill }}
+                    />
+                    {t.fill}
+                  </span>
+                ) : null}
+                {t.charSpacing ? (
+                  <span className="text-ui-fg-subtle">
+                    letter spacing {t.charSpacing}
+                  </span>
+                ) : null}
+                {t.curved ? <span className="text-ui-fg-subtle">curved</span> : null}
+                {t.fontFamily && isGoogleFont(t.fontFamily) ? (
+                  <a
+                    href={googleFontUrl(t.fontFamily)}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="text-ui-fg-interactive hover:underline"
+                  >
+                    Get font ↗
+                  </a>
+                ) : null}
+              </div>
+            ))}
           </div>
         ))}
       </div>
