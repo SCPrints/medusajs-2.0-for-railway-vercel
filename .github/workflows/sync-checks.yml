@@ -26,3 +26,5 @@ jobs:
         run: node scripts/check-supacolour-pricing-sync.mjs
       - name: Print-geometry sync
         run: node scripts/check-print-geometry-sync.mjs
+      - name: Studio fonts on the server
+        run: node scripts/check-studio-fonts-sync.mjs

@@ -60,6 +60,13 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     fonts-urw-base35 \
     && rm -rf /var/lib/apt/lists/*
 WORKDIR /app
+# The Studio's text fonts. Customer text reaches the render service as live SVG
+# text naming its font, and a font fontconfig can't find is silently drawn in
+# DejaVu Sans: order #171's "Pacifico" printed as plain sans. Keep in step with
+# the Studio's font picker (pnpm check-sync checks it).
+COPY fonts/studio/ /usr/share/fonts/truetype/sc-studio/
+COPY fonts/check-studio-fonts.cjs /usr/local/lib/check-studio-fonts.cjs
+RUN fc-cache -f
 # NODE_EXTRA_CA_CERTS in fly.toml points here.
 COPY certs/ ./certs/
 COPY --from=prod-deps /app/.medusa/server/node_modules ./.medusa/server/node_modules
@@ -70,13 +77,15 @@ COPY --from=build /app/.medusa/server ./.medusa/server
 # are no compilers or libvips-dev here), no server file imports through the
 # tsconfig "src" alias (lib/..., utils/...: nothing resolves it here, there is
 # no ts-node or tsconfig-paths), the config loads, sharp loads, and the medusa
-# launcher finds Medusa. Musl (Alpine) builds are skipped: pnpm installs them
-# beside the glibc ones, and Node never loads them on this Debian image.
+# launcher finds Medusa, and sharp draws every Studio font as itself. Musl
+# (Alpine) builds are skipped: pnpm installs them beside the glibc ones, and
+# Node never loads them on this Debian image.
 RUN cd .medusa/server \
     && ! find node_modules -name '*.node' ! -path '*musl*' -exec ldd {} + | grep 'not found' \
     && for d in $(ls src); do ! grep -rqE "require\(\"$d/" src medusa-config.js || { echo "src alias import \"$d/...\": use a relative path"; exit 1; }; done \
     && DATABASE_URL=postgresql://x:x@localhost:5432/x JWT_SECRET=x COOKIE_SECRET=x NODE_PATH=node_modules/.pnpm/node_modules node -e "require('./medusa-config.js')" \
     && node -e "require('sharp')({create:{width:8,height:8,channels:3,background:'#000'}}).png().toBuffer().then(b=>console.log('sharp ok', b.length))" \
+    && node /usr/local/lib/check-studio-fonts.cjs /usr/share/fonts/truetype/sc-studio \
     && node_modules/.bin/medusa --version
 
 EXPOSE 9000
