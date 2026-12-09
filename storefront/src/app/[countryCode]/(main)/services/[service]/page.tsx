@@ -3,6 +3,7 @@ import { notFound } from "next/navigation"
 import Image from "next/image"
 import type { SVGProps } from "react"
 import { buildAbsoluteUrl, SEO } from "@lib/util/seo"
+import { safeJsonLd } from "@lib/util/json-ld"
 import LocalizedClientLink from "@modules/common/components/localized-client-link"
 import MarketingHero from "@modules/common/components/marketing-hero"
 import SectionHeader from "@modules/common/components/section-header"
@@ -18,7 +19,6 @@ const SERVICE_MASCOT = {
 } as const
 
 const SERVICE_PLACEHOLDER_IMAGES_BY_SLUG: Record<string, string[]> = {
-  "digital-transfers": Array(3).fill("/placeholders/services/digital-transfers.svg"),
   "uv-printing": Array(3).fill("/placeholders/services/uv-printing.svg"),
   "uv-dtf": Array(3).fill("/placeholders/services/uv-printing.svg"),
 }
@@ -65,6 +65,21 @@ const SCREEN_PRINTING_GALLERY: ServiceGalleryImage[] = [
   {
     src: "/images/services/screen-printing/hitec-drainage-hivis.png",
     alt: "Bulk stack of hi-vis orange workwear with navy screen-printed Hitec Drainage branding.",
+  },
+]
+
+const DIGITAL_TRANSFERS_GALLERY: ServiceGalleryImage[] = [
+  {
+    src: "/images/services/digital-transfers/kazu-base-back.jpg",
+    alt: "Full-colour DTF print on the back of a navy tee: a round Kazu Base bar badge with a red paper lantern and Kyoto, Japan lettering.",
+  },
+  {
+    src: "/images/services/digital-transfers/hedone-cat-front.jpg",
+    alt: "DTF print across the chest of an ecru oversized tee: the Greek word ἡδονή with a white cat in place of one letter.",
+  },
+  {
+    src: "/images/services/digital-transfers/hedone-cat-back.jpg",
+    alt: "Large full-colour DTF print on the back of an ecru oversized tee: a white cat inside an orange floral circle.",
   },
 ]
 
@@ -223,6 +238,20 @@ export default async function ServiceDetailPage({ params }: Props){const { servi
         </p>
       ) : null}
 
+      {service.explainer ? (
+        <section className="mt-12 grid gap-6 small:grid-cols-2">
+          {service.explainer.map((block) => (
+            <article
+              key={block.heading}
+              className="rounded-xl border border-ui-border-base bg-white p-6 small:p-7"
+            >
+              <h2 className="text-xl font-semibold text-ui-fg-base">{block.heading}</h2>
+              <p className="mt-3 text-sm leading-6 text-ui-fg-subtle">{block.body}</p>
+            </article>
+          ))}
+        </section>
+      ) : null}
+
       <section className="mt-12">
         <SectionHeader
           eyebrow="Service gallery"
@@ -350,7 +379,7 @@ export default async function ServiceDetailPage({ params }: Props){const { servi
             Why choose this method
           </p>
           <h2 className="mt-2 text-2xl font-semibold text-ui-fg-base">
-            Why choose {service.title}?
+            Why choose {service.seoTitle ?? service.title}?
           </h2>
           <ul className="mt-5 space-y-3 text-sm text-ui-fg-subtle">
             {service.bulletPoints.map((point) => (
@@ -428,10 +457,65 @@ export default async function ServiceDetailPage({ params }: Props){const { servi
         </p>
       ) : null}
 
+      {service.faqs ? (
+        <section className="mt-16">
+          <script
+            type="application/ld+json"
+            dangerouslySetInnerHTML={{
+              __html: safeJsonLd({
+                "@context": "https://schema.org",
+                "@type": "FAQPage",
+                mainEntity: service.faqs.map((f) => ({
+                  "@type": "Question",
+                  name: f.q,
+                  acceptedAnswer: { "@type": "Answer", text: f.a },
+                })),
+              }),
+            }}
+          />
+          <SectionHeader
+            eyebrow="Quick answers"
+            title={`${service.seoTitle ?? service.title} FAQ`}
+          />
+          <div className="mt-6 max-w-3xl space-y-3">
+            {service.faqs.map((f) => (
+              <details
+                key={f.q}
+                className="group rounded-xl border border-ui-border-base bg-ui-bg-subtle p-4 transition hover:border-brand"
+              >
+                <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-3 text-sm font-semibold text-ui-fg-base">
+                  <span>{f.q}</span>
+                  <span
+                    aria-hidden
+                    className="shrink-0 text-lg leading-none text-brand transition-transform group-open:rotate-45"
+                  >
+                    +
+                  </span>
+                </summary>
+                <p className="mt-3 text-sm leading-6 text-ui-fg-subtle">
+                  {f.a}
+                  {f.link ? (
+                    <>
+                      {" "}
+                      <LocalizedClientLink
+                        href={f.link.href}
+                        className="font-semibold text-brand! underline underline-offset-4"
+                      >
+                        {f.link.label}
+                      </LocalizedClientLink>
+                    </>
+                  ) : null}
+                </p>
+              </details>
+            ))}
+          </div>
+        </section>
+      ) : null}
+
       <AreasWeServe
         suburbsOnly
         className="mt-16 border-t border-ui-border-base pt-8"
-        heading={`${service.title} across South West Sydney`}
+        heading={`${service.seoTitle ?? service.title} across South West Sydney`}
         intro="We print and embroider from our Villawood studio for businesses, clubs and schools in these suburbs — drop in to check a sample, or order online and collect."
       />
     </div>
@@ -448,6 +532,10 @@ function buildServiceGalleryImages(
 
   if (serviceSlug === "embroidery") {
     return EMBROIDERY_GALLERY
+  }
+
+  if (serviceSlug === "digital-transfers") {
+    return DIGITAL_TRANSFERS_GALLERY
   }
 
   const urls =

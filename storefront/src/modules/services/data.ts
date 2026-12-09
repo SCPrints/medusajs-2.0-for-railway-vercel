@@ -1,3 +1,5 @@
+import { TURNAROUNDS } from "@modules/decoration/lib/rush"
+
 export type ServiceItem = {
   slug: string
   title: string
@@ -13,6 +15,10 @@ export type ServiceItem = {
   bestFor: string
   notIdealFor: string
   typicalTurnaround: string
+  /** Explainer blocks under the intro, each an <h2> (what searchers ask about the method). */
+  explainer?: { heading: string; body: string }[]
+  /** Rendered as an FAQ list plus FAQPage JSON-LD. No prices (content-page rule). */
+  faqs?: { q: string; a: string; link?: { href: string; label: string } }[]
 }
 
 export const services: ServiceItem[] = [
@@ -70,27 +76,77 @@ export const services: ServiceItem[] = [
     // "dtf printing" / "dtf gang sheet builder" are what people type; the
     // retired /dtf-builder page (pos 5-8 for gang-sheet queries) 301s here.
     seoTitle: "DTF Printing",
+    // Transfers are bought in and pressed at Villawood: never say "printed in-house".
     metaDescription:
-      "DTF printing in Sydney — full-colour transfers on almost any fabric, from one tee to a full team kit. DTF gang sheets printed to order. In-house at Villawood, shipped Australia-wide.",
+      "DTF printing in Sydney: full-colour DTF transfers pressed onto tees, hoodies and totes at our Villawood studio. From 1 piece, ready in 3–5 business days, shipped Australia-wide.",
     localIntro:
-      "DTF transfers printed in-house at our Villawood studio in Sydney: full-colour artwork, names and numbers on almost any fabric, from a single tee to a full team kit. We also print DTF gang sheets to order — send your artwork already laid out on a sheet, or let us arrange it — ready for you to press yourself. Collect from the studio or we ship Australia-wide.",
+      "DTF (direct to film) printing from our Villawood studio in Sydney's south-west. Full-colour artwork, photos, names and numbers pressed onto tees, hoodies and totes, from a single shirt to a full team kit. Order online or come in, then collect from the studio or we ship Australia-wide. DTF gang sheets are also printed to order for pressing yourself: send your artwork laid out on a sheet, or ask us to arrange it.",
     shortDescription:
       "Flexible full-colour decoration for short runs, variable data jobs, and fast-turnaround orders.",
     heroDescription:
-      "Digital transfers are ideal when flexibility and speed are priorities. They handle gradients, fine detail, and variable names or numbers without large setup overheads, making them a strong option for short runs and mixed design sets.",
+      "DTF printing puts full-colour artwork on a garment with nothing to set up first. Photos, gradients, fine detail and a different name on every shirt are all fine, and you can order from one piece.",
     bulletPoints: [
-      "Great for full-colour logos, gradients, and detailed artwork",
-      "Fast setup and efficient for urgent or deadline-driven jobs",
-      "Ideal for variable runs like names, numbers, and team kits",
-      "Works across a wide range of fabric types and garment styles",
-      "DTF gang sheets printed to order for pressing your own garments",
+      "Unlimited colours: photos, gradients and fine detail print as designed",
+      "From 1 piece, with no screens or setup to make first",
+      "Every shirt can carry its own name, number or design",
+      "Works on dark and light garments",
+      "3–5 business days as standard, with priority and express options",
     ],
     bestFor:
-      "Short-to-mid runs, variable data jobs, and fast-turnaround projects with detailed full-colour artwork.",
+      "Small and mid-size runs, full-colour or photo artwork, names and numbers, and jobs with a tight deadline.",
     notIdealFor:
-      "Very large repeat runs where traditional screen printing is usually more cost-effective per unit.",
+      "Big runs of a bold design in a few solid colours, where screen printing costs less per piece and feels lighter. Not for puffer jackets.",
     typicalTurnaround:
       "Typically 3-5 business days after artwork sign-off, depending on garment supply and print complexity.",
+    explainer: [
+      {
+        heading: "What is DTF printing?",
+        body: "DTF stands for direct to film. Your design is printed in full colour onto a clear film with a white layer underneath, coated with a fine adhesive powder and cured. We then heat-press it onto the garment at our Villawood studio. Because there are no screens or stitch files to make first, a single shirt is as easy as a box of fifty.",
+      },
+      {
+        heading: "What can DTF go on?",
+        body: "DTF works best on tees, hoodies, crews and tote bags, and it does small prints on caps. The white layer under the colours means it looks just as bright on a black shirt as on a white one. It can't go on puffer jackets, and polyester sportswear needs a different transfer, so ask us first if you're printing team sports gear.",
+      },
+      {
+        heading: "How does a DTF print look and feel?",
+        body: "Colours are bright and sharp, and photos, gradients and fine lines come through in full detail. The print sits as a thin, smooth layer on top of the fabric. On a chest logo you'll hardly notice it. A big solid block feels heavier than a screen print, so for a large run of a simple design in a few colours, screen printing is usually the better choice.",
+      },
+      {
+        heading: "Names, numbers and team kits",
+        body: "Each transfer can be a different design, so every shirt in an order can carry its own name, number or artwork with nothing extra to set up. That makes DTF the go-to for sports teams, staff shirts with names, and mixed orders where every piece is a little different.",
+      },
+      {
+        heading: "How to order DTF printing",
+        body: `Pick a garment, add your design in the customiser and choose DTF. You see the price before you order, and you approve a proof before we press anything. Standard turnaround is ${TURNAROUNDS.dtf.standard}. Need it sooner? Priority takes ${TURNAROUNDS.dtf.priority}, and express is ready the ${TURNAROUNDS.dtf.express?.toLowerCase()}.`,
+      },
+    ],
+    faqs: [
+      {
+        q: "Is DTF the same as a digital transfer?",
+        a: "Yes. DTF stands for direct to film. We call the same service digital transfers elsewhere on the site.",
+      },
+      {
+        q: "Is there a minimum order for DTF printing?",
+        a: "No. DTF on our garments starts from one piece, with no setup fee.",
+      },
+      {
+        q: "How do I wash a DTF printed shirt?",
+        a: "Turn it inside out and wash it on a cool cycle. Don't iron straight over the print, and line dry where you can.",
+      },
+      {
+        q: "What artwork do I need?",
+        a: "A high-resolution PNG with a transparent background is best, but upload what you have. The customiser checks the resolution as you place your design, and you get a proof to approve before anything is pressed.",
+      },
+      {
+        q: "Can you press DTF onto my own garments?",
+        a: "Yes. Bring your own shirts, hoodies or bags and we'll press your design onto them.",
+        link: { href: "/byo", label: "How bring your own merch works" },
+      },
+      {
+        q: "Can I pick up from the studio?",
+        a: "Yes. Collect from our Villawood studio (we close at 3pm), or we ship Australia-wide.",
+      },
+    ],
   },
   {
     slug: "uv-printing",
