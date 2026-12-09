@@ -99,8 +99,8 @@ await page.waitForFunction(() => sourceImg && gridCanvas.width > 16, null, { tim
 
 // 1. Every effect runs, alone, without an error.
 const effects = await page.$$eval("#effectPicker option", (os) => os.map((o) => o.value));
-assert.strictEqual(effects.length, 117, "effect count");
-assert.deepStrictEqual(await page.$$eval(".fxCount", (es) => es.map((e) => +e.textContent)), [117, 117], "the headings' effect count");
+assert.strictEqual(effects.length, 118, "effect count");
+assert.deepStrictEqual(await page.$$eval(".fxCount", (es) => es.map((e) => +e.textContent)), [118, 118], "the headings' effect count");
 const slow = [];
 for (const type of effects) {
   const ms = await page.evaluate((type) => { stack = [{ id: 1, type, enabled: true, strength: 80, param: 6 }]; const t = performance.now(); renderNow(); return performance.now() - t; }, type);

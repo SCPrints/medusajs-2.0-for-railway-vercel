@@ -1082,6 +1082,24 @@
     return cen.map((q) => q.map(Math.round));
   }
 
+  // ---- Lithophane: the picture as a thin translucent plate (porcelain or 3D-printed plastic), thicker where the
+  // picture is darker, 0.6 to 3 mm. Lit from behind, the light gets through thin parts warm white and fades in
+  // thick parts to deep amber (Beer-Lambert), softened as it spreads inside the plate (Scale: how far). Intensity:
+  // how much light is behind it; low shows the plate unlit, a white carved relief lit from the top left.
+  const LITHO = [[0, [26, 12, 5]], [0.2, [86, 40, 14]], [0.45, [178, 108, 48]], [0.7, [238, 196, 138]], [0.88, [252, 236, 205]], [1, [255, 251, 240]]];
+  function pmLitho(d, w, h, o) {
+    const n = w * h, L = tone01(d, w, h, 0.7), T = new Float32Array(n), g = new Float32Array(n), s = o.str;
+    const lo = quantile(L, 0.01), hi = quantile(L, 0.99), span = hi - lo > 0.05 ? hi - lo : 1; // the lightest parts are the thinnest plate
+    for (let k = 0; k < n; k++) { T[k] = 0.6 + 2.4 * (1 - c01((L[k] - (span === 1 ? 0 : lo)) / span)); g[k] = Math.exp(-1.3 * (T[k] - 0.6)); }
+    const G = gaussBlur(g, w, h, 0.4 + o.p * 0.2), [gx, gy] = slopes(gaussBlur(T, w, h, 1), w, h);
+    const back = Math.min(1, 1.25 * s), room = (1 - s) * (1 - s);
+    for (let k = 0; k < n; k++) {
+      const i = k * 4, shade = Math.max(-1, Math.min(1, (gx[k] + gy[k]) * 0.8)), lit = ramp(LITHO, G[k]);
+      const white = [236, 233, 226];
+      for (let c = 0; c < 3; c++) d[i + c] = lit[c] * (1 + 0.08 * shade) * back + white[c] * (1 + 0.35 * shade) * room;
+    }
+  }
+
   // ---- Fluted (reeded) glass: upright ribs, each a half-round lens that shows a mirrored, squeezed strip of
   // what is behind it, darker at each rib's sides, with a highlight down one side.
   function pmFluted(d, w, h, o) {
@@ -1578,7 +1596,7 @@
     ss_quad: (d, w, h, o) => blockShade(d, w, h, o, 2), ss_sext: (d, w, h, o) => blockShade(d, w, h, o, 3),
     gl_headswitch: glHeadSwitch, gl_planet: (d, w, h, o) => glPolar(d, w, h, o, false), gl_tunnel: (d, w, h, o) => glPolar(d, w, h, o, true),
     gl_slitscan: (d, w, h, o) => glSlitScan(d, w, h, o, false), gl_radial: (d, w, h, o) => glSlitScan(d, w, h, o, true),
-    pm_xerox: pmXerox, pm_lino: pmLino, ss_stitch: ssStitch, ss_weave: ssWeave, pm_fluted: pmFluted, pm_anaglyph: pmAnaglyph,
+    pm_xerox: pmXerox, pm_lino: pmLino, ss_stitch: ssStitch, ss_weave: ssWeave, pm_litho: pmLitho, pm_fluted: pmFluted, pm_anaglyph: pmAnaglyph,
     hw_gbcam: hwGbcam, hw_teletext: hwTeletext, hw_scope: hwScope, hw_radar: hwRadar, hw_eink: hwEink, hw_sonar: hwSonar,
     op_oilslick: opOilslick, op_diffract6: (d, w, h, o) => opDiffract(d, w, h, o, 6), op_diffract4: (d, w, h, o) => opDiffract(d, w, h, o, 4),
     op_tiltshift: opTiltShift, op_heathaze: opHeatHaze, op_darkfield: opDarkfield,

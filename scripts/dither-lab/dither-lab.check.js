@@ -327,4 +327,21 @@ assert.deepStrictEqual([[1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, -1]].map(
   for (let y = 0; y < h; y++) assert.strictEqual(d[(y * w + 31) * 4], 0, `weave: one-thread line lost at row ${y}`);
 }
 
+// 18. Lithophane: lit from behind, a lighter picture glows brighter (thinner plate) and the colour runs from deep
+//     amber to warm white; unlit (Intensity 0) it is a near-white relief with no amber; a flat picture is fine.
+{
+  const w = 120, h = 40, lum = (p) => 0.299 * p[0] + 0.587 * p[1] + 0.114 * p[2];
+  const px = (d, x, y) => [...d.subarray((y * w + x) * 4, (y * w + x) * 4 + 3)];
+  let d = img(w, h, (x) => [Math.round((x / (w - 1)) * 255), Math.round((x / (w - 1)) * 255), Math.round((x / (w - 1)) * 255)]);
+  run("pm_litho", d, w, h, { str: 1, p: 1, pal: undefined });
+  for (let x = 10; x < w; x += 10) assert(lum(px(d, x, 20)) >= lum(px(d, x - 10, 20)) - 1, `litho: glow not rising at x ${x}`);
+  const dark = px(d, 2, 20), light = px(d, w - 3, 20);
+  assert(dark[0] > dark[1] && dark[1] > dark[2] && lum(dark) < 70, `litho: thick plate should be deep amber, got ${dark}`);
+  assert(lum(light) > 235, `litho: thin plate should glow near white, got ${light}`);
+  d = img(w, h, (x) => (x < w / 2 ? [0, 0, 0] : [255, 255, 255])); run("pm_litho", d, w, h, { str: 0, p: 6, pal: undefined });
+  for (const x of [10, 100]) { const c = px(d, x, 20); assert(lum(c) > 200 && c[0] - c[2] < 20, `litho unlit: not a white relief at x ${x}: ${c}`); }
+  d = img(w, h, () => [128, 128, 128]); run("pm_litho", d, w, h, { str: 0.8, p: 6, pal: undefined });
+  for (let i = 0; i < d.length; i++) assert(Number.isFinite(d[i]), "litho: flat picture gave NaN");
+}
+
 console.log("dither-lab: all checks passed");
