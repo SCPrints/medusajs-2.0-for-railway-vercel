@@ -101,4 +101,118 @@ assert.strictEqual(L.screenMask(L.screen(flat(0, 100), 10, 10, 50, 50, { ppi: 30
   assert.strictEqual(out.length, png.length + 21);
 }
 
+// 9. The added effects (Dec 2026): each runs, keeps alpha, changes the picture and draws the same twice.
+const run = (k, d, w, h, o = {}) => L.EFFECTS[k](d, w, h, { str: 0.8, p: 6, pal: BW, rand: L.rng(L.seedOf(k)), ...o });
+const busy = (w, h) => img(w, h, (x, y) => [(x * 37 + y * 11) % 256, (x * 5 + y * 29) % 256, ((x ^ y) * 9) % 256]);
+const greyRamp = (w, h) => img(w, h, (x) => { const v = (x * 255) / (w - 1); return [v, v, v]; });
+const only = (d, vals) => { for (let i = 0; i < d.length; i += 4) for (let c = 0; c < 3; c++) if (!vals.includes(d[i + c])) return false; return true; };
+for (const k of Object.keys(L.EFFECTS)) {
+  const a = busy(96, 64), before = Uint8ClampedArray.from(a), b = busy(96, 64);
+  run(k, a, 96, 64); run(k, b, 96, 64);
+  let diff = 0;
+  for (let i = 0; i < a.length; i += 4) { assert.strictEqual(a[i + 3], 255, `${k}: alpha changed`); diff += Math.abs(a[i] - before[i]) + Math.abs(a[i + 1] - before[i + 1]) + Math.abs(a[i + 2] - before[i + 2]); }
+  assert(diff > 0, `${k} changed nothing`);
+  assert.deepStrictEqual(a, b, `${k}: not the same twice`);
+}
+
+// 10. Riemersma and Ostromoukhov: palette colours only, every pixel visited (an odd size, so the Hilbert
+//     curve runs off the picture), and the grey ramp keeps its overall tone.
+assert.strictEqual(L.OSTRO.length, 128, "Ostromoukhov table rows");
+assert.deepStrictEqual([L.OSTRO[0], L.OSTRO[64], L.OSTRO[127]], [[13, 0, 5], [11, 10, 0], [4, 1, 1]], "Ostromoukhov table (paper, Appendix I)");
+for (const k of ["ed_riemersma", "ed_ostromoukhov"]) {
+  const flat = img(37, 23, () => [100, 100, 100]); run(k, flat, 37, 23, { str: 1 });
+  assert(only(flat, [0, 255]), `${k}: missed a pixel or left a non-palette colour`);
+  const d = greyRamp(256, 64); let before = 0, after = 0;
+  for (let i = 0; i < d.length; i += 4) before += d[i];
+  run(k, d, 256, 64, { str: 1 });
+  for (let i = 0; i < d.length; i += 4) after += d[i];
+  assert(Math.abs(after / before - 1) < 0.04, `${k} changed the overall tone: ${(after / before).toFixed(3)}`);
+}
+
+// 11. JPEG crusher: quality 100 is close to the original; quality 1 leaves flat 8 x 8 blocks.
+{
+  const w = 64, h = 64, src = img(w, h, (x, y) => [x * 4, y * 4, 128]);
+  const hi = Uint8ClampedArray.from(src); L.jpegCrush(hi, w, h, 100);
+  let e = 0; for (let i = 0; i < src.length; i += 4) e += Math.abs(hi[i] - src[i]) + Math.abs(hi[i + 1] - src[i + 1]) + Math.abs(hi[i + 2] - src[i + 2]);
+  assert(e / (w * h * 3) < 3, `JPEG at quality 100 is off by ${(e / (w * h * 3)).toFixed(2)} levels`);
+  const lo = Uint8ClampedArray.from(src); L.jpegCrush(lo, w, h, 1);
+  for (let by = 0; by < h; by += 8) for (let bx = 0; bx < w; bx += 8) {
+    const ls = []; for (let y = by; y < by + 8; y++) for (let x = bx; x < bx + 8; x++) { const i = (y * w + x) * 4; ls.push(L.lumOf(lo[i], lo[i + 1], lo[i + 2])); }
+    assert(Math.max(...ls) - Math.min(...ls) < 12, "JPEG at quality 1 should give flat blocks");
+  }
+}
+
+// 12. Delaunay, with points placed as low-poly places them (corners, 7 along each side, the rest inside):
+//     no point inside any triangle's circle, the triangles tile the picture exactly, and there are exactly
+//     2n - 2 - (points on the border) of them. Too far-off a starting triangle once broke this by rounding:
+//     hundreds of thousands of overlapping triangles, and low-poly took minutes.
+const lowPolyPts = (w, h, count, seed) => {
+  const R = L.rng(seed), pts = [[0, 0], [w, 0], [0, h], [w, h]];
+  for (let k = 1; k < 8; k++) pts.push([Math.round((w * k) / 8), 0], [Math.round((w * k) / 8), h], [0, Math.round((h * k) / 8)], [w, Math.round((h * k) / 8)]);
+  const seen = new Set(pts.map(([x, y]) => y * (w + 1) + x));
+  while (pts.length < count) { const x = 1 + ((R() * (w - 1)) | 0), y = 1 + ((R() * (h - 1)) | 0); if (!seen.has(y * (w + 1) + x)) { seen.add(y * (w + 1) + x); pts.push([x, y]); } }
+  return pts;
+};
+assert.strictEqual(L.delaunay(lowPolyPts(959, 639, 2844, 7)).length, 2 * 2844 - 2 - 32, "Delaunay triangle count at picture size");
+{
+  const pts = lowPolyPts(99, 59, 300, 3), tris = L.delaunay(pts); let area = 0;
+  assert.strictEqual(tris.length, 2 * 300 - 2 - 32, "Delaunay triangle count");
+  for (const [a, b, c] of tris) {
+    const [ax, ay] = pts[a], [bx, by] = pts[b], [cx, cy] = pts[c], D = 2 * (ax * (by - cy) + bx * (cy - ay) + cx * (ay - by));
+    const ux = ((ax * ax + ay * ay) * (by - cy) + (bx * bx + by * by) * (cy - ay) + (cx * cx + cy * cy) * (ay - by)) / D;
+    const uy = ((ax * ax + ay * ay) * (cx - bx) + (bx * bx + by * by) * (ax - cx) + (cx * cx + cy * cy) * (bx - ax)) / D, r2 = (ax - ux) ** 2 + (ay - uy) ** 2;
+    for (const [px, py] of pts) assert((px - ux) ** 2 + (py - uy) ** 2 >= r2 * (1 - 1e-6), "a point sits inside a Delaunay circle");
+    area += Math.abs((bx - ax) * (cy - ay) - (by - ay) * (cx - ax)) / 2;
+  }
+  assert(Math.abs(area - 99 * 59) < 1e-6, `triangles cover ${area}, not ${99 * 59}`);
+}
+
+// 13. Characters: blocks, edges and text.
+assert.deepStrictEqual([0, 15, 5, 10, 3, 12, 9].map((b) => L.blockChar(b, false)), [" ", "█", "▌", "▐", "▀", "▄", "▚"]);
+assert.deepStrictEqual([0, 63, 21, 42].map((b) => L.blockChar(b, true)), [" ", "█", "▌", "▐"]);
+assert.strictEqual(L.blockChar(1, true).codePointAt(0), 0x1fb00); assert.strictEqual(L.blockChar(62, true).codePointAt(0), 0x1fb3b);
+assert.strictEqual(new Set(Array.from({ length: 64 }, (_, b) => L.blockChar(b, true))).size, 64, "sextants must all differ");
+assert.deepStrictEqual([[1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, -1]].map(([x, y]) => L.edgeChar(x, y)), ["|", "_", "-", "/", "\\", "/"]);
+{
+  const edge = img(40, 40, (x) => (x < 15 ? [0, 0, 0] : [255, 255, 255])); // 4 characters across: the edge splits the 2nd one
+  const first = (m) => L.textArt(edge, 40, 40, m, " .:-=+*#%@", 4).split("\n")[0];
+  assert.strictEqual(first("quad"), " ▐██", "quadrants: blank, split down the middle, full");
+  assert.strictEqual(first("sext"), " ▐██", "sextants: blank, split down the middle, full");
+  assert.strictEqual(first("edge")[1], "|", "an upright edge gets |");
+}
+
+// 14. Effect specifics.
+{
+  const zx = busy(64, 48); run("hw_zx", zx, 64, 48);
+  const ZXV = [0, 215, 255];
+  for (let by = 0; by < 48; by += 8) for (let bx = 0; bx < 64; bx += 8) {
+    const cols = new Set();
+    for (let y = by; y < by + 8; y++) for (let x = bx; x < bx + 8; x++) { const i = (y * 64 + x) * 4; assert(ZXV.includes(zx[i]) && ZXV.includes(zx[i + 1]) && ZXV.includes(zx[i + 2])); cols.add(zx[i] * 65536 + zx[i + 1] * 256 + zx[i + 2]); }
+    assert(cols.size <= 2, "ZX Spectrum: more than 2 colours in an 8 x 8 block");
+  }
+  for (const [k, cols] of [["ss_quad", 2], ["ss_sext", 3]]) { // a character is 6 x 12 at Scale 3, with at most 2 colours
+    const b = busy(60, 48); run(k, b, 60, 48, { p: 3, pal: null });
+    for (let cy = 0; cy < 48; cy += 12) for (let cx = 0; cx < 60; cx += 6) {
+      const seen = new Set();
+      for (let y = cy; y < cy + 12; y++) for (let x = cx; x < cx + 6; x++) { const i = (y * 60 + x) * 4; seen.add(b[i] * 65536 + b[i + 1] * 256 + b[i + 2]); }
+      assert(seen.size <= 2, `${k}: ${seen.size} colours in one character`);
+    }
+  }
+  { // LCD: a grey ramp lights all 4 shades (sampled at the middle of each pixel square)
+    const d = greyRamp(240, 60); run("hw_lcd", d, 240, 60, { p: 6, str: 0 });
+    const shades = new Set(); for (let y = 3; y < 60; y += 6) for (let x = 3; x < 240; x += 6) shades.add(Math.round(d[(y * 240 + x) * 4 + 1] / 45)); // steps of 45: the backing has a slight sheen
+    assert.strictEqual(shades.size, 4, `LCD shows ${shades.size} shades, not 4`);
+  }
+  const white = () => img(32, 32, () => [255, 255, 255]);
+  const riso = white(); run("pr_riso", riso, 32, 32); assert.deepStrictEqual([...riso.subarray(0, 3)], [246, 242, 232], "risograph: no ink on white");
+  const prism = white(); run("op_prism", prism, 32, 32); assert(only(prism, [255]), "prism: white must stay white");
+  const dark = img(32, 32, () => [10, 10, 10]); run("op_halation", dark, 32, 32); assert(only(dark, [10]), "halation: no glow without highlights");
+  for (const k of ["pt_xdog", "pat_truchet", "pat_truchet_diag", "pt_reaction"]) { const d = busy(64, 48); run(k, d, 64, 48); assert(only(d, [0, 255]), `${k}: not black and white`); }
+  const step = img(40, 20, (x) => (x < 20 ? [0, 0, 0] : [255, 255, 255])); run("pt_kuwahara", step, 40, 20);
+  assert(only(step, [0, 255]), "Kuwahara blurred a hard edge");
+  // reaction-diffusion carries the tone: more ink on dark than on light
+  const ink = (v) => { const d = img(96, 64, () => [v, v, v]); run("pt_reaction", d, 96, 64); let k = 0; for (let i = 0; i < d.length; i += 4) k += d[i] === 0; return k / (96 * 64); };
+  assert(ink(40) > ink(215) + 0.3, "reaction-diffusion: dark and light got the same ink");
+}
+
 console.log("dither-lab: all checks passed");

@@ -223,5 +223,705 @@
     return out;
   }
 
-  return { clamp, lumOf, closestColor, KERNELS, diffuse, printPx, INKS, CMYK_ANGLES, plates, radiusFor, screen, screenMask, screenSvg, tracePath, svgDoc, withPrintSize };
+  // ======== More effects (added Dec 2026). Each is fn(d, w, h, o) and changes the RGBA bytes d in place.
+  // o = { str: Intensity 0..1, p: Scale 1..24, pal: palette ([[r,g,b], ...] or null), rand: () => 0..1 }.
+  // The page passes a seeded rand (rng), so an effect draws the same every time.
+
+  function rng(seed) {
+    let a = seed >>> 0;
+    return () => { a = (a + 0x6d2b79f5) >>> 0; let t = Math.imul(a ^ (a >>> 15), a | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+  }
+  const seedOf = (s) => { let h = 2166136261; for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619); return h >>> 0; };
+  const c01 = (v) => (v < 0 ? 0 : v > 1 ? 1 : v);
+  const lumArr = (d, n) => { const L = new Float32Array(n); for (let i = 0; i < n; i++) L[i] = lumOf(d[i * 4], d[i * 4 + 1], d[i * 4 + 2]); return L; };
+  const ramp = (stops, t) => { // colour at t (0..1) along [[t, [r,g,b]], ...]
+    let k = 1; while (k < stops.length - 1 && stops[k][0] < t) k++;
+    const [t0, a] = stops[k - 1], [t1, b] = stops[k], f = c01((t - t0) / (t1 - t0 || 1));
+    return [a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f, a[2] + (b[2] - a[2]) * f];
+  };
+  // Bilinear sample of channel c at (x, y), edges clamped.
+  function sample(src, w, h, x, y, c) {
+    x = x < 0 ? 0 : x > w - 1 ? w - 1 : x; y = y < 0 ? 0 : y > h - 1 ? h - 1 : y;
+    const x0 = x | 0, y0 = y | 0, x1 = Math.min(w - 1, x0 + 1), y1 = Math.min(h - 1, y0 + 1), fx = x - x0, fy = y - y0;
+    const a = src[(y0 * w + x0) * 4 + c], b = src[(y0 * w + x1) * 4 + c], e = src[(y1 * w + x0) * 4 + c], f = src[(y1 * w + x1) * 4 + c];
+    return (a * (1 - fx) + b * fx) * (1 - fy) + (e * (1 - fx) + f * fx) * fy;
+  }
+
+  // Blur of one channel (Float32Array, w x h), edges clamped, separate x and y amounts. Exact Gaussian up to
+  // sigma 4; past that, three box blurs (the same shape, and fast at any size).
+  function blur1(src, dst, w, h, sigma, horiz) {
+    const len = horiz ? w : h, lines = horiz ? h : w, step = horiz ? 1 : w;
+    const at = (base, i) => src[base + (i < 0 ? 0 : i >= len ? len - 1 : i) * step];
+    if (sigma <= 4) {
+      const r = Math.ceil(sigma * 3), k = new Float32Array(2 * r + 1); let s = 0;
+      for (let i = -r; i <= r; i++) s += k[i + r] = Math.exp(-(i * i) / (2 * sigma * sigma));
+      for (let l = 0; l < lines; l++) {
+        const base = horiz ? l * w : l;
+        for (let i = 0; i < len; i++) { let a = 0; for (let j = -r; j <= r; j++) a += at(base, i + j) * k[j + r]; dst[base + i * step] = a / s; }
+      }
+      return;
+    }
+    const r = Math.max(1, Math.round((Math.sqrt(4 * sigma * sigma + 1) - 1) / 2)), inv = 1 / (2 * r + 1);
+    let a = src, b = new Float32Array(src.length);
+    for (let pass = 0; pass < 3; pass++) {
+      const out = pass === 2 ? dst : b;
+      for (let l = 0; l < lines; l++) {
+        const base = horiz ? l * w : l; let acc = 0;
+        for (let i = -r; i <= r; i++) acc += a[base + (i < 0 ? 0 : i >= len ? len - 1 : i) * step];
+        for (let i = 0; i < len; i++) {
+          out[base + i * step] = acc * inv;
+          acc += a[base + Math.min(len - 1, i + r + 1) * step] - a[base + Math.max(0, i - r) * step];
+        }
+      }
+      a = out; b = pass === 0 ? new Float32Array(src.length) : b;
+    }
+  }
+  function gaussBlur(f, w, h, sx, sy = sx) {
+    const tmp = new Float32Array(f.length), out = new Float32Array(f.length);
+    if (sx < 0.3) tmp.set(f); else blur1(f, tmp, w, h, sx, true);
+    if (sy < 0.3) out.set(tmp); else blur1(tmp, out, w, h, sy, false);
+    return out;
+  }
+  // Smooth random field, mean 0 and spread (standard deviation) 1. sx, sy: blob size in px.
+  function noiseField(w, h, sx, sy, rand) {
+    const n = w * h, f = new Float32Array(n);
+    for (let i = 0; i < n; i++) f[i] = rand() - 0.5;
+    const g = gaussBlur(f, w, h, sx, sy); let m = 0, v = 0;
+    for (let i = 0; i < n; i++) m += g[i];
+    m /= n; for (let i = 0; i < n; i++) v += (g[i] - m) ** 2;
+    const k = 1 / Math.sqrt(v / n || 1); for (let i = 0; i < n; i++) g[i] = (g[i] - m) * k;
+    return g;
+  }
+  const BAYER4 = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5];
+
+  // ---- Riemersma dither (1998): the error is carried along a Hilbert curve, which visits every pixel
+  // without running in rows, so there are no directional streaks. The last 16 errors are remembered,
+  // the newest counting fully and the oldest 1/16.
+  function edRiemersma(d, w, h, o) {
+    const Q = 16, wt = new Float32Array(Q), er = new Float32Array(Q), eg = new Float32Array(Q), eb = new Float32Array(Q);
+    for (let j = 0; j < Q; j++) wt[j] = Math.pow(1 / 16, j / (Q - 1)); // wt[j]: the error j steps old
+    let N = 1; while (N < w || N < h) N *= 2;
+    let head = 0;
+    for (let t = 0, total = N * N; t < total; t++) {
+      let x = 0, y = 0, q = t; // Hilbert index t -> (x, y)
+      for (let s = 1; s < N; s *= 2) {
+        const rx = 1 & (q >> 1), ry = 1 & (q ^ rx);
+        if (!ry) { if (rx) { x = s - 1 - x; y = s - 1 - y; } const tt = x; x = y; y = tt; }
+        x += s * rx; y += s * ry; q >>= 2;
+      }
+      if (x >= w || y >= h) continue;
+      const i = (y * w + x) * 4; let sr = 0, sg = 0, sb = 0;
+      for (let j = 0; j < Q; j++) { const k = (head - j + Q) % Q; sr += er[k] * wt[j]; sg += eg[k] * wt[j]; sb += eb[k] * wt[j]; }
+      const c = closestColor(clamp(d[i] + sr * o.str), clamp(d[i + 1] + sg * o.str), clamp(d[i + 2] + sb * o.str), o.pal);
+      head = (head + 1) % Q; er[head] = d[i] - c[0]; eg[head] = d[i + 1] - c[1]; eb[head] = d[i + 2] - c[2];
+      d[i] = c[0]; d[i + 1] = c[1]; d[i + 2] = c[2];
+    }
+  }
+
+  // ---- Ostromoukhov dither (SIGGRAPH 2001): serpentine rows, the error goes to three neighbours, with
+  // weights that depend on the pixel's tone. Table from the paper's Appendix I: [right, down-left, down]
+  // for levels 0..127; level i and 255 - i use the same row.
+  const OSTRO = [[13,0,5],[13,0,5],[21,0,10],[7,0,4],[8,0,5],[47,3,28],[23,3,13],[15,3,8],[22,6,11],[43,15,20],[7,3,3],[501,224,211],[249,116,103],[165,80,67],[123,62,49],[489,256,191],[81,44,31],[483,272,181],[60,35,22],[53,32,19],[237,148,83],[471,304,161],[3,2,1],[481,314,185],[354,226,155],[1389,866,685],[227,138,125],[267,158,163],[327,188,220],[61,34,45],[627,338,505],[1227,638,1075],[20,10,19],[1937,1000,1767],[977,520,855],[657,360,551],[71,40,57],[2005,1160,1539],[337,200,247],[2039,1240,1425],[257,160,171],[691,440,437],[1045,680,627],[301,200,171],[177,120,95],[2141,1480,1083],[1079,760,513],[725,520,323],[137,100,57],[2209,1640,855],[53,40,19],[2243,1720,741],[565,440,171],[759,600,209],[1147,920,285],[2311,1880,513],[97,80,19],[335,280,57],[1181,1000,171],[793,680,95],[599,520,57],[2413,2120,171],[405,360,19],[2447,2200,57],[11,10,0],[158,151,3],[178,179,7],[1030,1091,63],[248,277,21],[318,375,35],[458,571,63],[878,1159,147],[5,7,1],[172,181,37],[97,76,22],[72,41,17],[119,47,29],[4,1,1],[4,1,1],[4,1,1],[4,1,1],[4,1,1],[4,1,1],[4,1,1],[4,1,1],[4,1,1],[65,18,17],[95,29,26],[185,62,53],[30,11,9],[35,14,11],[85,37,28],[55,26,19],[80,41,29],[155,86,59],[5,3,2],[5,3,2],[5,3,2],[5,3,2],[5,3,2],[5,3,2],[5,3,2],[5,3,2],[5,3,2],[5,3,2],[5,3,2],[5,3,2],[5,3,2],[305,176,119],[155,86,59],[105,56,39],[80,41,29],[65,32,23],[55,26,19],[335,152,113],[85,37,28],[115,48,37],[35,14,11],[355,136,109],[30,11,9],[365,128,107],[185,62,53],[25,8,7],[95,29,26],[385,112,103],[65,18,17],[395,104,101],[4,1,1]];
+  function edOstromoukhov(d, w, h, o) {
+    const buf = new Float32Array(d);
+    const add = (x, y, er, eg, eb, k) => { if (k && x >= 0 && x < w && y < h) { const j = (y * w + x) * 4; buf[j] += er * k; buf[j + 1] += eg * k; buf[j + 2] += eb * k; } };
+    for (let y = 0; y < h; y++) {
+      const dir = y & 1 ? -1 : 1;
+      for (let xi = 0; xi < w; xi++) {
+        const x = dir < 0 ? w - 1 - xi : xi, i = (y * w + x) * 4;
+        const lvl = Math.round(lumOf(d[i], d[i + 1], d[i + 2])), row = OSTRO[lvl < 128 ? lvl : 255 - lvl];
+        const r = clamp(buf[i]), g = clamp(buf[i + 1]), b = clamp(buf[i + 2]), c = closestColor(r, g, b, o.pal);
+        d[i] = c[0]; d[i + 1] = c[1]; d[i + 2] = c[2];
+        const m = o.str / (row[0] + row[1] + row[2]), er = (r - c[0]) * m, eg = (g - c[1]) * m, eb = (b - c[2]) * m;
+        add(x + dir, y, er, eg, eb, row[0]); add(x - dir, y + 1, er, eg, eb, row[1]); add(x, y + 1, er, eg, eb, row[2]);
+      }
+    }
+  }
+
+  // ---- Risograph: the picture split into two spot inks, fluorescent pink and teal, that multiply on cream
+  // paper, with ink grain and the teal plate printed slightly out of line. Two inks can't make every colour:
+  // that limited, fluorescent look is the point.
+  const RISO = [[255, 72, 176], [0, 131, 138]], RISO_PAPER = [246, 242, 232];
+  const RISO_ABS = [0, 1, 2].map((c) => RISO.map((ink) => -Math.log(Math.max(0.03, ink[c] / 255)))); // [channel][ink]
+  const RISO_INV = (() => { // least squares: absorbance per channel -> amount of each ink, (MᵀM)⁻¹Mᵀ
+    const M = RISO_ABS, t = (i, j) => M[0][i] * M[0][j] + M[1][i] * M[1][j] + M[2][i] * M[2][j];
+    const a = t(0, 0), b = t(0, 1), d = t(1, 1), det = a * d - b * b, inv = [[d / det, -b / det], [-b / det, a / det]];
+    return [0, 1].map((k) => [0, 1, 2].map((c) => inv[k][0] * M[c][0] + inv[k][1] * M[c][1]));
+  })();
+  function prRiso(d, w, h, o) {
+    const n = w * h, amt = [0, 1].map(() => new Float32Array(n));
+    for (let i = 0; i < n; i++) {
+      const A = [0, 1, 2].map((c) => Math.max(0, -Math.log(Math.max(0.03, d[i * 4 + c] / RISO_PAPER[c]))));
+      for (let k = 0; k < 2; k++) amt[k][i] = c01(RISO_INV[k][0] * A[0] + RISO_INV[k][1] * A[1] + RISO_INV[k][2] * A[2]);
+    }
+    const s = o.str, off = [[0, 0], [Math.round(o.p * 0.5), Math.round(o.p * 0.3)]];
+    const ink = amt.map((a) => {
+      const clump = noiseField(w, h, 2, 2, o.rand), fine = noiseField(w, h, 0.6, 0.6, o.rand), out = new Float32Array(n);
+      for (let i = 0; i < n; i++) out[i] = c01(a[i] * (1 + (clump[i] * 0.22 + fine[i] * 0.16) * s) - (fine[i] > 2 ? 0.6 * s : 0));
+      return out;
+    });
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+      const i = (y * w + x) * 4, tot = [0, 0, 0];
+      for (let k = 0; k < 2; k++) {
+        const sx = x - off[k][0], sy = y - off[k][1];
+        if (sx < 0 || sy < 0 || sx >= w || sy >= h) continue;
+        const a = ink[k][sy * w + sx];
+        for (let c = 0; c < 3; c++) tot[c] += a * RISO_ABS[c][k];
+      }
+      for (let c = 0; c < 3; c++) d[i + c] = RISO_PAPER[c] * Math.exp(-tot[c]);
+    }
+  }
+
+  // ---- Guilloché: wavy lines like banknote engraving, thicker where darker, with a second set crossing
+  // them in the darker parts. The tone also bends the waves and changes their rhythm.
+  function prGuilloche(d, w, h, o) {
+    const s = Math.max(3, o.p), amp = s * 1.1, L = s * 14, ink = [20, 40, 46], paper = [246, 243, 230], n = w * h;
+    const dark = lumArr(d, n).map((v) => 1 - v / 255), shape = gaussBlur(dark, w, h, s * 2), weight = gaussBlur(dark, w, h, 1);
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+      const k = y * w + x, i = k * 4, g = shape[k];
+      const wave = amp * Math.sin((2 * Math.PI * x) / L + g * 2.5), bend = g * s * 1.5;
+      const u = (y + wave + bend) / s, v = (y - wave * 0.7 - bend) / s + 0.5;
+      const hw = (0.04 + 0.4 * weight[k]) * o.str, hw2 = c01((weight[k] - 0.35) / 0.65) * 0.35 * o.str;
+      const on = Math.abs(u - Math.round(u)) < hw || Math.abs(v - Math.round(v)) < hw2;
+      const c = on ? ink : paper; d[i] = c[0]; d[i + 1] = c[1]; d[i + 2] = c[2];
+    }
+  }
+
+  // ---- Cyanotype: tones mapped to Prussian blue, highlights blown out to the paper, with paper fibres.
+  const CYANO = [[0, [9, 26, 66]], [0.4, [26, 72, 128]], [0.75, [118, 163, 199]], [1, [244, 241, 230]]];
+  function prCyanotype(d, w, h, o) {
+    const n = w * h, fib = noiseField(w, h, Math.max(1, o.p), 0.6, o.rand), fib2 = noiseField(w, h, 0.6, Math.max(1, o.p * 0.7), o.rand);
+    const blot = noiseField(w, h, Math.max(4, w / 30), Math.max(4, w / 30), o.rand);
+    for (let i = 0; i < n; i++) {
+      const j = i * 4, t = c01((lumOf(d[j], d[j + 1], d[j + 2]) / 255 - 0.06) / 0.82);
+      const c = ramp(CYANO, c01(t + ((fib[i] + fib2[i]) * 0.05 + blot[i] * 0.06) * o.str));
+      d[j] = c[0]; d[j + 1] = c[1]; d[j + 2] = c[2];
+    }
+  }
+
+  // ---- ZX Spectrum: every 8 x 8 block may hold only two colours from the Spectrum's 8, both normal or
+  // both bright. The two that best span the block are kept; Intensity dithers between them.
+  const ZX = [215, 255].map((v) => [[0, 0, 0], [0, 0, v], [v, 0, 0], [v, 0, v], [0, v, 0], [0, v, v], [v, v, 0], [v, v, v]]);
+  function hwZx(d, w, h, o) {
+    const sm = [];
+    for (let cy = 0; cy < h; cy += 8) for (let cx = 0; cx < w; cx += 8) {
+      sm.length = 0; // the block as 2 x 2 averages: enough to choose the pair, 4x faster
+      for (let y = cy; y < Math.min(h, cy + 8); y += 2) for (let x = cx; x < Math.min(w, cx + 8); x += 2) {
+        let r = 0, g = 0, b = 0, k = 0;
+        for (let yy = y; yy < Math.min(h, y + 2); yy++) for (let xx = x; xx < Math.min(w, x + 2); xx++) { const i = (yy * w + xx) * 4; r += d[i]; g += d[i + 1]; b += d[i + 2]; k++; }
+        sm.push(r / k, g / k, b / k);
+      }
+      let best = Infinity, P = null, Q = null;
+      for (const pal of ZX) for (let a = 0; a < 8; a++) for (let b = a; b < 8; b++) {
+        const p = pal[a], q = pal[b], vx = q[0] - p[0], vy = q[1] - p[1], vz = q[2] - p[2], l2 = vx * vx + vy * vy + vz * vz;
+        let e = 0;
+        for (let k = 0; k < sm.length && e < best; k += 3) { // distance to the line between the two colours
+          const ux = sm[k] - p[0], uy = sm[k + 1] - p[1], uz = sm[k + 2] - p[2], t = l2 ? c01((ux * vx + uy * vy + uz * vz) / l2) : 0;
+          e += (ux - vx * t) ** 2 + (uy - vy * t) ** 2 + (uz - vz * t) ** 2;
+        }
+        if (e < best) { best = e; P = p; Q = q; }
+      }
+      const vx = Q[0] - P[0], vy = Q[1] - P[1], vz = Q[2] - P[2], l2 = vx * vx + vy * vy + vz * vz;
+      for (let y = cy; y < Math.min(h, cy + 8); y++) for (let x = cx; x < Math.min(w, cx + 8); x++) {
+        const i = (y * w + x) * 4, t = l2 ? ((d[i] - P[0]) * vx + (d[i + 1] - P[1]) * vy + (d[i + 2] - P[2]) * vz) / l2 : 0;
+        const c = t > 0.5 + ((BAYER4[(y & 3) * 4 + (x & 3)] + 0.5) / 16 - 0.5) * o.str ? Q : P;
+        d[i] = c[0]; d[i + 1] = c[1]; d[i + 2] = c[2];
+      }
+    }
+  }
+
+  // ---- NTSC composite: colour carried at low resolution (smeared sideways), rainbow dot crawl on sharp
+  // upright edges and ringing after them, made in YIQ like a real TV signal.
+  function hwNtsc(d, w, h, o) {
+    const n = w * h, Y = new Float32Array(n), I = new Float32Array(n), Q = new Float32Array(n), s = o.str;
+    for (let k = 0; k < n; k++) {
+      const r = d[k * 4], g = d[k * 4 + 1], b = d[k * 4 + 2];
+      Y[k] = 0.299 * r + 0.587 * g + 0.114 * b; I[k] = 0.596 * r - 0.274 * g - 0.322 * b; Q[k] = 0.211 * r - 0.523 * g + 0.312 * b;
+    }
+    const sig = Math.max(0.8, o.p * 1.2), Ib = gaussBlur(I, w, h, sig, 0), Qb = gaussBlur(Q, w, h, sig, 0);
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+      const k = y * w + x, at = (dx) => Y[y * w + Math.min(w - 1, Math.max(0, x + dx))];
+      const gx = Math.abs(at(1) - at(-1)), ph = ((x + (y & 1) * 2) * Math.PI) / 2; // 4 px subcarrier, flipped each line
+      const ci = Ib[k] + Math.cos(ph) * gx * 1.6 * s, cq = Qb[k] + Math.sin(ph) * gx * 1.6 * s;
+      const yy = Y[k] + s * (0.45 * (2 * Y[k] - at(-2) - at(2)) / 2 + 0.2 * (at(-3) - at(-5))) + Math.cos(ph) * Math.hypot(Ib[k], Qb[k]) * 0.4 * s;
+      const i = k * 4;
+      d[i] = yy + 0.956 * ci + 0.621 * cq; d[i + 1] = yy - 0.272 * ci - 0.647 * cq; d[i + 2] = yy - 1.106 * ci + 1.703 * cq;
+    }
+  }
+
+  // ---- Dot-matrix LCD (Game Boy, Tamagotchi): square pixels in 4 shades with gaps between them, each
+  // casting a faint shadow on the olive backing, and a ghost of the pixel to the left. The tones are
+  // stretched to the picture's own range and dithered between the 4 shades, like the Game Boy Camera.
+  function hwLcd(d, w, h, o) {
+    const cell = Math.max(3, o.p), gap = Math.max(1, Math.round(cell / 6)), cw = Math.ceil(w / cell), ch = Math.ceil(h / cell), s = o.str;
+    const back = [176, 186, 142], dark = [38, 52, 36], lvl = new Float32Array(cw * ch);
+    for (let cy = 0; cy < ch; cy++) for (let cx = 0; cx < cw; cx++) {
+      let sum = 0, k = 0;
+      for (let y = cy * cell; y < Math.min(h, (cy + 1) * cell); y++) for (let x = cx * cell; x < Math.min(w, (cx + 1) * cell); x++) { const i = (y * w + x) * 4; sum += lumOf(d[i], d[i + 1], d[i + 2]); k++; }
+      lvl[cy * cw + cx] = sum / k;
+    }
+    const sorted = Float32Array.from(lvl).sort(), lo = sorted[Math.floor(lvl.length * 0.02)], hi = sorted[Math.floor(lvl.length * 0.98)];
+    for (let k = 0; k < lvl.length; k++) {
+      const t = (BAYER4[(((k / cw) | 0) & 3) * 4 + ((k % cw) & 3)] + 0.5) / 16;
+      lvl[k] = Math.min(3, Math.floor((1 - c01((lvl[k] - lo) / (hi - lo || 1))) * 3 + t)) / 3;
+    }
+    const ghost = Float32Array.from(lvl);
+    for (let k = 0; k < lvl.length; k++) if (k % cw) ghost[k] = Math.max(lvl[k], lvl[k - 1] * 0.3 * s);
+    const inSquare = (x, y) => x >= 0 && y >= 0 && x % cell >= gap && y % cell >= gap ? ghost[((y / cell) | 0) * cw + ((x / cell) | 0)] : -1;
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+      const i = (y * w + x) * 4, sheen = 1 + 0.05 * (1 - (x + y) / (w + h)); // reflective backing, lighter to the top left
+      let c = back.map((v) => v * sheen);
+      const own = inSquare(x, y);
+      if (own >= 0) c = c.map((v, j) => v + (dark[j] - v) * own);
+      else { const sh = inSquare(x - 1, y - 1); if (sh > 0) c = c.map((v) => v * (1 - sh * 0.35 * s)); }
+      d[i] = c[0]; d[i + 1] = c[1]; d[i + 2] = c[2];
+    }
+  }
+
+  // ---- Thermal receipt printer: hard black and white (Atkinson), with burnt and dead columns from the
+  // print head, faded bands and rows slipping sideways as the paper feeds.
+  function hwThermal(d, w, h, o) {
+    const s = o.str, R = o.rand, g = new Uint8ClampedArray(d.length); let shift = 0;
+    for (let y = 0; y < h; y++) {
+      if (R() < 0.05 * s) shift = Math.round((R() - 0.5) * 4); else if (R() < 0.15) shift = 0;
+      for (let x = 0; x < w; x++) {
+        const j = (y * w + Math.min(w - 1, Math.max(0, x - shift))) * 4, i = (y * w + x) * 4;
+        g[i] = g[i + 1] = g[i + 2] = c01((lumOf(d[j], d[j + 1], d[j + 2]) / 255 - 0.5) * 1.7 + 0.5) * 255; g[i + 3] = 255;
+      }
+    }
+    diffuse(g, w, h, KERNELS.ed_atkinson, [[0, 0, 0], [255, 255, 255]], 1, R);
+    const col = new Float32Array(w), dead = new Uint8Array(w), fade = new Float32Array(h);
+    for (let k = Math.round((w / 60) * s); k > 0; k--) { const x0 = (R() * w) | 0, a = 0.2 + R() * 0.5; for (let x = x0; x < Math.min(w, x0 + 1 + ((R() * 3) | 0)); x++) col[x] = a; }
+    for (let k = Math.round((w / 300) * s); k > 0; k--) dead[(R() * w) | 0] = 1;
+    for (let k = Math.round(1 + 3 * s); k > 0; k--) {
+      const y0 = R() * h, bh = h * (0.02 + R() * 0.07), a = (0.3 + R() * 0.5) * s;
+      for (let y = Math.max(0, (y0 - bh) | 0); y < Math.min(h, y0 + bh); y++) fade[y] = Math.max(fade[y], a * (1 - Math.abs(y - y0) / bh));
+    }
+    const paper = [248, 246, 240], ink = [34, 32, 40];
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+      const i = (y * w + x) * 4, black = g[i] < 128 && !dead[x];
+      for (let c = 0; c < 3; c++) {
+        const p = paper[c] * (1 - col[x] * 0.18), k = ink[c] * (1 - col[x] * 0.5);
+        d[i + c] = black ? k + (p - k) * fade[y] : p;
+      }
+    }
+  }
+
+  // ---- JPEG crusher: a real low-quality JPEG round trip. YCbCr, colour at half size, 8 x 8 DCT with the
+  // standard tables scaled to the quality, rounded, then decoded again: blocks, ringing, colour mosquitoes.
+  const JQ_Y = [16,11,10,16,24,40,51,61,12,12,14,19,26,58,60,55,14,13,16,24,40,57,69,56,14,17,22,29,51,87,80,62,18,22,37,56,68,109,103,77,24,35,55,64,81,104,113,92,49,64,78,87,103,121,120,101,72,92,95,98,112,100,103,99];
+  const JQ_C = [17,18,24,47,99,99,99,99,18,21,26,66,99,99,99,99,24,26,56,99,99,99,99,99,47,66,99,99,99,99,99,99,99,99,99,99,99,99,99,99,99,99,99,99,99,99,99,99,99,99,99,99,99,99,99,99,99,99,99,99,99,99,99,99];
+  const DCT = (() => { const c = new Float32Array(64); for (let u = 0; u < 8; u++) for (let x = 0; x < 8; x++) c[u * 8 + x] = (u ? 0.5 : Math.SQRT1_2 / 2) * Math.cos(((2 * x + 1) * u * Math.PI) / 16); return c; })();
+  function jpegPlane(f, w, h, qt) { // 8 x 8 DCT, quantise, inverse, in place on a Float32 plane (values -128..127)
+    const blk = new Float32Array(64), tmp = new Float32Array(64), co = new Float32Array(64);
+    for (let by = 0; by < h; by += 8) for (let bx = 0; bx < w; bx += 8) {
+      for (let y = 0; y < 8; y++) for (let x = 0; x < 8; x++) blk[y * 8 + x] = f[Math.min(h - 1, by + y) * w + Math.min(w - 1, bx + x)];
+      for (let y = 0; y < 8; y++) for (let u = 0; u < 8; u++) { let a = 0; for (let x = 0; x < 8; x++) a += DCT[u * 8 + x] * blk[y * 8 + x]; tmp[y * 8 + u] = a; }
+      for (let v = 0; v < 8; v++) for (let u = 0; u < 8; u++) { let a = 0; for (let y = 0; y < 8; y++) a += DCT[v * 8 + y] * tmp[y * 8 + u]; co[v * 8 + u] = Math.round(a / qt[v * 8 + u]) * qt[v * 8 + u]; }
+      for (let v = 0; v < 8; v++) for (let x = 0; x < 8; x++) { let a = 0; for (let u = 0; u < 8; u++) a += DCT[u * 8 + x] * co[v * 8 + u]; tmp[v * 8 + x] = a; }
+      for (let y = 0; y < 8; y++) for (let x = 0; x < 8; x++) {
+        if (by + y >= h || bx + x >= w) continue;
+        let a = 0; for (let v = 0; v < 8; v++) a += DCT[v * 8 + y] * tmp[v * 8 + x];
+        f[(by + y) * w + bx + x] = a;
+      }
+    }
+  }
+  function jpegCrush(d, w, h, quality) {
+    const q = Math.max(1, Math.min(100, Math.round(quality))), sc = q < 50 ? 5000 / q : 200 - 2 * q;
+    const tab = (base) => base.map((v) => Math.max(1, Math.min(255, Math.floor((v * sc + 50) / 100))));
+    const n = w * h, Y = new Float32Array(n), cw = Math.ceil(w / 2), ch = Math.ceil(h / 2), Cb = new Float32Array(cw * ch), Cr = new Float32Array(cw * ch);
+    for (let k = 0; k < n; k++) Y[k] = lumOf(d[k * 4], d[k * 4 + 1], d[k * 4 + 2]) - 128;
+    for (let y = 0; y < ch; y++) for (let x = 0; x < cw; x++) { // colour at half size, each value the average of 2 x 2 pixels
+      let b = 0, r = 0, k = 0;
+      for (let yy = y * 2; yy < Math.min(h, y * 2 + 2); yy++) for (let xx = x * 2; xx < Math.min(w, x * 2 + 2); xx++) {
+        const i = (yy * w + xx) * 4, l = lumOf(d[i], d[i + 1], d[i + 2]); b += (d[i + 2] - l) * 0.564; r += (d[i] - l) * 0.713; k++;
+      }
+      Cb[y * cw + x] = b / k; Cr[y * cw + x] = r / k;
+    }
+    jpegPlane(Y, w, h, tab(JQ_Y)); jpegPlane(Cb, cw, ch, tab(JQ_C)); jpegPlane(Cr, cw, ch, tab(JQ_C));
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+      const k = y * w + x, c = (y >> 1) * cw + (x >> 1), l = Y[k] + 128, i = k * 4;
+      d[i] = l + 1.402 * Cr[c]; d[i + 1] = l - 0.344136 * Cb[c] - 0.714136 * Cr[c]; d[i + 2] = l + 1.772 * Cb[c];
+    }
+  }
+
+  // ---- Liquid chrome: the tone blurred into a height map, so flat shapes and letters swell like pillows;
+  // the slope of that surface then picks a value from a steep, many-banded reflection, coloured as polished
+  // steel. Scale: how far the swelling reaches (a wider, softer bevel).
+  const CHROME = [[0, [8, 12, 24]], [0.35, [70, 80, 104]], [0.6, [150, 160, 182]], [0.85, [226, 232, 244]], [1, [255, 255, 255]]];
+  function opChrome(d, w, h, o) {
+    const n = w * h, sg = 2 + o.p * 0.8, H = gaussBlur(lumArr(d, n).map((v) => v / 255), w, h, sg), k2 = sg * 2.5;
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+      const k = y * w + x, gx = (H[y * w + Math.min(w - 1, x + 1)] - H[y * w + Math.max(0, x - 1)]) * k2, gy = (H[Math.min(h - 1, y + 1) * w + x] - H[Math.max(0, y - 1) * w + x]) * k2;
+      const nz = 1 / Math.sqrt(1 + gx * gx + gy * gy), nx = -gx * nz, ny = -gy * nz; // surface normal
+      let v = 0.5 + 0.5 * Math.cos(2 * Math.PI * (1.6 * ny + 0.6 * nx + 0.9 * H[k]));
+      v = v * v * (3 - 2 * v); v = v * v * (3 - 2 * v); // twice smoothstep: steep, hard reflections
+      const c = ramp(CHROME, v), i = k * 4;
+      for (let j = 0; j < 3; j++) d[i + j] = d[i + j] + (c[j] - d[i + j]) * o.str;
+    }
+  }
+
+  // ---- 35 mm halation: only the brightest parts, blurred, added back as a red-orange glow (light bouncing
+  // off the back of the film).
+  function opHalation(d, w, h, o) {
+    const n = w * h, m = new Float32Array(n);
+    for (let k = 0; k < n; k++) m[k] = c01((lumOf(d[k * 4], d[k * 4 + 1], d[k * 4 + 2]) / 255 - 0.68) / 0.3);
+    const b = gaussBlur(m, w, h, Math.max(1, o.p * 2.5)), glow = [255, 46, 12];
+    for (let k = 0; k < n; k++) {
+      const a = c01(b[k] * 3 * o.str), i = k * 4;
+      for (let c = 0; c < 3; c++) d[i + c] = 255 - (255 - d[i + c]) * (1 - (glow[c] / 255) * a); // screen
+    }
+  }
+
+  // ---- Prism dispersion: the picture split into a spectrum of colours, each scaled a little from the
+  // middle, so edges fan out into rainbows. White stays white: the colour weights add up to 1.
+  function opPrism(d, w, h, o) {
+    const steps = Math.max(3, o.p), cx = (w - 1) / 2, cy = (h - 1) / 2, src = new Uint8ClampedArray(d), spread = o.str * 0.012;
+    const col = [], sum = [0, 0, 0];
+    for (let k = 0; k < steps; k++) {
+      const hue = (k / (steps - 1)) * 0.75, f = (n) => { const t = (n + hue * 6) % 6; return 1 - c01(Math.min(t, 4 - t, 1)); }; // HSV, red .. violet
+      const c = [f(5), f(3), f(1)]; col.push(c); for (let j = 0; j < 3; j++) sum[j] += c[j];
+    }
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+      const i = (y * w + x) * 4, acc = [0, 0, 0];
+      for (let k = 0; k < steps; k++) {
+        const s = 1 + spread * (k / (steps - 1) - 0.5) * 2, sx = cx + (x - cx) / s, sy = cy + (y - cy) / s;
+        for (let j = 0; j < 3; j++) if (col[k][j]) acc[j] += sample(src, w, h, sx, sy, j) * col[k][j];
+      }
+      for (let j = 0; j < 3; j++) d[i + j] = acc[j] / sum[j];
+    }
+  }
+
+  // ---- Aerochrome infrared: greens go crimson and magenta, warm tones go gold, blue skies go near black.
+  function opAerochrome(d, w, h, o) {
+    for (let i = 0; i < d.length; i += 4) {
+      const r = d[i], g = d[i + 1], b = d[i + 2], mn = Math.min(r, g, b);
+      const nr = 1.4 * g - 1.2 * b + 0.7 * r, ng = 0.9 * r - 0.5 * b + 0.3 * mn, nb = 0.8 * g - 0.6 * b + 0.3 * r;
+      d[i] = r + (clamp(nr) - r) * o.str; d[i + 1] = g + (clamp(ng) - g) * o.str; d[i + 2] = b + (clamp(nb) - b) * o.str;
+    }
+  }
+
+  // ---- CRT with a shadow mask: a curved screen, staggered red, green and blue phosphor dots (delta
+  // trios), dark lines between the rows of dots, and a dark rounded bezel.
+  function opCrtMask(d, w, h, o) {
+    const src = new Uint8ClampedArray(d), cell = Math.max(3, o.p), sub = cell / 3, s = o.str, k = 0.12;
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+      const i = (y * w + x) * 4, nx = (x / (w - 1)) * 2 - 1, ny = (y / (h - 1)) * 2 - 1, r2 = nx * nx + ny * ny;
+      const ux = nx * (1 + k * r2), uy = ny * (1 + k * r2);
+      const ex = Math.max(0, Math.abs(ux) - 0.86) / 0.14, ey = Math.max(0, Math.abs(uy) - 0.86) / 0.14; // rounded bezel corners
+      const edge = Math.hypot(ex, ey);
+      if (Math.abs(ux) > 1 || Math.abs(uy) > 1 || edge >= 1) { d[i] = d[i + 1] = d[i + 2] = 0; continue; }
+      const sx = ((ux + 1) / 2) * (w - 1), sy = ((uy + 1) / 2) * (h - 1), row = Math.floor(y / cell);
+      const ph = Math.floor((x + (row & 1 ? cell / 2 : 0)) / sub) % 3, between = y % cell === 0 ? 1 - s * 0.5 : 1;
+      const vig = (1 - edge ** 4) * (1 - 0.25 * r2);
+      for (let c = 0; c < 3; c++) d[i + c] = sample(src, w, h, sx, sy, c) * (c === ph ? 1 : 1 - s * 0.75) * (1 + s * 0.7) * between * vig;
+    }
+  }
+
+  // ---- Edge-aware characters: the brightness slope over a cell picks a line character that follows the
+  // edge. gx, gy: brighter to the right / below. Returns '|', '/', '-', '_' or '\'.
+  function edgeChar(gx, gy) {
+    let a = Math.atan2(gy, gx); if (a < 0) a += Math.PI; // the slope's direction, 0..180 degrees
+    const deg = (a * 180) / Math.PI;
+    if (deg < 22.5 || deg >= 157.5) return '|';
+    if (deg < 67.5) return '/';
+    if (deg < 112.5) return gy > 0 ? '_' : '-';
+    return '\\';
+  }
+  // Brightness slope and mean over a cell of L (Float32, 0..255): right half minus left, bottom minus top.
+  function cellSlope(L, w, h, x0, y0, cw, ch) {
+    let l = 0, r = 0, t = 0, b = 0, sum = 0, n = 0;
+    const x1 = Math.min(w, x0 + cw), y1 = Math.min(h, y0 + ch), mx = (x0 + x1) / 2, my = (y0 + y1) / 2;
+    for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) {
+      const v = L[y * w + x]; sum += v; n++;
+      if (x + 0.5 < mx) l += v; else r += v;
+      if (y + 0.5 < my) t += v; else b += v;
+    }
+    const half = Math.max(1, n / 2);
+    return [(r - l) / half, (b - t) / half, sum / Math.max(1, n)];
+  }
+
+  // ---- Block characters. Quadrants (2 x 2) and sextants (2 x 3, Unicode 13 "legacy computing" set).
+  // bits: one per part, left to right then top to bottom (bit 0 = top left).
+  const QUADS = ' ▘▝▀▖▌▞▛▗▚▐▜▄▙▟█';
+  function blockChar(bits, sext) {
+    if (!sext) return QUADS[bits & 15];
+    if (bits === 0) return ' ';
+    if (bits === 63) return '█';
+    if (bits === 21) return '▌';
+    if (bits === 42) return '▐';
+    return String.fromCodePoint(0x1fb00 + bits - 1 - (bits > 21 ? 1 : 0) - (bits > 42 ? 1 : 0));
+  }
+  // Block shading in colour: each cell split into 2 x 2 or 2 x 3 parts, each part painted either the cell's
+  // light colour or its dark colour (the averages of the parts above and below the cell's mean), like
+  // two-colour ANSI art. A cell is shaped like a terminal character, twice as tall as wide, so quadrant
+  // parts are tall and sextant parts squat. Scale is half the character's width.
+  function blockShade(d, w, h, o, rows) {
+    const s = Math.max(1, o.p), cwd = s * 2, cht = s * 4, parts = [];
+    for (let cy = 0; cy < h; cy += cht) for (let cx = 0; cx < w; cx += cwd) {
+      parts.length = 0; let mean = 0;
+      for (let py = 0; py < rows; py++) for (let px = 0; px < 2; px++) {
+        const x0 = cx + px * s, x1 = Math.min(w, x0 + s), y0 = cy + Math.round((py * cht) / rows), y1 = Math.min(h, cy + Math.round(((py + 1) * cht) / rows));
+        let r = 0, g = 0, b = 0, k = 0;
+        for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) { const i = (y * w + x) * 4; r += d[i]; g += d[i + 1]; b += d[i + 2]; k++; }
+        if (!k) continue;
+        const c = [r / k, g / k, b / k, lumOf(r / k, g / k, b / k), x0, x1, y0, y1]; parts.push(c); mean += c[3];
+      }
+      mean /= parts.length || 1;
+      const avg = (on) => { const a = [0, 0, 0]; let k = 0; for (const c of parts) if ((c[3] > mean) === on) { a[0] += c[0]; a[1] += c[1]; a[2] += c[2]; k++; } return k ? closestColor(a[0] / k, a[1] / k, a[2] / k, o.pal) : null; };
+      const fg = avg(true), bg = avg(false) || fg;
+      for (const c of parts) {
+        const col = c[3] > mean && fg ? fg : bg;
+        for (let y = c[6]; y < c[7]; y++) for (let x = c[4]; x < c[5]; x++) { const i = (y * w + x) * 4; d[i] = col[0]; d[i + 1] = col[1]; d[i + 2] = col[2]; }
+      }
+    }
+  }
+
+  // ---- The picture as lines of text, about `cols` characters across (characters are twice as tall as
+  // wide). mode: 'ramp' (one character per cell from `chars`, darkest first), 'edge' (line characters
+  // along edges, `chars` elsewhere), 'quad' or 'sext' (block characters, lit where lighter than half).
+  function textArt(d, w, h, mode, chars, cols = 100) {
+    const sx = Math.max(2, Math.floor(w / cols)), sy = sx * 2, L = lumArr(d, w * h);
+    const pick = (v) => chars[Math.min(chars.length - 1, Math.floor((v / 255) * chars.length))];
+    let txt = '';
+    for (let y = 0; y < h; y += sy) {
+      for (let x = 0; x < w; x += sx) {
+        if (mode === 'ramp') txt += pick(L[y * w + x]);
+        else if (mode === 'edge') { const [gx, gy, m] = cellSlope(L, w, h, x, y, sx, sy); txt += Math.hypot(gx, gy) > 40 ? edgeChar(gx, gy) : pick(m); }
+        else {
+          const rows = mode === 'sext' ? 3 : 2; let bits = 0;
+          for (let py = 0; py < rows; py++) for (let px = 0; px < 2; px++) {
+            const [, , m] = cellSlope(L, w, h, x + Math.floor((px * sx) / 2), y + Math.floor((py * sy) / rows), Math.max(1, Math.ceil(sx / 2)), Math.max(1, Math.ceil(sy / rows)));
+            if (m > 127.5) bits |= 1 << (py * 2 + px);
+          }
+          txt += blockChar(bits, rows === 3);
+        }
+      }
+      txt += '\n';
+    }
+    return txt;
+  }
+
+  // ---- XDoG (extended difference of Gaussians, Winnemöller 2012): two blurs of the tone subtracted
+  // and sharpened, then cut to black and white ink. Scale: the blur size (bigger = bolder, fewer lines).
+  function ptXdog(d, w, h, o) {
+    const n = w * h, L = lumArr(d, n).map((v) => v / 255), sg = 0.6 + o.p * 0.2;
+    const g1 = gaussBlur(L, w, h, sg), g2 = gaussBlur(L, w, h, sg * 1.6), tau = 24, eps = 0.03 + 0.2 * o.str * o.str;
+    for (let k = 0; k < n; k++) { const v = (1 + tau) * g1[k] - tau * g2[k] >= eps ? 255 : 0, i = k * 4; d[i] = d[i + 1] = d[i + 2] = v; }
+  }
+
+  // ---- Kuwahara: each pixel takes the average colour of whichever of its four corner squares is the
+  // most even, which flattens texture into paint strokes but keeps edges sharp. Sums tables make every
+  // square cost the same, whatever its size.
+  function ptKuwahara(d, w, h, o) {
+    const r = Math.max(1, o.p), W1 = w + 1, sz = W1 * (h + 1);
+    const SR = new Float64Array(sz), SG = new Float64Array(sz), SB = new Float64Array(sz), SL = new Float64Array(sz), S2 = new Float64Array(sz);
+    for (let y = 0; y < h; y++) {
+      let ar = 0, ag = 0, ab = 0, al = 0, a2 = 0;
+      for (let x = 0; x < w; x++) {
+        const i = (y * w + x) * 4, l = lumOf(d[i], d[i + 1], d[i + 2]), k = (y + 1) * W1 + x + 1, u = y * W1 + x + 1;
+        ar += d[i]; ag += d[i + 1]; ab += d[i + 2]; al += l; a2 += l * l;
+        SR[k] = SR[u] + ar; SG[k] = SG[u] + ag; SB[k] = SB[u] + ab; SL[k] = SL[u] + al; S2[k] = S2[u] + a2;
+      }
+    }
+    const box = (T, x0, y0, x1, y1) => T[y1 * W1 + x1] - T[y0 * W1 + x1] - T[y1 * W1 + x0] + T[y0 * W1 + x0];
+    const out = new Uint8ClampedArray(d.length);
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+      let best = Infinity, br = 0, bg = 0, bb = 0;
+      for (let q = 0; q < 4; q++) {
+        const x0 = q & 1 ? x : Math.max(0, x - r), x1 = q & 1 ? Math.min(w, x + r + 1) : x + 1;
+        const y0 = q & 2 ? y : Math.max(0, y - r), y1 = q & 2 ? Math.min(h, y + r + 1) : y + 1, n = (x1 - x0) * (y1 - y0);
+        const m = box(SL, x0, y0, x1, y1) / n, v = box(S2, x0, y0, x1, y1) / n - m * m;
+        if (v < best) { best = v; br = box(SR, x0, y0, x1, y1) / n; bg = box(SG, x0, y0, x1, y1) / n; bb = box(SB, x0, y0, x1, y1) / n; }
+      }
+      const i = (y * w + x) * 4; out[i] = br; out[i + 1] = bg; out[i + 2] = bb;
+    }
+    for (let i = 0; i < d.length; i += 4) { d[i] = out[i]; d[i + 1] = out[i + 1]; d[i + 2] = out[i + 2]; }
+  }
+
+  // ---- Delaunay triangulation (Bowyer-Watson). pts: [[x, y], ...]. Returns triangles as [a, b, c] indexes.
+  function delaunay(pts) {
+    const n = pts.length; let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+    for (const [x, y] of pts) { x0 = Math.min(x0, x); y0 = Math.min(y0, y); x1 = Math.max(x1, x); y1 = Math.max(y1, y); }
+    const dm = Math.max(x1 - x0, y1 - y0, 1), mx = (x0 + x1) / 2, my = (y0 + y1) / 2;
+    const P = pts.concat([[mx - 100 * dm, my - dm], [mx, my + 100 * dm], [mx + 100 * dm, my - dm]]); // far off (but not so far that rounding breaks it); callers put points along the border so the hull is covered
+    const tri = (a, b, c) => {
+      const [ax, ay] = P[a], [bx, by] = P[b], [cx, cy] = P[c], D = 2 * (ax * (by - cy) + bx * (cy - ay) + cx * (ay - by));
+      if (Math.abs(D) < 1e-12) return { a, b, c, x: 0, y: 0, r2: Infinity };
+      const a2 = ax * ax + ay * ay, b2 = bx * bx + by * by, c2 = cx * cx + cy * cy;
+      const ux = (a2 * (by - cy) + b2 * (cy - ay) + c2 * (ay - by)) / D, uy = (a2 * (cx - bx) + b2 * (ax - cx) + c2 * (bx - ax)) / D;
+      return { a, b, c, x: ux, y: uy, r2: (ax - ux) ** 2 + (ay - uy) ** 2 };
+    };
+    let tris = [tri(n, n + 1, n + 2)];
+    for (let i = 0; i < n; i++) {
+      const [px, py] = P[i], keep = [], edges = new Map();
+      for (const t of tris) {
+        if ((px - t.x) ** 2 + (py - t.y) ** 2 < t.r2) {
+          for (const [u, v] of [[t.a, t.b], [t.b, t.c], [t.c, t.a]]) { const key = u < v ? u * 65536 + v : v * 65536 + u; edges.set(key, edges.has(key) ? null : [u, v]); }
+        } else keep.push(t);
+      }
+      for (const e of edges.values()) if (e) keep.push(tri(e[0], e[1], i));
+      tris = keep;
+    }
+    return tris.filter((t) => t.a < n && t.b < n && t.c < n).map((t) => [t.a, t.b, t.c]);
+  }
+  // ---- Low-poly: points scattered with a lean towards edges (Intensity), joined into triangles, each
+  // filled with the average colour under it. Scale: bigger = fewer, larger triangles.
+  function ptLowPoly(d, w, h, o) {
+    const n = w * h, L = lumArr(d, n), R = o.rand, want = Math.min(4000, Math.max(30, Math.round(n / (o.p * o.p * 6)))), seen = new Set();
+    const pts = [[0, 0], [w - 1, 0], [0, h - 1], [w - 1, h - 1]];
+    for (let k = 1; k < 8; k++) pts.push([Math.round(((w - 1) * k) / 8), 0], [Math.round(((w - 1) * k) / 8), h - 1], [0, Math.round(((h - 1) * k) / 8)], [w - 1, Math.round(((h - 1) * k) / 8)]);
+    for (const [x, y] of pts) seen.add(y * w + x);
+    for (let tries = 0; pts.length < want && tries < want * 60; tries++) {
+      const x = 1 + ((R() * (w - 2)) | 0), y = 1 + ((R() * (h - 2)) | 0), k = y * w + x;
+      if (seen.has(k)) continue;
+      const g = Math.abs(L[k + 1] - L[k - 1]) + Math.abs(L[k + w] - L[k - w]);
+      if (R() < (1 - o.str) * 0.25 + o.str * Math.min(1, g / 60)) { pts.push([x, y]); seen.add(k); }
+    }
+    const tris = delaunay(pts), owner = new Int32Array(n).fill(-1);
+    tris.forEach(([a, b, c], t) => {
+      const [ax, ay] = pts[a], [bx, by] = pts[b], [cx, cy] = pts[c], area = (bx - ax) * (cy - ay) - (by - ay) * (cx - ax);
+      if (!area) return;
+      for (let y = Math.max(0, Math.floor(Math.min(ay, by, cy))); y <= Math.min(h - 1, Math.ceil(Math.max(ay, by, cy))); y++)
+        for (let x = Math.max(0, Math.floor(Math.min(ax, bx, cx))); x <= Math.min(w - 1, Math.ceil(Math.max(ax, bx, cx))); x++) {
+          const e0 = ((bx - ax) * (y - ay) - (by - ay) * (x - ax)) / area, e1 = ((cx - bx) * (y - by) - (cy - by) * (x - bx)) / area, e2 = ((ax - cx) * (y - cy) - (ay - cy) * (x - cx)) / area;
+          if (e0 >= -1e-9 && e1 >= -1e-9 && e2 >= -1e-9) owner[y * w + x] = t;
+        }
+    });
+    const sum = new Float64Array(tris.length * 4);
+    for (let k = 0; k < n; k++) { const t = owner[k]; if (t < 0) continue; sum[t * 4] += d[k * 4]; sum[t * 4 + 1] += d[k * 4 + 1]; sum[t * 4 + 2] += d[k * 4 + 2]; sum[t * 4 + 3]++; }
+    for (let k = 0; k < n; k++) { const t = owner[k]; if (t < 0) continue; const c = sum[t * 4 + 3]; d[k * 4] = sum[t * 4] / c; d[k * 4 + 1] = sum[t * 4 + 1] / c; d[k * 4 + 2] = sum[t * 4 + 2] / c; }
+  }
+
+  // ---- Truchet tiles: square tiles of two quarter circles (or one diagonal), turned one of two ways.
+  // Which way is set by the tile's brightness through an ordered dither, so mid-tones become a maze;
+  // darker tiles get thicker lines. Black ink on white.
+  function patTruchet(d, w, h, o, diag) {
+    const c = Math.max(4, o.p * 2), cw = Math.ceil(w / c), lum = new Float32Array(cw * Math.ceil(h / c)), r = c / 2;
+    for (let ty = 0; ty * c < h; ty++) for (let tx = 0; tx < cw; tx++) {
+      let s = 0, k = 0;
+      for (let y = ty * c; y < Math.min(h, (ty + 1) * c); y++) for (let x = tx * c; x < Math.min(w, (tx + 1) * c); x++) { const i = (y * w + x) * 4; s += lumOf(d[i], d[i + 1], d[i + 2]); k++; }
+      lum[ty * cw + tx] = s / k / 255;
+    }
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+      const tx = (x / c) | 0, ty = (y / c) | 0, l = lum[ty * cw + tx], flip = l > (BAYER4[(ty & 3) * 4 + (tx & 3)] + 0.5) / 16;
+      const half = (1 - l) * c * 0.22 * o.str + 0.6, lx = x - tx * c + 0.5, ly = y - ty * c + 0.5;
+      let dist;
+      if (diag) dist = (flip ? Math.abs(lx - ly) : Math.abs(lx + ly - c)) / Math.SQRT2;
+      else if (flip) dist = Math.min(Math.abs(Math.hypot(lx, ly) - r), Math.abs(Math.hypot(lx - c, ly - c) - r));
+      else dist = Math.min(Math.abs(Math.hypot(lx - c, ly) - r), Math.abs(Math.hypot(lx, ly - c) - r));
+      const i = (y * w + x) * 4; d[i] = d[i + 1] = d[i + 2] = dist < half ? 0 : 255;
+    }
+  }
+
+  // ---- Reaction-diffusion (Gray-Scott, fingerprint / maze settings): grown once per picture size and Scale, then
+  // its stripes drawn thicker where the picture is darker. Intensity: how strongly the tone sets the width.
+  const RD_CACHE = new Map();
+  function grayScott(cw, ch, rand) {
+    const key = cw + 'x' + ch; if (RD_CACHE.has(key)) return RD_CACHE.get(key);
+    const n = cw * ch, f = 0.037, kill = 0.06, D = 0.35; // D under 1: thinner stripes, so fewer cells for the same count
+    let U = new Float32Array(n).fill(1), V = new Float32Array(n), U2 = new Float32Array(n), V2 = new Float32Array(n);
+    for (let s = 0; s < n / 60; s++) { // 3 x 3 seeds: single-cell seeds die out
+      const x0 = (rand() * cw) | 0, y0 = (rand() * ch) | 0;
+      for (let y = 0; y < 3; y++) for (let x = 0; x < 3; x++) { const k = ((y0 + y) % ch) * cw + ((x0 + x) % cw); U[k] = 0.5; V[k] = 0.25; }
+    }
+    const xm = new Int32Array(cw), xp = new Int32Array(cw);
+    for (let x = 0; x < cw; x++) { xm[x] = (x + cw - 1) % cw; xp[x] = (x + 1) % cw; }
+    for (let it = 0; it < 1200; it++) {
+      for (let y = 0; y < ch; y++) {
+        const r = y * cw, rm = ((y + ch - 1) % ch) * cw, rp = ((y + 1) % ch) * cw;
+        for (let x = 0; x < cw; x++) {
+          const k = r + x, a = xm[x], b = xp[x], u = U[k], v = V[k];
+          const lu = 0.2 * (U[r + a] + U[r + b] + U[rm + x] + U[rp + x]) + 0.05 * (U[rm + a] + U[rm + b] + U[rp + a] + U[rp + b]) - u;
+          const lv = 0.2 * (V[r + a] + V[r + b] + V[rm + x] + V[rp + x]) + 0.05 * (V[rm + a] + V[rm + b] + V[rp + a] + V[rp + b]) - v;
+          const uvv = u * v * v;
+          U2[k] = u + D * lu - uvv + f * (1 - u); V2[k] = v + D * 0.5 * lv + uvv - (f + kill) * v;
+        }
+      }
+      [U, U2] = [U2, U]; [V, V2] = [V2, V];
+    }
+    // Ranked 0..1 (each value becomes the share of cells below it), so a threshold t inks exactly 1 - t of
+    // the area: the stripes then carry the tone like a halftone screen. Blurred first so the ranks are smooth.
+    V = gaussBlur(V, cw, ch, 1.5);
+    const order = Array.from(V.keys()).sort((a, b) => V[a] - V[b]), R = new Float32Array(n);
+    order.forEach((k, r) => { R[k] = r / (n - 1); });
+    V = R;
+    if (RD_CACHE.size > 8) RD_CACHE.clear();
+    RD_CACHE.set(key, V); return V;
+  }
+  function ptReaction(d, w, h, o) {
+    const cw = Math.round(340 - o.p * 12), ch = Math.max(8, Math.round((cw * h) / w)), V = grayScott(cw, ch, rng(4242));
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+      const fx = (x / w) * cw - 0.5, fy = (y / h) * ch - 0.5, x0 = Math.floor(fx), y0 = Math.floor(fy), ax = fx - x0, ay = fy - y0;
+      const at = (xx, yy) => V[((yy + ch) % ch) * cw + ((xx + cw) % cw)];
+      const v = (at(x0, y0) * (1 - ax) + at(x0 + 1, y0) * ax) * (1 - ay) + (at(x0, y0 + 1) * (1 - ax) + at(x0 + 1, y0 + 1) * ax) * ay;
+      const i = (y * w + x) * 4, l = lumOf(d[i], d[i + 1], d[i + 2]) / 255;
+      d[i] = d[i + 1] = d[i + 2] = v > 0.5 + (l - 0.5) * o.str ? 0 : 255;
+    }
+  }
+
+  // ---- VHS head-switching: the bottom 5-10% of the frame torn sideways into noise, plus white dropouts.
+  function glHeadSwitch(d, w, h, o) {
+    const src = new Uint8ClampedArray(d), R = o.rand, bh = Math.max(2, Math.round(h * (0.05 + 0.05 * o.str))), y0 = h - bh;
+    for (let y = y0; y < h; y++) {
+      const t = (y - y0) / bh, sh = Math.round(t * t * w * 0.12 + (R() - 0.5) * 10 * o.str);
+      for (let x = 0; x < w; x++) {
+        const j = (y * w + Math.min(w - 1, Math.max(0, x - sh))) * 4, i = (y * w + x) * 4, l = lumOf(src[j], src[j + 1], src[j + 2]), nz = (R() - 0.5) * 90 * o.str;
+        for (let c = 0; c < 3; c++) d[i + c] = src[j + c] * 0.4 + l * 0.6 + nz + (y === y0 ? 60 : 0);
+      }
+    }
+    for (let k = 0; k < o.p; k++) {
+      const y = (R() * h) | 0, x0 = (R() * w) | 0, len = 6 + R() * w * 0.25;
+      for (let x = x0; x < Math.min(w, x0 + len); x++) { const i = (y * w + x) * 4, a = 1 - (x - x0) / len; for (let c = 0; c < 3; c++) d[i + c] = d[i + c] + (255 - d[i + c]) * a; }
+    }
+  }
+
+  // ---- Tiny planet / tunnel: the picture wrapped round the middle, its width going round the circle.
+  // Planet: the bottom edge at the centre (the ground becomes a little world). Tunnel: the top edge.
+  // The last 12% of the way round fades into a mirror of the left edge, so the two edges meet without a seam.
+  function glPolar(d, w, h, o, tunnel) {
+    const src = new Uint8ClampedArray(d), cx = (w - 1) / 2, cy = (h - 1) / 2, R = (Math.min(w, h) / 2) * (0.5 + o.str), band = 0.12;
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+      const r = Math.hypot(x - cx, y - cy) / R, a = Math.atan2(y - cy, x - cx) / (2 * Math.PI) + 0.25, u = ((a % 1) + 1) % 1;
+      const sy = (tunnel ? Math.min(1, r) : 1 - Math.min(1, r)) * (h - 1), i = (y * w + x) * 4, m = c01((u - 1 + band) / band);
+      for (let c = 0; c < 3; c++) d[i + c] = sample(src, w, h, u * (w - 1), sy, c) * (1 - m) + (m ? m * sample(src, w, h, (1 - u) * (w - 1), sy, c) : 0);
+    }
+  }
+
+  // ---- Slit-scan smear: going down each column, a pixel brighter than the threshold is held and smeared
+  // downwards (Scale sets how far). Radial: the same, outwards from the middle along rays.
+  function glSlitScan(d, w, h, o, radial) {
+    const th = 255 * (1 - o.str * 0.5), len = o.p * 8, src = new Uint8ClampedArray(d);
+    const walk = (px) => { // px(step) -> pixel index or -1; smears along that path
+      let hold = 0, hi = 0;
+      for (let s = 0; ; s++) {
+        const i = px(s); if (i < 0) break;
+        if (hold > 0) { d[i] = src[hi]; d[i + 1] = src[hi + 1]; d[i + 2] = src[hi + 2]; hold--; }
+        else if (lumOf(src[i], src[i + 1], src[i + 2]) > th) { hi = i; hold = len; }
+      }
+    };
+    if (!radial) { for (let x = 0; x < w; x++) walk((s) => (s < h ? (s * w + x) * 4 : -1)); return; }
+    const cx = w / 2, cy = h / 2, rays = Math.ceil(2 * (w + h) * 1.5);
+    for (let k = 0; k < rays; k++) {
+      const a = (k / rays) * 2 * Math.PI, dx = Math.cos(a), dy = Math.sin(a);
+      // from 4 px out: started at the centre, one bright pixel smears into a disc
+      walk((s) => { const x = Math.round(cx + dx * (s + 4)), y = Math.round(cy + dy * (s + 4)); return x < 0 || y < 0 || x >= w || y >= h ? -1 : (y * w + x) * 4; });
+    }
+  }
+
+  const EFFECTS = {
+    ed_riemersma: edRiemersma, ed_ostromoukhov: edOstromoukhov,
+    pr_riso: prRiso, pr_guilloche: prGuilloche, pr_cyanotype: prCyanotype,
+    hw_zx: hwZx, hw_ntsc: hwNtsc, hw_lcd: hwLcd, hw_thermal: hwThermal,
+    hw_jpeg: (d, w, h, o) => jpegCrush(d, w, h, 50 * (1 - o.str)),
+    op_chrome: opChrome, op_halation: opHalation, op_prism: opPrism, op_aerochrome: opAerochrome, op_crtmask: opCrtMask,
+    pt_xdog: ptXdog, pt_kuwahara: ptKuwahara, pt_lowpoly: ptLowPoly, pt_reaction: ptReaction,
+    pat_truchet: (d, w, h, o) => patTruchet(d, w, h, o, false), pat_truchet_diag: (d, w, h, o) => patTruchet(d, w, h, o, true),
+    ss_quad: (d, w, h, o) => blockShade(d, w, h, o, 2), ss_sext: (d, w, h, o) => blockShade(d, w, h, o, 3),
+    gl_headswitch: glHeadSwitch, gl_planet: (d, w, h, o) => glPolar(d, w, h, o, false), gl_tunnel: (d, w, h, o) => glPolar(d, w, h, o, true),
+    gl_slitscan: (d, w, h, o) => glSlitScan(d, w, h, o, false), gl_radial: (d, w, h, o) => glSlitScan(d, w, h, o, true),
+  };
+
+  return { clamp, lumOf, closestColor, KERNELS, diffuse, printPx, INKS, CMYK_ANGLES, plates, radiusFor, screen, screenMask, screenSvg, tracePath, svgDoc, withPrintSize,
+    rng, seedOf, lumArr, gaussBlur, noiseField, OSTRO, edgeChar, cellSlope, blockChar, textArt, jpegCrush, delaunay, EFFECTS };;
 });

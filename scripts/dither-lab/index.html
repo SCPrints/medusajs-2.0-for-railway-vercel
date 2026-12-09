@@ -251,6 +251,45 @@
             <option value="ss_shapes">63. Squares</option>
             <option value="ss_triangles">64. Triangles</option>
           </optgroup>
+          <optgroup label="Dithering &amp; printmaking (5)">
+            <option value="ed_riemersma">65. Riemersma (Hilbert curve)</option>
+            <option value="ed_ostromoukhov">66. Ostromoukhov adaptive</option>
+            <option value="pr_riso">67. Risograph (3 spot inks)</option>
+            <option value="pr_guilloche">68. Guilloché banknote engraving</option>
+            <option value="pr_cyanotype">69. Cyanotype / blueprint</option>
+          </optgroup>
+          <optgroup label="Hardware &amp; formats (5)">
+            <option value="hw_zx">70. ZX Spectrum colour clash</option>
+            <option value="hw_ntsc">71. NTSC composite (YIQ)</option>
+            <option value="hw_lcd">72. Dot-matrix LCD</option>
+            <option value="hw_thermal">73. Thermal receipt printer</option>
+            <option value="hw_jpeg">74. JPEG crusher</option>
+          </optgroup>
+          <optgroup label="Y2K, optical &amp; film (5)">
+            <option value="op_chrome">75. Liquid chrome</option>
+            <option value="op_halation">76. 35 mm film halation</option>
+            <option value="op_prism">77. Prism dispersion</option>
+            <option value="op_aerochrome">78. Aerochrome infrared</option>
+            <option value="op_crtmask">79. CRT curve + shadow mask</option>
+          </optgroup>
+          <optgroup label="Algorithmic &amp; painterly (9)">
+            <option value="ss_edge">80. Edge-aware ASCII</option>
+            <option value="pt_xdog">81. XDoG ink outlines</option>
+            <option value="pt_kuwahara">82. Kuwahara oil paint</option>
+            <option value="pt_lowpoly">83. Low-poly triangles</option>
+            <option value="pat_truchet">84. Truchet tiles (curves)</option>
+            <option value="pat_truchet_diag">85. Truchet tiles (diagonals)</option>
+            <option value="pt_reaction">86. Reaction-diffusion stripes</option>
+            <option value="ss_quad">87. Block shading 2×2</option>
+            <option value="ss_sext">88. Block shading 2×3 (sextants)</option>
+          </optgroup>
+          <optgroup label="Glitch &amp; distortion (5)">
+            <option value="gl_headswitch">89. VHS head-switching tear</option>
+            <option value="gl_planet">90. Tiny planet</option>
+            <option value="gl_tunnel">91. Tunnel</option>
+            <option value="gl_slitscan">92. Slit-scan smear</option>
+            <option value="gl_radial">93. Radial stretch</option>
+          </optgroup>
         </select>
         <button class="primary" onclick="addEffect()">+ Add to Stack</button>
       </div>
@@ -285,6 +324,9 @@
         <option value=" ░▒▓█">Unicode Blocks</option>
         <option value=" ⠁⠃⠇⠏⠟⠿⡿⣿">Braille Dots</option>
         <option value=" ·∘○◎●">Geometric</option>
+        <option value="edge">Edge-aware (/ \ | - _)</option>
+        <option value="quad">Quadrant blocks 2×2 (▙▚▜)</option>
+        <option value="sext">Sextant blocks 2×3</option>
       </select>
       <button class="primary" onclick="downloadASCII()">Download .TXT</button>
       <button onclick="document.getElementById('asciiPreview').style.display='none'">Close</button>
@@ -445,7 +487,8 @@ function renderNow() {
 
   for (const fx of stack) {
     if (!fx.enabled) continue;
-    const str = fx.strength / 100, p = fx.param;
+    const str = fx.strength / 100, p = fx.param, more = DitherLab.EFFECTS[fx.type];
+    if (more) { more(d, w, h, { str, p, pal: fx.type.startsWith('ss_') ? rawPal : usePal, rand: DitherLab.rng(DitherLab.seedOf(fx.type)) }); continue; }
 
     if (fx.type.startsWith('ed_')) {
       DitherLab.diffuse(d, w, h, ED_KERNELS[fx.type], usePal, str, Math.random);
@@ -711,13 +754,17 @@ function renderNow() {
     } else if (fx.type.startsWith('ss_')) {
       const cell = Math.max(5, p + 3), copy = new Uint8ClampedArray(d);
       const chars = fx.type === 'ss_braille' ? ' ⠁⠃⠇⠏⠟⠿⡿⣿' : ' .:-=+*#%@';
+      const L = fx.type === 'ss_edge' ? DitherLab.lumArr(copy, w * h) : null, edgeAt = 30 + (1 - str) * 120;
       gridCtx.fillStyle = '#000'; gridCtx.fillRect(0, 0, w, h);
       gridCtx.font = `bold ${cell}px monospace`; gridCtx.textBaseline = 'top';
       for (let y = 0; y < h; y += cell) for (let x = 0; x < w; x += cell) {
         const i = (y*w+x)*4, r = copy[i], g = copy[i+1], b = copy[i+2], lum = lumOf(r,g,b)/255;
         const [nr, ng, nb] = closestColor(r, g, b, rawPal);
         gridCtx.fillStyle = `rgb(${nr},${ng},${nb})`;
-        if (fx.type === 'ss_ascii' || fx.type === 'ss_braille') {
+        if (L) {
+          const [gx, gy, m] = DitherLab.cellSlope(L, w, h, x, y, cell, cell);
+          gridCtx.fillText(Math.hypot(gx, gy) > edgeAt ? DitherLab.edgeChar(gx, gy) : chars[Math.min(chars.length-1, Math.floor(m/255*chars.length))], x, y);
+        } else if (fx.type === 'ss_ascii' || fx.type === 'ss_braille') {
           gridCtx.fillText(chars[Math.min(chars.length-1, Math.floor(lum*chars.length))], x, y);
         } else if (fx.type === 'ss_shapes') {
           const sz = lum * cell * str; gridCtx.fillRect(x+(cell-sz)/2, y+(cell-sz)/2, sz, sz);
@@ -879,14 +926,9 @@ async function exportSeparations() {
 
 function openASCII() { document.getElementById('asciiPreview').style.display = 'flex'; generateASCII(); }
 function generateASCII() {
-  const chars = document.getElementById('asciiCharset').value, w = gridCanvas.width, h = gridCanvas.height, d = gridCtx.getImageData(0,0,w,h).data;
-  const stepX = Math.max(2, Math.floor(w/100)), stepY = stepX * 2;
-  let txt = '';
-  for (let y = 0; y < h; y += stepY) {
-    for (let x = 0; x < w; x += stepX) { const i = (y*w+x)*4; txt += chars[Math.min(chars.length-1, Math.floor((lumOf(d[i],d[i+1],d[i+2])/255)*chars.length))]; }
-    txt += '\n';
-  }
-  document.getElementById('asciiText').textContent = txt;
+  const v = $('asciiCharset').value, w = gridCanvas.width, h = gridCanvas.height, d = gridCtx.getImageData(0,0,w,h).data;
+  const mode = ['edge', 'quad', 'sext'].includes(v) ? v : 'ramp';
+  $('asciiText').textContent = DitherLab.textArt(d, w, h, mode, mode === 'ramp' ? v : ' .:-=+*#%@');
 }
 function downloadASCII() {
   const a = document.createElement('a'); a.download = 'dither-lab-ascii.txt';
@@ -966,8 +1008,38 @@ const FX_INFO = {
   ss_braille: ['Redraws the picture from braille dots on black, more dots where lighter.', null, 'Character size.'],
   ss_shapes: ['Squares on black, bigger where the picture is lighter, in the palette colours.', 'Square size: lower makes every square smaller.', 'Cell size, in grid pixels.'],
   ss_triangles: ['Triangles on black, bigger where the picture is lighter, in the palette colours.', 'Triangle size: lower makes every triangle smaller.', 'Cell size, in grid pixels.'],
+  ed_riemersma: ['Dithers along a Hilbert curve, a path that winds through the picture in small turns instead of running along rows. No streaks in any direction: an even, hand-stippled grain.', ED_I, null],
+  ed_ostromoukhov: ['An error-diffusion dither whose weights change with the tone (Ostromoukhov, 2001). Cleaner mid-tones than Floyd-Steinberg, with fewer worm-like patterns.', ED_I, null],
+  pr_riso: ['A risograph print: the picture split into two inks, fluorescent pink and teal, that overlap on cream paper, with ink grain and the teal plate slightly out of line. Same every time.', 'How heavy the ink grain is.', 'How far out of line the teal plate is, in grid pixels.'],
+  pr_guilloche: ['Banknote engraving: wavy lines, thicker where the picture is darker, with a second set crossing them in the darker parts. The tone also bends the waves. Dark ink on cream.', 'Line thickness: lower makes every line thinner.', 'Line spacing, in grid pixels.'],
+  pr_cyanotype: ['A cyanotype (blueprint): tones become Prussian blue, the lightest parts go to bare paper, with paper fibres and uneven chemistry. Same every time.', 'How strong the paper fibres and blotches are.', 'How long the paper fibres are.'],
+  hw_zx: ['A ZX Spectrum screen: every 8 × 8 block can hold only two of the Spectrum\'s 8 colours, so colours clash at the block edges.', 'How much each block dithers between its two colours. Lower gives flat blocks.', null],
+  hw_ntsc: ['An old TV on a composite cable: colour smeared sideways, rainbow shimmer (dot crawl) on sharp upright edges, and ripples after them.', 'How strong the rainbow shimmer and ripples are.', 'How far the colour smears sideways.'],
+  hw_lcd: ['A Game Boy or Tamagotchi screen: square pixels in four shades of dark olive with gaps between them, each casting a faint shadow on the olive backing, and a ghost of the pixel to its left.', 'How strong the shadows and ghosting are.', 'Pixel size, in grid pixels.'],
+  hw_thermal: ['A thermal receipt: hard black and white, with dark and missing columns from a worn print head, faded bands and rows that slip sideways. Same every time.', 'How worn the printer is: more streaks, fades and slips.', null],
+  hw_jpeg: ['A badly saved JPEG: 8 × 8 blocks, smeared colour and specks round the edges. It is a real JPEG save and reload, not an imitation.', 'How low the quality is. 100% is the worst a JPEG can be saved.', null],
+  op_chrome: ['Liquid chrome: shapes and lettering swell like pillows and reflect hard bands of light, like polished metal (the Y2K look). Best on bold, flat graphics.', 'How much of the chrome covers the picture.', 'How far the swelling reaches: higher gives a wider, softer bevel.'],
+  op_halation: ['35 mm film halation: a red-orange glow round the brightest highlights, like light bouncing off the back of the film.', 'How strong the glow is.', 'How far the glow spreads.'],
+  op_prism: ['Prism dispersion: the picture split into a rainbow of colours, each a little bigger or smaller round the middle, so edges fan out into spectra. Strongest towards the edges of the picture.', 'How far the colours spread.', 'How many colours in the rainbow: more gives a smoother spread (and takes longer).'],
+  op_aerochrome: ['Infrared film (Aerochrome): greens go crimson and magenta, warm tones go gold, and blue skies go nearly black.', 'How much of the infrared colour shows.', null],
+  op_crtmask: ['A curved CRT screen up close: staggered red, green and blue phosphor dots, dark lines between the rows, and a dark rounded bezel.', 'How strong the phosphor dots and lines are.', 'Size of each group of red, green and blue dots, in grid pixels.'],
+  ss_edge: ['Characters that follow the edges: / \\ | - and _ along the picture\'s edges, and denser characters for lighter flat areas, on black, in the palette colours.', 'How many edges get line characters: higher finds fainter edges.', 'Character size.'],
+  pt_xdog: ['Ink outlines (XDoG): crisp black lines and fills on white, like manga, a woodblock print or an architect\'s sketch.', 'How much goes black: low gives outlines only, high fills the shadows too.', 'Line weight: higher gives bolder, simpler lines.'],
+  pt_kuwahara: ['Oil paint (Kuwahara): flattens texture into chunky brush strokes but keeps edges sharp. Good before a halftone or a dither.', null, 'Brush size, in grid pixels.'],
+  pt_lowpoly: ['Low-poly: the picture rebuilt from flat triangles, each the average colour under it, with more corners along the edges. Same every time.', 'How much the corners crowd onto edges. Lower scatters them evenly.', 'Triangle size: higher gives fewer, bigger triangles.'],
+  pat_truchet: ['Truchet tiles: each square holds two quarter circles, turned one way or the other by its brightness, so the tones become a maze of curves. Thicker lines where darker. Black on white.', 'Line thickness.', 'Tile size: twice this, in grid pixels.'],
+  pat_truchet_diag: ['Truchet tiles with one diagonal per square, leaning one way or the other by its brightness: the classic maze pattern. Thicker lines where darker. Black on white.', 'Line thickness.', 'Tile size: twice this, in grid pixels.'],
+  pt_reaction: ['Reaction-diffusion: organic coral or fingerprint stripes grown by a chemistry simulation, thicker where the picture is darker. Black on white. Same every time.', 'How much the picture sets the stripe width. Lower gives even stripes.', 'Stripe size: higher gives fewer, wider stripes.'],
+  ss_quad: ['Block shading: the picture as text-mode art. Each character (twice as tall as wide) is split into 2 × 2 parts, each part the character\'s light or dark colour, like quadrant block characters. In the palette colours: a small palette such as PICO-8 gives the true ANSI-art look.', null, 'Character size: each character is twice this wide, in grid pixels.'],
+  ss_sext: ['Block shading with 2 × 3 parts per character (sextant characters): finer detail than 2 × 2. In the palette colours: a small palette such as PICO-8 gives the true ANSI-art look.', null, 'Character size: each character is twice this wide, in grid pixels.'],
+  gl_headswitch: ['VHS head-switching: the bottom 5-10% of the frame torn sideways into noise, plus short white dropout streaks. Same every time.', 'How tall and how torn the bottom band is.', 'How many white dropout streaks.'],
+  gl_planet: ['Tiny planet: the picture wrapped into a circle with its bottom edge at the centre, so a horizon becomes a small round world.', 'How big the circle is.', null],
+  gl_tunnel: ['Tunnel: the picture wrapped into a circle with its top edge at the centre, so you look down a tunnel.', 'How big the circle is.', null],
+  gl_slitscan: ['Slit-scan: going down each column, a pixel brighter than the threshold is held and smeared downwards in a streak.', 'How bright a pixel must be to start a streak: higher gives more streaks.', 'How long each streak is.'],
+  gl_radial: ['Radial stretch: like slit-scan, but bright pixels are smeared outwards from the middle along rays.', 'How bright a pixel must be to start a streak: higher gives more streaks.', 'How long each streak is.'],
 };
-const SOFT = ['fx_glow', 'fx_flare', 'fx_starburst', 'fx_aurora', 'fx_sky', 'fx_particles', 'fx_vignette', 'fx_emboss'];
+const SOFT = ['fx_glow', 'fx_flare', 'fx_starburst', 'fx_aurora', 'fx_sky', 'fx_particles', 'fx_vignette', 'fx_emboss',
+  'op_halation', 'op_prism', 'op_chrome', 'pt_kuwahara', 'pr_cyanotype', 'pr_riso', 'hw_ntsc', 'hw_jpeg'];
 const SOFT_NOTE = 'For print, this adds soft tones. Put a dither after it, or use a Print screen, if the job needs solid ink.';
 const usesPalette = (t) => /^(ed_|ord_|ss_)/.test(t) || t === 'pat_halftone' || t === 'pat_diamond';
 
@@ -1065,7 +1137,7 @@ const HELP = {
     'The colours the dithers and patterns may use. Each pixel becomes the nearest palette colour, and the dither mixes them to fake the tones in between.',
     '<b>Full colour</b> keeps the picture\'s colours. The dithers (Error diffusion and Ordered) need a short list of colours to work with, so with Full colour they dither to black and white.',
     '<b>1-Bit Black &amp; White</b> is the one for a one-colour print. The others are retro looks: Game Boy greens, CGA, an amber or green screen, and more.',
-    'It only changes the effects that pick colours: the dithers, Dot pattern, Diamond dots and the Characters &amp; shapes group. Glitch and FX effects ignore it.',
+    'It only changes the effects that pick colours: the dithers (Riemersma and Ostromoukhov too), Dot pattern, Diamond dots, the Characters &amp; shapes group, Edge-aware ASCII and the two Block shading effects. The others ignore it.',
     'The palette is a look: for a screen print, every colour in it is one more screen.',
   ], ex: () => ({ show: 'whole', note: stack.some((f) => f.enabled && usesPalette(f.type)) ? '' : 'None of the effects in your stack use the palette right now, so these all look the same. Add a dither to see it work.',
     variants: choices('paletteSelect', [...$('paletteSelect').options].map((o) => [o.value, o.textContent.replace(/ \(.*/, '')])) }) },
@@ -1077,6 +1149,7 @@ const HELP = {
   ] },
   ascii: { title: 'ASCII text', text: [
     'Turns the picture into lines of characters, about 100 across: denser characters for the lighter parts.',
+    '<b>Edge-aware</b> puts / \\ | - and _ along the edges and denser characters elsewhere. <b>Quadrant blocks</b> and <b>Sextant blocks</b> split each character into 2 × 2 or 2 × 3 parts, lit where the picture is light: two or three times the detail. Sextant characters need a recent font that has them (Cascadia, JetBrains Mono, Iosevka); older fonts show boxes.',
     'Pick a set of characters, then <b>Download .TXT</b>. It is for fun and for posting as text, not a print file.',
     'Most fonts are taller than they are wide, so the text version looks squashed or stretched depending on the font.',
   ] },
@@ -1091,7 +1164,7 @@ function effectHelp(key) {
   const sliders = [`<b>Intensity:</b> ${inten || 'does nothing for this effect.'}`, `<b>Scale:</b> ${scale || 'does nothing for this effect.'}`];
   if (part === 'pick') return { title: 'Add effect', text: [
     'Pick an effect, then press <b>+ Add to Stack</b>. It goes to the bottom of the stack on the right, at 80% intensity, and runs after the effects above it.',
-    '<b>Error diffusion</b>: dithers that turn tones into scattered pixels, the classic one-bit look. <b>Ordered, halftone &amp; pattern</b>: dithers on a regular grid, dots, lines and engraving. <b>Glitch &amp; CRT</b>: broken TV and data looks. <b>Special FX &amp; optical</b>: glows, edges and colour maps. <b>Characters &amp; shapes</b>: the picture redrawn from letters or shapes.',
+    '<b>Error diffusion</b>: dithers that turn tones into scattered pixels, the classic one-bit look. <b>Ordered, halftone &amp; pattern</b>: dithers on a regular grid, dots, lines and engraving. <b>Glitch &amp; CRT</b>: broken TV and data looks. <b>Special FX &amp; optical</b>: glows, edges and colour maps. <b>Characters &amp; shapes</b>: the picture redrawn from letters or shapes. <b>Dithering &amp; printmaking</b>: two more dithers, risograph, banknote engraving and cyanotype. <b>Hardware &amp; formats</b>: ZX Spectrum, old TV, Game Boy screen, receipt printer and JPEG. <b>Y2K, optical &amp; film</b>: chrome, film glow, prism, infrared and a close-up CRT. <b>Algorithmic &amp; painterly</b>: outlines, oil paint, triangles, tiles, stripes and block characters. <b>Glitch &amp; distortion</b>: tape tear, tiny planet, tunnel and smears.',
     'The ones marked <i>look only</i> imitate print dots on screen. For real print dots, use <b>Print screen</b>.',
     `<b>Picked now: ${name}.</b> ${what}`, ...sliders, ...soft,
   ], ex: () => ({ show: 'both', frac: 0.2, variants: [{ cap: 'Your stack now' },
