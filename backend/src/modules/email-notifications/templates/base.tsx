@@ -161,4 +161,19 @@ export const Base: React.FC<BaseProps> = ({ preview, children, unsubscribeUrl })
   )
 }
 
+/** Staff new-order emails: amber "Created by staff" or green "Online store order" (lib/order-source.ts). */
+export const OrderSourceBanner: React.FC<{ source?: { by: 'staff' | 'online'; label: string } | null }> = ({ source }) => {
+  if (!source) return null
+  const staff = source.by === 'staff'
+  const [bg, edge, ink] = staff ? ['#fffbeb', '#d97706', '#92400e'] : ['#ecfdf5', '#059669', '#065f46']
+  return (
+    <Section style={{ margin: '16px 0 0', padding: '12px 16px', background: bg, borderLeft: `6px solid ${edge}`, borderRadius: '8px' }}>
+      <Text style={{ margin: 0, fontSize: '16px', fontWeight: 800, letterSpacing: '0.06em', textTransform: 'uppercase', color: ink }}>
+        {staff ? 'Created by staff' : 'Online store order'}
+      </Text>
+      <Text style={{ margin: '2px 0 0', fontSize: '14px', color: ink }}>{source.label}</Text>
+    </Section>
+  )
+}
+
 export { NAVY, MAGENTA, ACCENT, SLATE, MUTED, BORDER, BG_SUBTLE, STYLES }

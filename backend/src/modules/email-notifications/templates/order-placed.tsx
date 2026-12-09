@@ -1,6 +1,6 @@
 import { Text, Section, Hr, Row, Column } from 'react-email'
 import * as React from 'react'
-import { Base, STYLES, NAVY, SLATE, BORDER, BG_SUBTLE } from './base'
+import { Base, OrderSourceBanner, STYLES, NAVY, SLATE, BORDER, BG_SUBTLE } from './base'
 import { OrderDTO, OrderAddressDTO } from '@medusajs/framework/types'
 import type { OpenQuoteSummary } from '../../../lib/open-quotes'
 
@@ -31,6 +31,8 @@ export interface OrderPlacedTemplateProps {
   adminQuotesUrl?: string | null
   /** Customer's purchase-order number (order.metadata.po_number); shown when set. */
   poNumber?: string | null
+  /** Merchant only: Staff vs Online banner (lib/order-source.ts). */
+  orderSource?: { by: 'staff' | 'online'; label: string } | null
 }
 
 export const isOrderPlacedTemplateData = (data: any): data is OrderPlacedTemplateProps =>
@@ -46,6 +48,7 @@ export const OrderPlacedTemplate: React.FC<OrderPlacedTemplateProps> & {
   openQuotes,
   adminQuotesUrl,
   poNumber,
+  orderSource,
 }) => {
   const isMerchant = audience === 'merchant'
   const effectivePreview =
@@ -67,6 +70,7 @@ export const OrderPlacedTemplate: React.FC<OrderPlacedTemplateProps> & {
         Order #{order.display_id} &middot; {eyebrow}
       </Text>
       <Text style={STYLES.h1}>{title}</Text>
+      {isMerchant ? <OrderSourceBanner source={orderSource} /> : null}
 
       {isMerchant ? (
         <Section style={{ margin: '20px 0 0' }}>

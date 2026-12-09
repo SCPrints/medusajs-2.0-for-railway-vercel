@@ -1,6 +1,6 @@
 import { Text, Section, Hr, Row, Column } from 'react-email'
 import * as React from 'react'
-import { Base, STYLES, NAVY, SLATE, BORDER, BG_SUBTLE } from './base'
+import { Base, OrderSourceBanner, STYLES, NAVY, SLATE, BORDER, BG_SUBTLE } from './base'
 import { OrderDTO, OrderAddressDTO } from '@medusajs/framework/types'
 
 export const FULFILLMENT_ORDER_PLACED = 'fulfillment-order-placed'
@@ -43,6 +43,8 @@ export interface FulfillmentOrderPlacedTemplateProps {
   externalRef?: string | null
   requestedShipBy?: string | null
   placedByName?: string | null
+  /** Merchant only: Staff vs Online banner (lib/order-source.ts). */
+  orderSource?: { by: 'staff' | 'online'; label: string } | null
 }
 
 export const isFulfillmentOrderPlacedData = (
@@ -65,6 +67,7 @@ export const FulfillmentOrderPlacedTemplate: React.FC<FulfillmentOrderPlacedTemp
   externalRef,
   requestedShipBy,
   placedByName,
+  orderSource,
 }) => {
   const isMerchant = audience === 'merchant'
   const effectivePreview =
@@ -87,6 +90,7 @@ export const FulfillmentOrderPlacedTemplate: React.FC<FulfillmentOrderPlacedTemp
         Order #{order.display_id} &middot; {eyebrow}
       </Text>
       <Text style={STYLES.h1}>{title}</Text>
+      {isMerchant ? <OrderSourceBanner source={orderSource} /> : null}
 
       {isMerchant ? (
         <Section style={{ margin: '20px 0 0' }}>

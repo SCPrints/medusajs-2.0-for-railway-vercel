@@ -417,6 +417,8 @@ export const convertQuoteToOrder = async (
         quote_id: quote.id,
         quote_public_id: quote.public_id,
         converted_by: args.actorId,
+        // The staff new-order email reads this: Staff vs Online (lib/order-source.ts).
+        converted_via: via,
         ...(balanceDueAt ? { balance_due_at: balanceDueAt } : {}),
         ...(deliveryMethod ? { delivery_method: deliveryMethod } : {}),
         // Rush sold in the Job pricer: shortens the due date, flags the job,

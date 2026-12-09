@@ -18,6 +18,7 @@ import {
 import { parseNotificationEmailList } from "../lib/notification-recipients"
 import { findOpenQuotes, openQuoteSubjectTag } from "../lib/open-quotes"
 import { orderInboxAddress } from "../lib/order-inbox-alias"
+import { orderSource, orderSourceSubjectTag, resolveOrderSource } from "../lib/order-source"
 import { resolveOrderPoNumber } from "../lib/po-number"
 import { getPostHog } from "../lib/posthog"
 import { ORGANISATION_MODULE } from "../modules/organisation"
@@ -188,6 +189,7 @@ export default async function orderPlacedHandler({
     }
 
     // Internal alert — uses FULFILLMENT_NOTIFICATION_EMAIL with fallback to ORDER_NOTIFICATION_EMAIL
+    const fulfillmentSource = orderSource(meta, null)
     const internalInboxes = parseNotificationEmailList(
       FULFILLMENT_NOTIFICATION_EMAIL ||
         ORDER_NOTIFICATION_EMAIL ||
@@ -202,7 +204,7 @@ export default async function orderPlacedHandler({
           data: {
             emailOptions: {
               replyTo: order.email ?? replyToSupport,
-              subject: `New fulfillment order from ${organisationName} — #${displayId}`,
+              subject: `${orderSourceSubjectTag(fulfillmentSource)}New fulfillment order from ${organisationName} — #${displayId}`,
             },
             order,
             shippingAddress,
@@ -213,6 +215,7 @@ export default async function orderPlacedHandler({
             externalRef,
             requestedShipBy,
             placedByName,
+            orderSource: fulfillmentSource,
             preview: `New fulfillment order from ${organisationName} — #${displayId}`,
           },
         })
@@ -380,6 +383,8 @@ export default async function orderPlacedHandler({
       })
     : []
   const quoteTag = openQuoteSubjectTag(openQuotes)
+  const source = await resolveOrderSource(container, data.id, meta)
+  const sourceTag = orderSourceSubjectTag(source)
   const adminQuotesUrl = `${(ADMIN_PUBLIC_URL || BACKEND_URL).replace(/\/$/, "")}/app/jobs`
 
   for (const inbox of merchantInboxes) {
@@ -391,7 +396,7 @@ export default async function orderPlacedHandler({
         data: {
           emailOptions: {
             replyTo: order.email ?? replyToSupport,
-            subject: `${quoteTag}New order #${displayId}`,
+            subject: `${sourceTag}${quoteTag}New order #${displayId}`,
           },
           order,
           shippingAddress,
@@ -399,7 +404,8 @@ export default async function orderPlacedHandler({
           poNumber,
           openQuotes,
           adminQuotesUrl,
-          preview: `${quoteTag}New order #${displayId}`,
+          orderSource: source,
+          preview: `${sourceTag}${quoteTag}New order #${displayId}${source ? ` · ${source.label}` : ""}`,
         },
       })
     } catch (error) {
