@@ -215,4 +215,75 @@ assert.deepStrictEqual([[1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, -1]].map(
   assert(ink(40) > ink(215) + 0.3, "reaction-diffusion: dark and light got the same ink");
 }
 
+// 15. The effects added 9 Dec 2026.
+{
+  const flat = (w, h, v) => img(w, h, () => (Array.isArray(v) ? v : [v, v, v]));
+  const same = (a, b) => a.every((v, i) => v === b[i]);
+  const px = (d, w, x, y) => [...d.subarray((y * w + x) * 4, (y * w + x) * 4 + 3)];
+  const inkOf = (d) => { let k = 0; for (let i = 0; i < d.length; i += 4) k += 255 - L.lumOf(d[i], d[i + 1], d[i + 2]); return k / (d.length / 4) / 255; };
+  // Teletext: 8 colours only, at most one colour plus black per character, the left column black, and a
+  // colour change along a row costs exactly one black character.
+  {
+    const w = 400, h = 250, d = img(w, h, (x) => (x < 200 ? [255, 0, 0] : [0, 255, 0])); run("hw_teletext", d, w, h, { str: 1 });
+    const TT = [0, 255];
+    for (let r = 0; r < 25; r++) {
+      const kinds = [];
+      for (let c = 0; c < 40; c++) {
+        const seen = new Set();
+        for (let y = r * 10; y < r * 10 + 10; y++) for (let x = c * 10; x < c * 10 + 10; x++) { const q = px(d, w, x, y); assert(q.every((v) => TT.includes(v)), "teletext: not one of the 8 colours"); seen.add(q.join()); }
+        assert(seen.size <= 2 && (seen.size < 2 || seen.has("0,0,0")), `teletext: character ${c} of row ${r} has ${[...seen]}`);
+        kinds.push([...seen].find((k) => k !== "0,0,0") || "black");
+      }
+      assert.strictEqual(kinds[0], "black", "teletext: the left column must be black");
+      assert.strictEqual(kinds.filter((k) => k === "black").length, 2, `teletext row ${r}: ${kinds.join(" ")}`);
+      assert(kinds.includes("255,0,0") && kinds.includes("0,255,0"), "teletext: lost a colour");
+    }
+  }
+  // Game Boy Camera: the 4 greens only, a 128 x 112 window of 2 x 2 squares at 320 x 288, ringed by the darkest green.
+  {
+    const w = 320, h = 288, d = busy(w, h), GBC = ["15,56,15", "48,98,48", "139,172,15", "155,188,15"]; run("hw_gbcam", d, w, h);
+    for (let i = 0; i < d.length; i += 4) assert(GBC.includes(`${d[i]},${d[i + 1]},${d[i + 2]}`), "Game Boy: not one of the 4 greens");
+    for (const [x, y] of [[31, 100], [288, 100], [100, 31], [100, 256]]) assert.strictEqual(px(d, w, x, y).join(), GBC[0], `Game Boy: no dark line at ${x}, ${y}`);
+    for (let vy = 0; vy < 112; vy += 7) for (let vx = 0; vx < 128; vx += 5) { const x = 32 + vx * 2, y = 32 + vy * 2, a = px(d, w, x, y).join(); assert([[1, 0], [0, 1], [1, 1]].every(([i, j]) => px(d, w, x + i, y + j).join() === a), "Game Boy: a screen pixel isn't one flat 2 x 2 square"); }
+  }
+  // Quadtree: a flat area stays one block of its exact colour.
+  {
+    const w = 128, h = 64, d = img(w, h, (x, y) => (x < 64 ? [(x * 37 + y * 11) % 256, (x * 5 + y * 29) % 256, ((x ^ y) * 9) % 256] : [128, 90, 40])); run("pt_quadtree", d, w, h);
+    for (let y = 1; y < h; y++) for (let x = 65; x < w; x++) assert.strictEqual(px(d, w, x, y).join(), "128,90,40", "quadtree: the flat half was split or changed");
+  }
+  // Cellular automata: a blinker turns upright in one generation of Life; a solid block dies in Life and stays in Day & Night.
+  {
+    const d = img(9, 9, (x, y) => (y === 4 && x >= 3 && x <= 5 ? [0, 0, 0] : [255, 255, 255])); run("pt_life", d, 9, 9, { p: 2, str: 0 });
+    for (let y = 0; y < 9; y++) for (let x = 0; x < 9; x++) assert.strictEqual(d[(y * 9 + x) * 4], x === 4 && y >= 3 && y <= 5 ? 0 : 255, `Life: blinker wrong at ${x}, ${y}`);
+    const b1 = flat(30, 20, 0); run("pt_life", b1, 30, 20); assert(only(b1, [255]), "Life: a solid block should die of overcrowding");
+    const b2 = flat(30, 20, 0); run("pt_daynight", b2, 30, 20); assert(only(b2, [0]), "Day & Night: a solid block should stay");
+    const b3 = flat(30, 20, 255); run("pt_daynight", b3, 30, 20); assert(only(b3, [255]), "Day & Night: white should stay white");
+  }
+  // Anaglyph: inside a bright (near) area, a faint stripe sits further right in the red (left eye) view than in
+  // the cyan one, by about Intensity x width / 100; on a dark (far) area, the other way round.
+  for (const [bg, sign] of [[255, 1], [20, -1]]) {
+    const w = 400, h = 20, d = img(w, h, (x) => (x === 200 ? [bg - 15 * sign, bg - 15 * sign, bg - 15 * sign] : [bg, bg, bg])); run("pm_anaglyph", d, w, h, { p: 1, str: 1 });
+    const at = (c) => { let best = 0; for (let x = 1; x < w; x++) if (Math.abs(d[(10 * w + x) * 4 + c] - bg) > Math.abs(d[(10 * w + best) * 4 + c] - bg)) best = x; return best; };
+    assert(Math.abs(at(0) - at(1) - sign * 4) <= 1, `anaglyph on ${bg}: red at ${at(0)}, cyan at ${at(1)}`);
+  }
+  // Nothing bright, nothing to streak; nothing to see, nothing to trace or light.
+  const dk = flat(64, 48, 40), dk0 = Uint8ClampedArray.from(dk); run("op_diffract6", dk, 64, 48); assert(same(dk, dk0), "diffraction: streaks without highlights");
+  const df = flat(64, 48, 128); run("op_darkfield", df, 64, 48); assert(only(df, [2, 3, 6]), "darkfield: a flat picture should be black");
+  const sc = flat(64, 48, 0); run("hw_scope", sc, 64, 48); for (let i = 0; i < sc.length; i += 4) assert(sc[i + 1] <= 38, "oscilloscope: a beam on a black picture");
+  for (const k of ["pt_flowfield", "pt_tsp"]) { const wt = flat(96, 64, 255); run(k, wt, 96, 64); assert(inkOf(wt) < 0.03, `${k}: ink on white`); }
+  // Darker in, more ink out.
+  for (const k of ["pt_flowfield", "pt_tsp", "pt_stringart", "pm_xerox", "pm_lino"]) {
+    const a = flat(160, 120, 60), b = flat(160, 120, 200); run(k, a, 160, 120); run(k, b, 160, 120);
+    assert(inkOf(a) > inkOf(b) + 0.1, `${k}: dark ${inkOf(a).toFixed(2)} vs light ${inkOf(b).toFixed(2)}`);
+  }
+  const lino = busy(96, 64); run("pm_lino", lino, 96, 64); assert(new Set(Array.from({ length: lino.length / 4 }, (_, i) => lino[i * 4])).size === 2, "lino-cut: not just ink and paper");
+  const sa = busy(160, 120); run("pt_stringart", sa, 160, 120); assert.deepStrictEqual(px(sa, 160, 0, 0), [245, 241, 232], "string art: thread outside the circle");
+  const st = flat(64, 48, 255); run("ss_stitch", st, 64, 48, { pal: null }); for (let i = 0; i < st.length; i += 4) assert(st[i] <= 234, "cross-stitch: stitches on white");
+  // At 0% these leave the picture exactly as it was.
+  for (const k of ["pm_fluted", "op_heathaze"]) { const a = busy(96, 64), a0 = Uint8ClampedArray.from(a); run(k, a, 96, 64, { str: 0 }); assert(same(a, a0), `${k} at 0% changed the picture`); }
+  // Tilt-shift: the top is blurred, the sharp band is not.
+  { const w = 96, h = 64, d = busy(w, h); run("op_tiltshift", d, w, h); const rough = (y) => { let s = 0; for (let x = 0; x < w - 1; x++) s += Math.abs(d[(y * w + x) * 4 + 1] - d[(y * w + x + 1) * 4 + 1]); return s; };
+    assert(rough(2) < rough(Math.round(h * 0.58)) * 0.5, "tilt-shift: the top isn't blurrier than the sharp band"); }
+}
+
 console.log("dither-lab: all checks passed");

@@ -909,6 +909,562 @@
     }
   }
 
+  // ======== More effects (added 9 Dec 2026): physical media, retro hardware, optics, generative geometry.
+
+  // Ink coverage (Float32Array 0..1, w x h). disc: a round dab, keeping the darker of old and new.
+  function disc(cov, w, h, x, y, r) {
+    const x0 = Math.max(0, Math.floor(x - r - 1)), x1 = Math.min(w - 1, Math.ceil(x + r + 1)), y0 = Math.max(0, Math.floor(y - r - 1)), y1 = Math.min(h - 1, Math.ceil(y + r + 1));
+    for (let yy = y0; yy <= y1; yy++) for (let xx = x0; xx <= x1; xx++) {
+      const a = c01(r + 0.5 - Math.hypot(xx - x, yy - y)), k = yy * w + xx;
+      if (a > cov[k]) cov[k] = a;
+    }
+  }
+  function strokeSeg(cov, w, h, x0, y0, x1, y1, r) {
+    const m = Math.max(1, Math.ceil(Math.hypot(x1 - x0, y1 - y0) / 0.6));
+    for (let t = 0; t <= m; t++) disc(cov, w, h, x0 + ((x1 - x0) * t) / m, y0 + ((y1 - y0) * t) / m, r);
+  }
+  // A 1 px anti-aliased line (Xiaolin Wu), added on, so crossing threads build up.
+  function wuLine(acc, w, h, x0, y0, x1, y1) {
+    const steep = Math.abs(y1 - y0) > Math.abs(x1 - x0);
+    if (steep) { [x0, y0] = [y0, x0]; [x1, y1] = [y1, x1]; }
+    if (x0 > x1) { [x0, x1] = [x1, x0]; [y0, y1] = [y1, y0]; }
+    const g = x1 === x0 ? 0 : (y1 - y0) / (x1 - x0), put = (a, b, v) => { const px = steep ? b : a, py = steep ? a : b; if (px >= 0 && py >= 0 && px < w && py < h) acc[py * w + px] += v; };
+    for (let x = Math.round(x0); x <= Math.round(x1); x++) { const y = y0 + g * (x - x0), yi = Math.floor(y), f = y - yi; put(x, yi, 1 - f); put(x, yi + 1, f); }
+  }
+  const samp1 = (f, w, h, x, y) => { // bilinear sample of a one-channel plane, edges clamped
+    x = x < 0 ? 0 : x > w - 1 ? w - 1 : x; y = y < 0 ? 0 : y > h - 1 ? h - 1 : y;
+    const x0 = x | 0, y0 = y | 0, x1 = Math.min(w - 1, x0 + 1), y1 = Math.min(h - 1, y0 + 1), fx = x - x0, fy = y - y0;
+    return (f[y0 * w + x0] * (1 - fx) + f[y0 * w + x1] * fx) * (1 - fy) + (f[y1 * w + x0] * (1 - fx) + f[y1 * w + x1] * fx) * fy;
+  };
+  const tone01 = (d, w, h, sigma) => { const n = w * h, L = lumArr(d, n); for (let k = 0; k < n; k++) L[k] /= 255; return sigma > 0 ? gaussBlur(L, w, h, sigma) : L; };
+  const slopes = (S, w, h) => { // central differences
+    const gx = new Float32Array(w * h), gy = new Float32Array(w * h);
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const k = y * w + x; gx[k] = (S[y * w + Math.min(w - 1, x + 1)] - S[y * w + Math.max(0, x - 1)]) / 2; gy[k] = (S[Math.min(h - 1, y + 1) * w + x] - S[Math.max(0, y - 1) * w + x]) / 2; }
+    return [gx, gy];
+  };
+  // Structure tensor smoothed over sigma: per pixel the doubled angle of the strongest slope, and its strength.
+  const tensor = (gx, gy, w, h, sigma) => {
+    const n = w * h, xx = new Float32Array(n), yy = new Float32Array(n), xy = new Float32Array(n);
+    for (let k = 0; k < n; k++) { xx[k] = gx[k] * gx[k]; yy[k] = gy[k] * gy[k]; xy[k] = gx[k] * gy[k]; }
+    return [gaussBlur(xx, w, h, sigma), gaussBlur(yy, w, h, sigma), gaussBlur(xy, w, h, sigma)];
+  };
+  const quantile = (f, q) => { const s = Float32Array.from(f).sort(); return s[Math.min(s.length - 1, Math.max(0, Math.floor(s.length * q)))]; };
+
+  // ---- Photocopy / zine: the sheet fed in slightly crooked, the tones crushed by a hard S-curve to near
+  // black and white, grey toner haloes round the dark areas, toner dust, a drum streak, and bare specks
+  // where the toner did not take in the solid blacks.
+  function pmXerox(d, w, h, o) {
+    const n = w * h, s = o.str, R = o.rand, ink = new Float32Array(n), ang = (0.004 + 0.01 * s) * (R() < 0.5 ? -1 : 1);
+    const cs = Math.cos(ang), sn = Math.sin(ang), cx = w / 2, cy = h / 2, gain = 7 + 16 * s, sig = (t) => 1 / (1 + Math.exp(-(t - 0.52) * gain)), s0 = sig(0), s1 = sig(1);
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+      const sx = cx + (x - cx) * cs - (y - cy) * sn, sy = cy + (x - cx) * sn + (y - cy) * cs;
+      const t = sx < -0.5 || sy < -0.5 || sx > w - 0.5 || sy > h - 0.5 ? 1 : lumOf(sample(d, w, h, sx, sy, 0), sample(d, w, h, sx, sy, 1), sample(d, w, h, sx, sy, 2)) / 255; // past the edge: the white lid
+      ink[y * w + x] = 1 - (sig(t) - s0) / (s1 - s0);
+    }
+    const halo = gaussBlur(ink, w, h, 1 + o.p * 0.5), grain = noiseField(w, h, 0.7, 0.7, R), dust = new Float32Array(n), streak = new Float32Array(w);
+    for (let k = 0; k < 2; k++) { const x0 = (R() * w) | 0, a = 0.06 + R() * 0.1 * s; for (let x = x0; x < Math.min(w, x0 + 1 + ((R() * 2) | 0)); x++) streak[x] = a; }
+    for (let k = Math.round(n * 0.0015 * s); k > 0; k--) disc(dust, w, h, R() * w, R() * h, 0.2 + R() * R() * 1.6);
+    for (let k = 0; k < n; k++) {
+      let v = c01(Math.max(ink[k], halo[k] * (0.25 + 0.3 * s), dust[k]) + streak[k % w] + grain[k] * 0.03 * s);
+      if (v > 0.85 && R() < 0.012 * s) v = 0.3;
+      const i = k * 4; d[i] = 242 - 220 * v; d[i + 1] = 240 - 218 * v; d[i + 2] = 234 - 208 * v; // paper to toner
+    }
+  }
+
+  // ---- Lino-cut: the tone flattened into 5 bands with hand-rough edges. The darkest prints solid ink and
+  // the lightest is carved clean away; the bands between are carved with long gouge cuts that follow the
+  // contours (and wander where the picture is flat), tapering at each end, wider in the lighter bands.
+  function pmLino(d, w, h, o) {
+    const n = w * h, sp = Math.max(3, o.p * 1.2), R = o.rand, S = tone01(d, w, h, 1 + sp * 0.25), rough = noiseField(w, h, 1.2, 1.2, R), band = new Uint8Array(n), cut = new Float32Array(n);
+    for (let k = 0; k < n; k++) band[k] = Math.min(4, Math.floor(c01(S[k] + rough[k] * 0.02) * 5));
+    const hw = [0, 0.13, 0.24, 0.36].map((f) => f * sp * (0.6 + 0.6 * o.str));
+    for (const pts of streamlines(S, w, h, sp, R)) for (let a = 0; a < pts.length; ) { // each line cut as a run of gouges
+      const b = Math.min(pts.length, a + Math.round(sp * (2 + R() * 5)));
+      for (let j = a; j < b; j++) {
+        const p = pts[j], bd = band[Math.min(h - 1, Math.round(p[1])) * w + Math.min(w - 1, Math.round(p[0]))];
+        if (bd > 0 && bd < 4) disc(cut, w, h, p[0], p[1], hw[bd] * Math.sin((Math.PI * (j - a + 0.5)) / (b - a)) ** 0.6);
+      }
+      a = b + Math.round(sp * (0.3 + R() * 0.6));
+    }
+    for (let k = 0; k < n; k++) { const i = k * 4, white = band[k] === 4 || (band[k] > 0 && cut[k] > 0.5); d[i] = white ? 240 : 24; d[i + 1] = white ? 232 : 20; d[i + 2] = white ? 214 : 18; }
+  }
+
+  // ---- Cross-stitch: each square of the grid an X of two threads in the square's average colour (snapped to
+  // the palette, if one is picked), over the cloth's weave. Each thread is rounded, with a sheen and a twist,
+  // the top one crossing over the bottom one, and casts a small shadow. Squares near white stay bare cloth.
+  function ssStitch(d, w, h, o) {
+    const c = Math.max(4, Math.round(o.p * 1.5)), cw = Math.ceil(w / c), ch = Math.ceil(h / c), s = o.str, col = [], hw = 0.21, sh = 0.09;
+    for (let cy = 0; cy < ch; cy++) for (let cx = 0; cx < cw; cx++) {
+      let r = 0, g = 0, b = 0, k = 0;
+      for (let y = cy * c; y < Math.min(h, (cy + 1) * c); y++) for (let x = cx * c; x < Math.min(w, (cx + 1) * c); x++) { const i = (y * w + x) * 4; r += d[i]; g += d[i + 1]; b += d[i + 2]; k++; }
+      r /= k; g /= k; b /= k;
+      col.push(lumOf(r, g, b) > 236 ? null : o.pal ? closestColor(r, g, b, o.pal) : [r, g, b]);
+    }
+    // each thread pinched where it goes into the hole at a corner, so every X stands apart from its neighbours
+    const tw = (t) => hw * (0.45 + 0.55 * Math.sin(Math.PI * c01(t))), wT = (u, v) => tw((u - v + 1) / 2), wB = (u, v) => tw((u + v) / 2);
+    const onThread = (u, v) => Math.abs(u + v - 1) / Math.SQRT2 < wT(u, v) || Math.abs(u - v) / Math.SQRT2 < wB(u, v);
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+      const cx = (x / c) | 0, cy = (y / c) | 0, u = (x - cx * c + 0.5) / c, v = (y - cy * c + 0.5) / c, i = (y * w + x) * 4, m = col[cy * cw + cx];
+      const aT = (u + v - 1) / Math.SQRT2, aB = (u - v) / Math.SQRT2, top = Math.abs(aT) < wT(u, v); // signed distance across each thread
+      if (m && (top || Math.abs(aB) < wB(u, v))) {
+        const across = top ? aT / wT(u, v) : aB / wB(u, v), along = top ? u - v : u + v, round = Math.sqrt(1 - across * across);
+        const twist = 0.08 * Math.sin(2 * Math.PI * (along * 2.4 + across * 0.6)), sheen = Math.max(0, round - 0.75) * 4 * (top ? 1 : 0.6);
+        const f = 1 + s * (0.65 * round - 0.5 + twist - (top ? 0 : 0.1));
+        for (let j = 0; j < 3; j++) d[i + j] = m[j] * f + 70 * s * sheen;
+        continue;
+      }
+      const cu = Math.min(u, 1 - u), cv = Math.min(v, 1 - v); // cloth: holes at the corners, a weave, the shadow
+      let f = Math.hypot(cu, cv) < 0.11 ? 0.7 : 0.95 + 0.05 * ((((x / 2) | 0) + ((y / 2) | 0)) & 1);
+      if (m && onThread(u - sh, v - sh)) f *= 1 - 0.4 * s;
+      d[i] = 234 * f; d[i + 1] = 228 * f; d[i + 2] = 212 * f;
+    }
+  }
+
+  // ---- Fluted (reeded) glass: upright ribs, each a half-round lens that shows a mirrored, squeezed strip of
+  // what is behind it, darker at each rib's sides, with a highlight down one side.
+  function pmFluted(d, w, h, o) {
+    const src = new Uint8ClampedArray(d), sw = Math.max(4, o.p * 2.5), s = o.str;
+    for (let x = 0; x < w; x++) {
+      const k = Math.floor(x / sw), ck = (k + 0.5) * sw, t = ((x - k * sw + 0.5) / sw) * 2 - 1;
+      const sx = ck + (sw / 2) * (t * (1 - 2.4 * s) + 0.5 * s * t * t * t) - 0.5, shade = 1 - s * 0.3 * (1 - Math.sqrt(1 - t * t)), hi = 70 * s * Math.exp(-(((t + 0.45) / 0.13) ** 2));
+      for (let y = 0; y < h; y++) { const i = (y * w + x) * 4; for (let c = 0; c < 3; c++) d[i + c] = sample(src, w, h, sx, y, c) * shade + hi; }
+    }
+  }
+
+  // ---- Red / cyan anaglyph: brightness taken as depth (bright = near, mid grey = on the page). Each row is
+  // drawn twice, every pixel pushed sideways by its own depth: right for the left eye's view (red), left
+  // for the right eye's (cyan), so near things cross and stand out of the page with 3D glasses. Where views
+  // overlap the nearer pixel wins; stretched parts are filled in between. Half-colour: red is the left view in grey.
+  function pmAnaglyph(d, w, h, o) {
+    const src = new Uint8ClampedArray(d), depth = tone01(d, w, h, Math.max(1, o.p)), maxS = (o.str * w) / 50, col = new Float32Array(w * 3), zb = new Float32Array(w);
+    for (let y = 0; y < h; y++) for (const eye of [1, -1]) {
+      zb.fill(-1);
+      let t0 = 0, z0 = 0;
+      for (let x = 0; x < w; x++) {
+        const k = y * w + x, z = depth[k], t1 = x + (eye * (z - 0.5) * maxS) / 2, kp = x ? k - 1 : k;
+        if (!x) { t0 = t1 - 1; z0 = z; }
+        for (let t = Math.max(0, Math.ceil(Math.min(t0, t1))); t <= Math.min(w - 1, Math.floor(Math.max(t0, t1))); t++) {
+          let f = t1 === t0 ? 1 : (t - t0) / (t1 - t0);
+          if (Math.abs(t1 - t0) > 1.5) f = z < z0 ? 1 : 0; // a gap opened behind a near edge: fill it with the farther side, not a smear
+          const zz = z0 + (z - z0) * f;
+          if (zz >= zb[t]) { zb[t] = zz; for (let c = 0; c < 3; c++) col[t * 3 + c] = src[kp * 4 + c] + (src[k * 4 + c] - src[kp * 4 + c]) * f; }
+        }
+        t0 = t1; z0 = z;
+      }
+      for (let t = 0, last = -1; t < w; t++) if (zb[t] >= 0) last = t; else if (last >= 0) col.copyWithin(t * 3, last * 3, last * 3 + 3); // gaps at the edge: repeat
+      for (let t = w - 1, next = -1; t >= 0; t--) if (zb[t] >= 0) next = t; else if (next >= 0 && t < next) { let l = t; while (l >= 0 && zb[l] < 0) l--; if (l < 0) col.copyWithin(t * 3, next * 3, next * 3 + 3); }
+      for (let x = 0; x < w; x++) { const i = (y * w + x) * 4; if (eye === 1) d[i] = lumOf(col[x * 3], col[x * 3 + 1], col[x * 3 + 2]); else { d[i + 1] = col[x * 3 + 1]; d[i + 2] = col[x * 3 + 2]; } }
+    }
+  }
+
+  // ---- Game Boy Camera (1998): a 128 x 112 picture in the 4 greens, with the sensor's blown-out contrast and
+  // edge sharpening and a 2 x 2 Bayer dither, in the middle of a 160 x 144 screen inside a border frame.
+  const GB = [[15, 56, 15], [48, 98, 48], [139, 172, 15], [155, 188, 15]], BAYER2 = [0, 2, 3, 1];
+  const m8 = (a) => ((a % 8) + 8) % 8;
+  function gbFrame(style, vx, vy) { // 0 darkest .. 3 lightest; the frame fills whatever is round the picture
+    const ox = vx < 0 ? -vx : vx > 127 ? vx - 127 : 0, oy = vy < 0 ? -vy : vy > 111 ? vy - 111 : 0, dist = Math.max(ox, oy);
+    if (dist === 1) return 0; // a dark line round the picture
+    if (style === 2) return oy >= 4 && oy <= 9 && m8(vx) >= 2 && m8(vx) <= 5 ? 3 : dist === 2 ? 1 : 0; // film strip with sprocket holes
+    if (dist === 2) return 3;
+    if (style === 0) return m8(vx) % 4 === 0 && m8(vy) % 4 === 0 ? 1 : 3; // plain, dotted
+    if (style === 1) return (Math.floor(vx / 4) + Math.floor(vy / 4)) & 1 ? 1 : 2; // checks
+    return m8(vx + vy) < 4 ? 1 : 2; // stripes
+  }
+  function hwGbcam(d, w, h, o) {
+    const ps = Math.min(w / 160, h / 144), x0 = (w - 128 * ps) / 2, y0 = (h - 112 * ps) / 2, sc = Math.max(128 / w, 112 / h), m = Math.max(1, Math.ceil(1 / sc / 2));
+    const T = new Float32Array(128 * 112), s = o.str, out = new Uint8Array(128 * 112);
+    for (let vy = 0; vy < 112; vy++) for (let vx = 0; vx < 128; vx++) { // the picture cropped to fill the window
+      let sum = 0;
+      for (let j = 0; j < m; j++) for (let i = 0; i < m; i++) {
+        const sx = w / 2 + (vx - 64 + (i + 0.5) / m) / sc - 0.5, sy = h / 2 + (vy - 56 + (j + 0.5) / m) / sc - 0.5;
+        sum += lumOf(sample(d, w, h, sx, sy, 0), sample(d, w, h, sx, sy, 1), sample(d, w, h, sx, sy, 2));
+      }
+      T[vy * 128 + vx] = sum / (m * m * 255);
+    }
+    const lo = quantile(T, 0.03), hi = quantile(T, 0.97), B = gaussBlur(T, 128, 112, 1), st = (v) => c01((v - lo) / (hi - lo || 1));
+    for (let k = 0; k < T.length; k++) {
+      let t = st(T[k]); t += (t - st(B[k])) * 1.5 * s; // edge sharpening
+      t = c01((t - 0.5) * (1 + 1.6 * s) + 0.5); // blown-out contrast
+      out[k] = Math.min(3, Math.floor(t * 3 + (BAYER2[((k >> 7) & 1) * 2 + (k & 1)] + 0.5) / 4));
+    }
+    const style = (Math.max(1, Math.round(o.p)) - 1) % 4;
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+      const vx = Math.floor((x - x0) / ps), vy = Math.floor((y - y0) / ps), i = (y * w + x) * 4;
+      const c = GB[vx >= 0 && vy >= 0 && vx < 128 && vy < 112 ? out[vy * 128 + vx] : gbFrame(style, vx, vy)];
+      d[i] = c[0]; d[i + 1] = c[1]; d[i + 2] = c[2];
+    }
+  }
+
+  // ---- Teletext (Ceefax, 1974): the screen as 40 x 25 characters, each split into 2 x 3 blocks, in 8 hard
+  // colours. A block is lit in its row's current colour or left black, and a colour change takes up a whole
+  // character as a black blank (the control code), so colour changes leave black gaps.
+  // Mid-tones are dithered in blocks. Each row's colour changes are planned (dynamic programming) to give the closest picture under that rule.
+  const TT = [[0, 0, 0], [255, 0, 0], [0, 255, 0], [255, 255, 0], [0, 0, 255], [255, 0, 255], [0, 255, 255], [255, 255, 255]];
+  function hwTeletext(d, w, h, o) {
+    const cols = 40, rows = 25, cwd = w / cols, cht = h / rows, sub = new Float32Array(cols * rows * 18);
+    const edgeX = (c, i) => Math.min(w, Math.max(0, Math.round(c * cwd + (i * cwd) / 2))), edgeY = (r, j) => Math.min(h, Math.max(0, Math.round(r * cht + (j * cht) / 3)));
+    for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) for (let j = 0; j < 3; j++) for (let i = 0; i < 2; i++) {
+      let sr = 0, sg = 0, sb = 0, k = 0;
+      for (let y = edgeY(r, j); y < Math.max(edgeY(r, j) + 1, edgeY(r, j + 1)); y++) for (let x = edgeX(c, i); x < Math.max(edgeX(c, i) + 1, edgeX(c, i + 1)); x++) {
+        const q = (Math.min(h - 1, y) * w + Math.min(w - 1, x)) * 4; sr += d[q]; sg += d[q + 1]; sb += d[q + 2]; k++;
+      }
+      const q = ((r * cols + c) * 6 + j * 2 + i) * 3; sub[q] = sr / k; sub[q + 1] = sg / k; sub[q + 2] = sb / k;
+    }
+    const d2 = (q, f) => (sub[q] - TT[f][0]) ** 2 + (sub[q + 1] - TT[f][1]) ** 2 + (sub[q + 2] - TT[f][2]) ** 2;
+    const cost = (cell, f) => { let e = 0; for (let b = 0; b < 6; b++) { const q = (cell * 6 + b) * 3; e += Math.min(d2(q, 0), d2(q, f)); } return e; };
+    const pen = (1 - o.str) * 4e5, colour = new Int8Array(cols * rows); // the colour each character is drawn in; 0 = a blank control code
+    for (let r = 0; r < rows; r++) {
+      let best = new Float64Array(8).fill(cost(r * cols, 0)); best[0] = Infinity; // character 0 is always a control code (graphics on)
+      const back = [];
+      for (let c = 1; c < cols; c++) {
+        const cell = r * cols + c, blank = cost(cell, 0) + pen, nb = new Float64Array(8).fill(Infinity), from = new Int8Array(8), ctl = new Uint8Array(8);
+        let mg = 1; for (let f = 2; f < 8; f++) if (best[f] < best[mg]) mg = f;
+        for (let f = 1; f < 8; f++) {
+          const keep = best[f] + cost(cell, f), swap = best[mg] + blank;
+          if (keep <= swap) { nb[f] = keep; from[f] = f; } else { nb[f] = swap; from[f] = mg; ctl[f] = 1; }
+        }
+        back.push([from, ctl]); best = nb;
+      }
+      let f = 1; for (let g = 2; g < 8; g++) if (best[g] < best[f]) f = g;
+      for (let c = cols - 1; c >= 1; c--) { const [from, ctl] = back[c - 1]; colour[r * cols + c] = ctl[f] ? 0 : f; f = from[f]; }
+      colour[r * cols] = 0;
+    }
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+      const r = Math.min(rows - 1, Math.floor(y / cht)), c = Math.min(cols - 1, Math.floor(x / cwd)), f = colour[r * cols + c], i = (y * w + x) * 4;
+      let lit = 0;
+      if (f) { // a block is lit when it holds more of colour f than a 4 x 4 Bayer threshold, so mid-tones become patterns
+        const j = Math.min(2, Math.floor(((y - r * cht) / cht) * 3)), b = Math.min(1, Math.floor(((x - c * cwd) / cwd) * 2)), q = ((r * cols + c) * 6 + j * 2 + b) * 3, by = r * 3 + j, bx = c * 2 + b;
+        const t = (sub[q] * TT[f][0] + sub[q + 1] * TT[f][1] + sub[q + 2] * TT[f][2]) / (TT[f][0] ** 2 + TT[f][1] ** 2 + TT[f][2] ** 2);
+        if (t > (BAYER4[(by & 3) * 4 + (bx & 3)] + 0.5) / 16) lit = f;
+      }
+      d[i] = TT[lit][0]; d[i + 1] = TT[lit][1]; d[i + 2] = TT[lit][2];
+    }
+  }
+
+  // ---- Vector oscilloscope: the picture's edges, thinned to single lines, drawn as a glowing green beam on a
+  // dark screen with a graticule. The beam dwells at corners (Harris corner points), so they burn brighter,
+  // and the phosphor's afterglow leaves a fading trail beside each line.
+  function phosphor(d, i, I, base) { // green phosphor, going white-hot past full
+    const hot = Math.max(0, I - 1);
+    d[i] = base[0] + 60 * Math.min(1, I) + 190 * hot; d[i + 1] = base[1] + 255 * Math.min(1, I); d[i + 2] = base[2] + 110 * Math.min(1, I) + 150 * hot;
+  }
+  function hwScope(d, w, h, o) {
+    const n = w * h, S = tone01(d, w, h, 1.4), [gx, gy] = slopes(S, w, h), mag = new Float32Array(n), line = new Float32Array(n);
+    for (let k = 0; k < n; k++) mag[k] = Math.hypot(gx[k], gy[k]);
+    const T = Math.max(1e-3, quantile(mag, 1 - (0.05 + 0.2 * o.str)));
+    for (let y = 1; y < h - 1; y++) for (let x = 1; x < w - 1; x++) { // keep only the ridge of each edge
+      const k = y * w + x; if (mag[k] < T) continue;
+      const a = Math.atan2(gy[k], gx[k]), dk = Math.round(Math.sin(a)) * w + Math.round(Math.cos(a));
+      if (mag[k] >= mag[k + dk] && mag[k] >= mag[k - dk]) line[k] = 1;
+    }
+    const [Jxx, Jyy, Jxy] = tensor(gx, gy, w, h, 1.5), hot = new Float32Array(n), trail = new Float32Array(n); let Rmax = 1e-12;
+    for (let k = 0; k < n; k++) { const tr = Jxx[k] + Jyy[k], R = Jxx[k] * Jyy[k] - Jxy[k] * Jxy[k] - 0.05 * tr * tr; hot[k] = R; if (line[k] && R > Rmax) Rmax = R; }
+    for (let k = 0; k < n; k++) hot[k] = line[k] * c01(hot[k] / (0.25 * Rmax));
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { let v = 0; for (let j = 1; j <= 5; j++) { const xx = x - j * 2; if (xx >= 0) v += line[y * w + xx] * 0.5 ** j; } trail[y * w + x] = v; }
+    const core = gaussBlur(line, w, h, 0.6), glow = gaussBlur(line, w, h, 1.5 + o.p * 0.4), hg = gaussBlur(hot, w, h, 1.2), hw = gaussBlur(hot, w, h, 3.5), tr = gaussBlur(trail, w, h, 0.8);
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+      const k = y * w + x, dvx = (x * 10) % w < 10, dvy = (y * 8) % h < 8, tick = (Math.abs(x - w / 2) < 3 && (y * 40) % h < 40) || (Math.abs(y - h / 2) < 3 && (x * 50) % w < 50);
+      const g = dvx || dvy || tick ? 26 : 0; // the graticule, 10 x 8 divisions
+      phosphor(d, k * 4, core[k] * 1.6 + glow[k] * 1.4 + tr[k] * 0.7 + hg[k] * 3 + hw[k] * 2, [5, 12 + g, 8 + g * 0.5]);
+    }
+  }
+
+  // ---- Radar / sonar sweep: the picture as echo blips on a round screen. Blips sit on range rings, bigger
+  // where the picture is brighter, and fade behind the sweeping arm; range rings, bearing lines and a glow.
+  function hwRadar(d, w, h, o) {
+    const n = w * h, S = tone01(d, w, h, 1.5), cx = (w - 1) / 2, cy = (h - 1) / 2, Rr = Math.min(w, h) * 0.47, sp = Math.max(4, o.p * 1.5), arm = -Math.PI * 0.3;
+    const lo = quantile(S, 0.02), hi = quantile(S, 0.98), cut = 0.7 - 0.6 * o.str, E = new Float32Array(n), age = new Float32Array(n);
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+      const k = y * w + x, dx = x - cx, dy = y - cy, r = Math.hypot(dx, dy), th = Math.atan2(dy, dx);
+      age[k] = ((((arm - th) / (2 * Math.PI)) % 1) + 1) % 1; // 0 just swept .. 1 about to be swept again
+      const ring = Math.round(r / sp); if (ring < 1 || r > Rr) continue;
+      const ri = ring * sp, nc = Math.max(6, Math.round((2 * Math.PI * ri) / sp)), tj = (Math.round((th / (2 * Math.PI)) * nc) / nc) * 2 * Math.PI;
+      const bx = cx + ri * Math.cos(tj), by = cy + ri * Math.sin(tj), echo = c01((c01((samp1(S, w, h, bx, by) - lo) / (hi - lo || 1)) - cut) / (1 - cut));
+      if (echo > 0) E[k] = c01(sp * 0.5 * Math.sqrt(echo) + 0.5 - Math.hypot(x - bx, y - by)) * (0.4 + 0.6 * echo) * (0.12 + 0.88 * Math.exp(-age[k] * 3));
+    }
+    const G = gaussBlur(E, w, h, sp * 0.6);
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+      const k = y * w + x, dx = x - cx, dy = y - cy, r = Math.hypot(dx, dy), i = k * 4;
+      if (r > Rr + 2) { const v = 14 - 6 * Math.min(1, (r - Rr) / Rr); d[i] = v; d[i + 1] = v + 2; d[i + 2] = v + 1; continue; } // the bezel
+      const th = Math.atan2(dy, dx), b = ((th % (Math.PI / 6)) + Math.PI / 6) % (Math.PI / 6), bear = Math.min(b, Math.PI / 6 - b) * r < 0.6;
+      const ringLine = Math.abs(((r + Rr / 8) % (Rr / 4)) - Rr / 8) < 0.6, rim = Math.abs(r - Rr) < 1.5;
+      const armLine = (age[k] < 0.05 || age[k] > 0.995) && Math.abs(Math.sin(th - arm)) * r < 1 ? 1 : 0;
+      phosphor(d, i, E[k] * 1.4 + G[k] * 1.6 + 0.4 * Math.exp(-age[k] * 16) + armLine + (ringLine || bear ? 0.16 : 0) + (rim ? 0.6 : 0), [4, 10, 7]);
+    }
+  }
+
+  // ---- E-ink ghosting: the picture in the 16 greys of an e-reader (lightly dithered) on its grey-white
+  // panel, with a faint, soft, inverted ghost of an earlier page, shifted, left by a screen that did not
+  // fully refresh.
+  function hwEink(d, w, h, o) {
+    const n = w * h, L = tone01(d, w, h, 0), G = gaussBlur(L, w, h, 1.5), ox = Math.round(o.p * 2.5), oy = Math.round(o.p * 1.5), a = 0.08 + 0.45 * o.str, tex = noiseField(w, h, 0.8, 0.8, o.rand);
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+      const k = y * w + x, i = k * 4, q = Math.min(15, Math.floor(L[k] * 15 + (BAYER4[(y & 3) * 4 + (x & 3)] + 0.5) / 16)) / 15;
+      const gx = x - ox, gy = y - oy, ghost = gx >= 0 && gy >= 0 ? 0.5 - G[gy * w + gx] : 0; // inverted, centred on mid grey
+      const v = c01(q + ghost * a);
+      d[i] = 40 + 176 * v + tex[k] * 2; d[i + 1] = 40 + 174 * v + tex[k] * 2; d[i + 2] = 44 + 162 * v + tex[k] * 2;
+    }
+  }
+
+  // ---- Thin-film interference (oil slick, soap film, holographic foil): the tone and its slope taken as the
+  // thickness of a film of oil; each wavelength is reflected as strongly as its two reflections, off the
+  // film's top and bottom, line up. Thin film is dark, then come gold, magenta, blue and green bands, and
+  // thick film goes pastel, as oil on a wet road does.
+  const specRGB = (l) => { const g = (m, s) => Math.exp(-(((l - m) / s) ** 2) / 2); return [g(600, 40) + 0.3 * g(440, 20), g(545, 45), 1.1 * g(452, 28)]; };
+  const FILM = (() => {
+    const ls = [], tot = [0, 0, 0];
+    for (let l = 400; l <= 700; l += 15) { const c = specRGB(l); ls.push([l, c]); for (let j = 0; j < 3; j++) tot[j] += c[j]; }
+    return ls.map(([l, c]) => [l, c.map((v, j) => v / tot[j])]);
+  })();
+  function opOilslick(d, w, h, o) {
+    const n = w * h, S = tone01(d, w, h, 2 + o.p * 0.25), [gx, gy] = slopes(S, w, h), maxT = 300 + o.p * 60, lut = new Float32Array((Math.ceil(maxT) + 2) * 3);
+    for (let t = 0; t * 3 < lut.length; t++) { // colour by film thickness, 1 nm steps (oil n = 1.45)
+      let r = 0, g = 0, b = 0;
+      for (const [l, c] of FILM) { const f = Math.sin((2 * Math.PI * 1.45 * t) / l) ** 2; r += c[0] * f; g += c[1] * f; b += c[2] * f; }
+      const m = (r + g + b) / 3; lut[t * 3] = m + (r - m) * 1.7; lut[t * 3 + 1] = m + (g - m) * 1.7; lut[t * 3 + 2] = m + (b - m) * 1.7;
+    }
+    for (let k = 0; k < n; k++) {
+      const t = Math.round(maxT * c01(0.06 + 0.8 * S[k] + Math.hypot(gx[k], gy[k]) * 5)) * 3, lit = (0.3 + 0.9 * S[k]) * 1.5 * 255, i = k * 4;
+      for (let j = 0; j < 3; j++) d[i + j] = d[i + j] + (clamp(lut[t + j] * lit) - d[i + j]) * o.str;
+    }
+  }
+
+  // ---- Diffraction grating / star filter: each small bright highlight split into rainbow streaks along 6 arms (60° apart)
+  // or 4 (90°). Along each streak the colours run violet to red, then repeat fainter (the second order).
+  function opDiffract(d, w, h, o, arms) {
+    const n = w * h, L = tone01(d, w, h, 0), B = gaussBlur(L, w, h, 5), len = 16 + o.p * 8, em = [], acc = [new Float32Array(n), new Float32Array(n), new Float32Array(n)], lut = [];
+    for (let cy = 0; cy < h; cy += 9) for (let cx = 0; cx < w; cx += 9) { // emitters: the brightest pixel of each 9 x 9 square; small bright spots count most
+      let k = cy * w + cx, best = -1;
+      for (let y = cy; y < Math.min(h, cy + 9); y++) for (let x = cx; x < Math.min(w, cx + 9); x++) { const v = L[y * w + x] + o.rand() * 0.004; if (v > best) { best = v; k = y * w + x; } } // the jitter breaks ties, so flat white doesn't streak in a grid
+      const v = c01((L[k] - 0.72) / 0.28) ** 2 * (0.35 + 0.65 * c01((L[k] - B[k]) / 0.1));
+      if (v > 0.01) em.push([v, k % w, (k / w) | 0]);
+    }
+    em.sort((a, b) => b[0] - a[0]); em.length = Math.min(em.length, 800); // the brightest, so a white sky doesn't take seconds
+    for (let t = 0; t <= 64; t++) { const f = t / 64, ord = f * 2.2, a = (ord < 1 ? 1 : 0.45) * (1 - f) ** 1.4; lut.push(specRGB(400 + 300 * (ord % 1)).map((v) => v * a)); }
+    for (const [v, ex, ey] of em) for (let a = 0; a < arms; a++) {
+      const ang = (a / arms) * 2 * Math.PI, ux = Math.cos(ang), uy = Math.sin(ang);
+      for (let t = 2; t < len; t++) {
+        const x = Math.round(ex + ux * t), y = Math.round(ey + uy * t); if (x < 0 || y < 0 || x >= w || y >= h) break;
+        const c = lut[Math.round((t / len) * 64)], k = y * w + x; acc[0][k] += c[0] * v; acc[1][k] += c[1] * v; acc[2][k] += c[2] * v;
+      }
+    }
+    const g = o.str * 0.9 * 255;
+    for (let j = 0; j < 3; j++) { const b = gaussBlur(acc[j], w, h, 0.7); for (let k = 0; k < n; k++) d[k * 4 + j] = 255 - (255 - d[k * 4 + j]) * (1 - c01((b[k] * g) / 255)); } // screen: streaks show over the darks, not as a grid over white
+  }
+
+  // ---- Tilt-shift miniature: a sharp band across the picture, a little below the middle, blurring more and
+  // more above and below it, with stronger colour and contrast, so real scenes look like toy models.
+  function opTiltShift(d, w, h, o) {
+    const n = w * h, maxS = 1 + o.p * 0.6, ch = [0, 1, 2].map((c) => { const f = new Float32Array(n); for (let k = 0; k < n; k++) f[k] = d[k * 4 + c]; return f; });
+    const lv = [ch, ...[0.34, 0.67, 1].map((f) => ch.map((p) => gaussBlur(p, w, h, maxS * f)))], yc = h * 0.58, band = h * (0.2 - 0.14 * o.str), feather = h * 0.28;
+    for (let y = 0; y < h; y++) {
+      const b = c01((Math.abs(y - yc) - band) / feather) * 3, l0 = Math.min(2, Math.floor(b)), f = b - l0;
+      for (let x = 0; x < w; x++) {
+        const k = y * w + x, i = k * 4, c = [0, 1, 2].map((j) => lv[l0][j][k] * (1 - f) + lv[l0 + 1][j][k] * f), m = lumOf(c[0], c[1], c[2]);
+        for (let j = 0; j < 3; j++) d[i + j] = (m + (c[j] - m) * 1.45 - 128) * 1.1 + 128;
+      }
+    }
+  }
+
+  // ---- Heat haze (schlieren): pixels pushed up and down, and a little sideways, by a flat, rippling noise
+  // field, stronger towards the bottom where the ground is hottest, with faint light and dark shimmer where
+  // the air bends the light most.
+  function opHeatHaze(d, w, h, o) {
+    const n = w * h, src = new Uint8ClampedArray(d), sz = Math.max(1.5, o.p * 0.6), A = o.str * (0.8 + sz * 0.55), a = noiseField(w, h, sz * 4, sz * 0.7, o.rand), b = noiseField(w, h, sz * 3, sz * 0.8, o.rand);
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+      const k = y * w + x, i = k * 4, ramp = 0.15 + 0.85 * (y / (h - 1)) ** 1.5, sx = x + b[k] * A * 0.3 * ramp, sy = y + a[k] * A * ramp;
+      const shim = 1 + 0.05 * o.str * ramp * (a[Math.min(n - 1, k + w)] - a[Math.max(0, k - w)]) * sz;
+      for (let c = 0; c < 3; c++) d[i + c] = sample(src, w, h, sx, sy, c) * shim;
+    }
+  }
+
+  // ---- Darkfield microscope (Rheinberg lighting): flat areas go black and only fine edges light up, gold on
+  // edges facing one way and cyan on the other, as if lit from the side through coloured filters.
+  function opDarkfield(d, w, h, o) {
+    const n = w * h, sg = 0.6 + o.p * 0.3, L = tone01(d, w, h, 0), A = gaussBlur(L, w, h, sg), B = gaussBlur(L, w, h, sg * 3), [gx, gy] = slopes(B, w, h), rim = new Float32Array(n);
+    for (let k = 0; k < n; k++) rim[k] = Math.abs(A[k] - B[k]);
+    const top = Math.max(0.02, quantile(rim, 0.995));
+    for (let k = 0; k < n; k++) rim[k] = c01(rim[k] / top) ** 0.8 * (0.4 + 0.9 * o.str);
+    const glow = gaussBlur(rim, w, h, sg * 2);
+    for (let k = 0; k < n; k++) {
+      const m = 0.5 + 0.5 * Math.cos(Math.atan2(gy[k], gx[k]) + Math.PI / 4), v = rim[k] * 1.1 + glow[k] * 0.6, i = k * 4;
+      d[i] = 2 + v * (70 + 185 * m); d[i + 1] = 3 + v * (220 - 30 * m); d[i + 2] = 6 + v * (255 - 185 * m); // cyan .. gold
+    }
+  }
+
+  // ---- Flow-field engraving: evenly spaced ink lines that follow the picture's contours (read with a
+  // structure tensor so they don't flip), drifting with smooth noise where the picture is flat; thick in the
+  // darks, hairline in the lights, gone in white. A line stops before it crowds another (Jobard & Lefer 1997).
+  // Evenly spaced streamlines along the contours of tone S (0..1). Returns the lines, each [[x, y], ...] 1 px apart.
+  function streamlines(S, w, h, sep, R) {
+    const n = w * h, [gx, gy] = slopes(S, w, h), [Jxx, Jyy, Jxy] = tensor(gx, gy, w, h, sep * 1.2);
+    const nz = noiseField(w, h, sep * 8, sep * 8, R), ux = new Float32Array(n), uy = new Float32Array(n); let Emax = 1e-12;
+    for (let k = 0; k < n; k++) Emax = Math.max(Emax, Jxx[k] + Jyy[k]);
+    for (let k = 0; k < n; k++) {
+      const E = Jxx[k] + Jyy[k] + 1e-12, e = c01(E / (Emax * 0.03)), tx = ((Jxx[k] - Jyy[k]) / E) * e + Math.cos(nz[k] * 2.4) * (1 - e), ty = ((2 * Jxy[k]) / E) * e + Math.sin(nz[k] * 2.4) * (1 - e);
+      const a = 0.5 * Math.atan2(ty, tx) + Math.PI / 2; ux[k] = Math.cos(a); uy[k] = Math.sin(a);
+    }
+    const cell = sep / 2, gw = Math.ceil(w / cell) + 1, gh = Math.ceil(h / cell) + 1, grid = Array.from({ length: gw * gh }, () => []);
+    const crowded = (x, y, r) => {
+      const ci = Math.floor(x / cell), cj = Math.floor(y / cell), rr = Math.ceil(r / cell);
+      for (let j = Math.max(0, cj - rr); j <= Math.min(gh - 1, cj + rr); j++) for (let i = Math.max(0, ci - rr); i <= Math.min(gw - 1, ci + rr); i++)
+        for (const p of grid[j * gw + i]) if ((p[0] - x) ** 2 + (p[1] - y) ** 2 < r * r) return true;
+      return false;
+    };
+    const dir = (x, y, px, py) => { const k = Math.min(h - 1, Math.max(0, Math.round(y))) * w + Math.min(w - 1, Math.max(0, Math.round(x))); return ux[k] * px + uy[k] * py < 0 ? [-ux[k], -uy[k]] : [ux[k], uy[k]]; };
+    const trace = (x, y, px, py) => {
+      const pts = [];
+      for (let s = 0; s < 600; s++) {
+        const [ax, ay] = dir(x, y, px, py), [bx, by] = dir(x + ax * 0.5, y + ay * 0.5, ax, ay);
+        x += bx; y += by; px = bx; py = by;
+        if (x < 0 || y < 0 || x > w - 1 || y > h - 1 || crowded(x, y, sep * 0.5)) break;
+        pts.push([x, y]);
+      }
+      return pts;
+    };
+    const seeds = []; for (let y = sep / 2; y < h; y += sep * 0.7) for (let x = sep / 2; x < w; x += sep * 0.7) seeds.push([x, y]);
+    for (let i = seeds.length - 1; i > 0; i--) { const j = (R() * (i + 1)) | 0; [seeds[i], seeds[j]] = [seeds[j], seeds[i]]; }
+    const lines = [];
+    for (const [sx, sy] of seeds) {
+      if (crowded(sx, sy, sep * 0.9)) continue;
+      const k = Math.min(h - 1, Math.round(sy)) * w + Math.min(w - 1, Math.round(sx)), fwd = trace(sx, sy, ux[k], uy[k]), bwd = trace(sx, sy, -ux[k], -uy[k]), pts = bwd.reverse().concat([[sx, sy]], fwd);
+      if (pts.length < sep * 1.5) continue;
+      for (const p of pts) grid[Math.floor(p[1] / cell) * gw + Math.floor(p[0] / cell)].push(p);
+      lines.push(pts);
+    }
+    return lines;
+  }
+  function ptFlowField(d, w, h, o) {
+    const n = w * h, sep = Math.max(3, o.p * 1.1), S = tone01(d, w, h, 1.2), cov = new Float32Array(n);
+    for (const pts of streamlines(S, w, h, sep, o.rand)) for (const p of pts) {
+      const t = samp1(S, w, h, p[0], p[1]); if (t > 0.97) continue;
+      disc(cov, w, h, p[0], p[1], Math.max(0.35, (1 - t) ** 1.1 * sep * 0.55 * (0.35 + 0.65 * o.str)));
+    }
+    for (let k = 0; k < n; k++) { const i = k * 4, v = cov[k]; d[i] = 250 - 232 * v; d[i + 1] = 248 - 230 * v; d[i + 2] = 244 - 222 * v; }
+  }
+
+  // ---- Quadtree: the picture split into squares, and each square split in four again while its colours vary
+  // more than the threshold, down to the smallest size. Flat areas stay as big blocks and detail goes down to
+  // small ones. Each square is its average colour, with a thin darker edge so the squares show.
+  function ptQuadtree(d, w, h, o) {
+    const W1 = w + 1, I = [0, 1, 2, 3].map(() => new Float64Array(W1 * (h + 1))); // running sums of r, g, b and r² + g² + b²
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+      const i = (y * w + x) * 4, r = d[i], g = d[i + 1], b = d[i + 2], v = [r, g, b, r * r + g * g + b * b], q = (y + 1) * W1 + x + 1;
+      for (let c = 0; c < 4; c++) I[c][q] = v[c] + I[c][q - 1] + I[c][q - W1] - I[c][q - W1 - 1];
+    }
+    const box = (c, x0, y0, x1, y1) => I[c][y1 * W1 + x1] - I[c][y0 * W1 + x1] - I[c][y1 * W1 + x0] + I[c][y0 * W1 + x0];
+    const minS = o.p / 2, T = 25 + 2500 * (1 - o.str) ** 2; let size = 1; while (size < Math.max(w, h)) size *= 2;
+    const todo = [[0, 0, size]];
+    while (todo.length) {
+      const [x0, y0, s] = todo.pop(); if (x0 >= w || y0 >= h) continue;
+      const x1 = Math.min(w, x0 + s), y1 = Math.min(h, y0 + s), N = (x1 - x0) * (y1 - y0), m = [0, 1, 2].map((c) => box(c, x0, y0, x1, y1) / N);
+      const v = box(3, x0, y0, x1, y1) / N / 3 - (m[0] * m[0] + m[1] * m[1] + m[2] * m[2]) / 3; // colour variance per channel
+      if (s > minS && s > 1 && v > T) { const hs = s / 2; todo.push([x0, y0, hs], [x0 + hs, y0, hs], [x0, y0 + hs, hs], [x0 + hs, y0 + hs, hs]); continue; }
+      for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) { const i = (y * w + x) * 4, e = s >= 4 && (x === x0 || y === y0) ? 0.82 : 1; d[i] = m[0] * e; d[i + 1] = m[1] * e; d[i + 2] = m[2] * e; }
+    }
+  }
+
+  // ---- Single-line drawing (TSP art): dots scattered thickest in the darks, then joined into one unbroken
+  // line: nearest neighbour first, then untangled by 2-opt (two crossing segments swapped for two that don't).
+  // Made to be drawn by a pen plotter in one go.
+  function ptTsp(d, w, h, o) {
+    const n = w * h, R = o.rand, cs = Math.max(1.5, o.p * 0.5), S = tone01(d, w, h, cs * 0.5), gam = 0.8 + o.str * 1.6, X = [], Y = [];
+    for (let gy = 0; gy < h; gy += cs) for (let gx = 0; gx < w; gx += cs) { // one try per square of a jittered grid
+      const x = gx + R() * cs, y = gy + R() * cs;
+      if (x < w && y < h && R() < (1 - S[(y | 0) * w + (x | 0)]) ** gam) { X.push(x); Y.push(y); }
+    }
+    const N = X.length, cov = new Float32Array(n);
+    if (N > 1) {
+      const gc = cs * 2, gw = Math.ceil(w / gc), gh = Math.ceil(h / gc), cellOf = (i) => Math.min(gh - 1, (Y[i] / gc) | 0) * gw + Math.min(gw - 1, (X[i] / gc) | 0);
+      const buckets = Array.from({ length: gw * gh }, () => []), slot = new Int32Array(N), dist = (a, b) => Math.hypot(X[a] - X[b], Y[a] - Y[b]);
+      for (let i = 0; i < N; i++) { const b = buckets[cellOf(i)]; slot[i] = b.length; b.push(i); }
+      const take = (i) => { const b = buckets[cellOf(i)], last = b.pop(); if (last !== i) { b[slot[i]] = last; slot[last] = slot[i]; } };
+      const ring = (i, r, f) => { const ci = (X[i] / gc) | 0, cj = (Y[i] / gc) | 0; for (let j = cj - r; j <= cj + r; j++) for (let c = ci - r; c <= ci + r; c++) if ((Math.abs(j - cj) === r || Math.abs(c - ci) === r) && j >= 0 && c >= 0 && j < gh && c < gw) for (const q of buckets[j * gw + c]) f(q); };
+      const tour = new Int32Array(N); take(0);
+      for (let s = 1; s < N; s++) { // nearest neighbour
+        const a = tour[s - 1]; let best = -1, bd = Infinity;
+        for (let r = 0; r < gw + gh && (best < 0 || (r - 1) * gc < bd); r++) ring(a, r, (q) => { const dq = dist(a, q); if (dq < bd) { bd = dq; best = q; } });
+        tour[s] = best; take(best);
+      }
+      for (let i = 0; i < N; i++) { const b = buckets[cellOf(i)]; slot[i] = b.length; b.push(i); }
+      const nbr = []; for (let i = 0; i < N; i++) { const c = []; for (let r = 0; r < 2; r++) ring(i, r, (q) => q !== i && c.push(q)); c.sort((a, b) => dist(i, a) - dist(i, b)); nbr.push(c.slice(0, 8)); }
+      const pos = new Int32Array(N); tour.forEach((c, i) => (pos[c] = i));
+      for (let pass = 0; pass < 4; pass++) { // 2-opt on the open path, trying only near neighbours
+        let improved = 0;
+        for (let i = 0; i < N - 1; i++) for (const b of nbr[tour[i]]) {
+          let p = i, q = pos[b]; if (p > q) [p, q] = [q, p];
+          if (q === p + 1 || q + 1 >= N) continue;
+          const A = tour[p], B = tour[p + 1], C = tour[q], D = tour[q + 1];
+          if (dist(A, B) + dist(C, D) - dist(A, C) - dist(B, D) > 1e-6) {
+            for (let l = p + 1, r = q; l < r; l++, r--) { const t = tour[l]; tour[l] = tour[r]; tour[r] = t; pos[tour[l]] = l; pos[tour[r]] = r; }
+            improved++; break;
+          }
+        }
+        if (!improved) break;
+      }
+      for (let s = 1; s < N; s++) strokeSeg(cov, w, h, X[tour[s - 1]], Y[tour[s - 1]], X[tour[s]], Y[tour[s]], 0.45);
+    }
+    for (let k = 0; k < n; k++) { const i = k * 4, v = cov[k]; d[i] = 252 - 236 * v; d[i + 1] = 251 - 235 * v; d[i + 2] = 248 - 230 * v; }
+  }
+
+  // ---- String art: pins round a circle and one thread wound from pin to pin, each time to the pin whose
+  // straight line crosses the most dark still to cover (greedy, as string-art machines plan it). Threads
+  // build up where they cross, so the picture appears from straight lines alone.
+  function ptStringArt(d, w, h, o) {
+    const cx = w / 2, cy = h / 2, rad = Math.min(w, h) * 0.47, D = Math.max(16, Math.min(200, Math.round(rad * 2))), P = 120 + Math.round(o.p) * 8, lines = Math.round(800 + 3200 * o.str);
+    const sc = (2 * rad) / D, T = new Float32Array(D * D), Lb = gaussBlur(lumArr(d, w * h), w, h, Math.max(0.5, sc * 0.5)), px = new Float32Array(P), py = new Float32Array(P);
+    for (let j = 0; j < D; j++) for (let i = 0; i < D; i++) if ((i + 0.5 - D / 2) ** 2 + (j + 0.5 - D / 2) ** 2 <= (D / 2) ** 2)
+      T[j * D + i] = 1 - samp1(Lb, w, h, cx + (i + 0.5 - D / 2) * sc, cy + (j + 0.5 - D / 2) * sc) / 255;
+    const inC = T.filter((v) => v > 0), lo = quantile(inC, 0.02), hi = quantile(inC, 0.98); // stretch the darkness inside the circle
+    for (let k = 0; k < T.length; k++) T[k] = T[k] > 0 ? (hi - lo > 0.05 ? c01((T[k] - lo) / (hi - lo)) : T[k]) ** 1.5 : 0; // a flat picture keeps its own darkness
+    for (let k = 0; k < P; k++) { px[k] = D / 2 + (D / 2 - 0.5) * Math.cos((2 * Math.PI * k) / P); py[k] = D / 2 + (D / 2 - 0.5) * Math.sin((2 * Math.PI * k) / P); }
+    const used = new Uint8Array(P * P), seq = [0], lw = 0.12, gap = Math.max(2, Math.round(P / 25)); let cur = 0;
+    for (let step = 0; step < lines; step++) {
+      let best = -1, bs = 0;
+      for (let k = 0; k < P; k++) {
+        const g = Math.abs(k - cur); if (Math.min(g, P - g) < gap || used[cur * P + k]) continue;
+        const x0 = px[cur], y0 = py[cur], dx = px[k] - x0, dy = py[k] - y0, m = Math.ceil(Math.max(Math.abs(dx), Math.abs(dy))); let sum = 0;
+        for (let t = 0; t <= m; t++) sum += T[((y0 + (dy * t) / m) | 0) * D + ((x0 + (dx * t) / m) | 0)];
+        if (sum / (m + 1) > bs) { bs = sum / (m + 1); best = k; }
+      }
+      if (best < 0) break; // nothing dark left to cover
+      const x0 = px[cur], y0 = py[cur], dx = px[best] - x0, dy = py[best] - y0, m = Math.ceil(Math.max(Math.abs(dx), Math.abs(dy)));
+      for (let t = 0; t <= m; t++) T[((y0 + (dy * t) / m) | 0) * D + ((x0 + (dx * t) / m) | 0)] -= lw;
+      used[cur * P + best] = used[best * P + cur] = 1; seq.push(best); cur = best;
+    }
+    const acc = new Float32Array(w * h), pins = new Float32Array(w * h), a = Math.min(0.85, lw * sc), ox = (k) => cx + (px[k] - D / 2) * sc, oy = (k) => cy + (py[k] - D / 2) * sc;
+    for (let s = 1; s < seq.length; s++) wuLine(acc, w, h, ox(seq[s - 1]), oy(seq[s - 1]), ox(seq[s]), oy(seq[s]));
+    for (let k = 0; k < P; k++) disc(pins, w, h, ox(k), oy(k), Math.max(0.8, Math.min(2, sc * 0.4)));
+    for (let k = 0; k < w * h; k++) {
+      const f = (1 - a) ** acc[k], i = k * 4, p = pins[k];
+      d[i] = (24 + 221 * f) * (1 - p) + 150 * p; d[i + 1] = (22 + 219 * f) * (1 - p) + 140 * p; d[i + 2] = (30 + 202 * f) * (1 - p) + 120 * p;
+    }
+  }
+
+  // ---- Cellular automata: the picture cut into black and white cells (darker than mid grey = alive), then
+  // run for 1 to 5 generations, the picture's edge repeating outwards. Conway's Game of Life (born on 3
+  // neighbours, survives on 2 or 3) eats solid areas into lacy outlines; Day & Night (born on 3, 6, 7 or 8,
+  // survives on 3, 4, 6, 7 or 8) keeps solids and roughens and grows their edges.
+  function ptAutomaton(d, w, h, o, born, live) {
+    const c = Math.max(1, Math.round(o.p / 2)), gw = Math.ceil(w / c), gh = Math.ceil(h / c), gens = 1 + Math.round(o.str * 4);
+    let A = new Uint8Array(gw * gh);
+    for (let cy = 0; cy < gh; cy++) for (let cx = 0; cx < gw; cx++) {
+      let s = 0, k = 0;
+      for (let y = cy * c; y < Math.min(h, (cy + 1) * c); y++) for (let x = cx * c; x < Math.min(w, (cx + 1) * c); x++) { const i = (y * w + x) * 4; s += lumOf(d[i], d[i + 1], d[i + 2]); k++; }
+      A[cy * gw + cx] = s / k < 128 ? 1 : 0;
+    }
+    for (let g = 0; g < gens; g++) {
+      const B = new Uint8Array(gw * gh);
+      for (let y = 0; y < gh; y++) for (let x = 0; x < gw; x++) {
+        let nb = 0;
+        for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) if (i || j) nb += A[Math.min(gh - 1, Math.max(0, y + j)) * gw + Math.min(gw - 1, Math.max(0, x + i))];
+        B[y * gw + x] = ((A[y * gw + x] ? live : born) >> nb) & 1;
+      }
+      A = B;
+    }
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const i = (y * w + x) * 4, v = A[((y / c) | 0) * gw + ((x / c) | 0)] ? 0 : 255; d[i] = d[i + 1] = d[i + 2] = v; }
+  }
+
   const EFFECTS = {
     ed_riemersma: edRiemersma, ed_ostromoukhov: edOstromoukhov,
     pr_riso: prRiso, pr_guilloche: prGuilloche, pr_cyanotype: prCyanotype,
@@ -920,8 +1476,15 @@
     ss_quad: (d, w, h, o) => blockShade(d, w, h, o, 2), ss_sext: (d, w, h, o) => blockShade(d, w, h, o, 3),
     gl_headswitch: glHeadSwitch, gl_planet: (d, w, h, o) => glPolar(d, w, h, o, false), gl_tunnel: (d, w, h, o) => glPolar(d, w, h, o, true),
     gl_slitscan: (d, w, h, o) => glSlitScan(d, w, h, o, false), gl_radial: (d, w, h, o) => glSlitScan(d, w, h, o, true),
+    pm_xerox: pmXerox, pm_lino: pmLino, ss_stitch: ssStitch, pm_fluted: pmFluted, pm_anaglyph: pmAnaglyph,
+    hw_gbcam: hwGbcam, hw_teletext: hwTeletext, hw_scope: hwScope, hw_radar: hwRadar, hw_eink: hwEink,
+    op_oilslick: opOilslick, op_diffract6: (d, w, h, o) => opDiffract(d, w, h, o, 6), op_diffract4: (d, w, h, o) => opDiffract(d, w, h, o, 4),
+    op_tiltshift: opTiltShift, op_heathaze: opHeatHaze, op_darkfield: opDarkfield,
+    pt_flowfield: ptFlowField, pt_quadtree: ptQuadtree, pt_tsp: ptTsp, pt_stringart: ptStringArt,
+    pt_life: (d, w, h, o) => ptAutomaton(d, w, h, o, 1 << 3, (1 << 2) | (1 << 3)), // Conway: B3/S23
+    pt_daynight: (d, w, h, o) => ptAutomaton(d, w, h, o, (1 << 3) | (1 << 6) | (1 << 7) | (1 << 8), (1 << 3) | (1 << 4) | (1 << 6) | (1 << 7) | (1 << 8)), // B3678/S34678
   };
 
   return { clamp, lumOf, closestColor, KERNELS, diffuse, printPx, INKS, CMYK_ANGLES, plates, radiusFor, screen, screenMask, screenSvg, tracePath, svgDoc, withPrintSize,
-    rng, seedOf, lumArr, gaussBlur, noiseField, OSTRO, edgeChar, cellSlope, blockChar, textArt, jpegCrush, delaunay, EFFECTS };;
+    rng, seedOf, lumArr, gaussBlur, noiseField, OSTRO, edgeChar, cellSlope, blockChar, textArt, jpegCrush, delaunay, EFFECTS };
 });

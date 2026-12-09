@@ -94,7 +94,7 @@
 <body>
 
 <header>
-  <div class="brand">SC DITHER LAB <span class="badge">64 EFFECTS · PRINT</span><button class="qm" data-help="start" title="How do I use this?">?</button></div>
+  <div class="brand">SC DITHER LAB <span class="badge"><span class="fxCount">115</span> EFFECTS · PRINT</span><button class="qm" data-help="start" title="How do I use this?">?</button></div>
   <div class="toolbar">
     <input type="file" id="fileInput" accept="image/*" style="display:none">
     <button onclick="document.getElementById('fileInput').click()">Upload Image</button>
@@ -174,7 +174,7 @@
     </div>
 
     <div>
-      <div class="section-title">5. Add effect (64)<button class="qm" data-help="pick" title="What does the picked effect do?">?</button></div>
+      <div class="section-title">5. Add effect (<span class="fxCount">115</span>)<button class="qm" data-help="pick" title="What does the picked effect do?">?</button></div>
       <div class="control-group">
         <select id="effectPicker">
           <optgroup label="Error Diffusion (15)">
@@ -254,7 +254,7 @@
           <optgroup label="Dithering &amp; printmaking (5)">
             <option value="ed_riemersma">65. Riemersma (Hilbert curve)</option>
             <option value="ed_ostromoukhov">66. Ostromoukhov adaptive</option>
-            <option value="pr_riso">67. Risograph (3 spot inks)</option>
+            <option value="pr_riso">67. Risograph (pink + teal inks)</option>
             <option value="pr_guilloche">68. Guilloché banknote engraving</option>
             <option value="pr_cyanotype">69. Cyanotype / blueprint</option>
           </optgroup>
@@ -289,6 +289,36 @@
             <option value="gl_tunnel">91. Tunnel</option>
             <option value="gl_slitscan">92. Slit-scan smear</option>
             <option value="gl_radial">93. Radial stretch</option>
+          </optgroup>
+          <optgroup label="Physical media &amp; tactile (5)">
+            <option value="pm_xerox">94. Photocopy / zine</option>
+            <option value="pm_lino">95. Lino-cut</option>
+            <option value="ss_stitch">96. Cross-stitch</option>
+            <option value="pm_fluted">97. Fluted glass</option>
+            <option value="pm_anaglyph">98. Red / cyan 3D anaglyph</option>
+          </optgroup>
+          <optgroup label="Retro hardware &amp; signal (5)">
+            <option value="hw_gbcam">99. Game Boy Camera</option>
+            <option value="hw_teletext">100. Teletext</option>
+            <option value="hw_scope">101. Vector oscilloscope</option>
+            <option value="hw_radar">102. Radar sweep</option>
+            <option value="hw_eink">103. E-ink ghosting</option>
+          </optgroup>
+          <optgroup label="Optical, lens &amp; scientific (6)">
+            <option value="op_oilslick">104. Oil slick / thin film</option>
+            <option value="op_diffract6">105. Diffraction streaks (60°)</option>
+            <option value="op_diffract4">106. Diffraction streaks (90°)</option>
+            <option value="op_tiltshift">107. Tilt-shift miniature</option>
+            <option value="op_heathaze">108. Heat haze</option>
+            <option value="op_darkfield">109. Darkfield microscope</option>
+          </optgroup>
+          <optgroup label="Generative geometry (6)">
+            <option value="pt_flowfield">110. Flow-field engraving</option>
+            <option value="pt_quadtree">111. Quadtree squares</option>
+            <option value="pt_tsp">112. Single-line drawing (TSP)</option>
+            <option value="pt_stringart">113. String art</option>
+            <option value="pt_life">114. Game of Life</option>
+            <option value="pt_daynight">115. Day &amp; Night automaton</option>
           </optgroup>
         </select>
         <button class="primary" onclick="addEffect()">+ Add to Stack</button>
@@ -340,11 +370,12 @@
   <div class="bd"><div id="helpText"></div><div id="helpEx"></div></div>
 </dialog>
 
-<script src="dither-lab.js?v=1"></script>
+<script src="dither-lab.js?v=3"></script>
 <script>
 if (!window.DitherLab) document.body.innerHTML = '<p style="padding:24px;color:#fff">dither-lab.js is missing. Keep index.html and dither-lab.js in the same folder.</p>';
 const { clamp, lumOf, closestColor, KERNELS: ED_KERNELS } = DitherLab;
 const $ = (id) => document.getElementById(id);
+document.querySelectorAll('.fxCount').forEach((e) => { e.textContent = $('effectPicker').options.length; }); // counted, so adding an effect can't leave it stale
 const outCanvas = $('outCanvas'), outCtx = outCanvas.getContext('2d');       // what you see
 const gridCanvas = document.createElement('canvas');                         // the effects work here, 1 px = 1 grid pixel
 const gridCtx = gridCanvas.getContext('2d', { willReadFrequently: true });
@@ -1037,9 +1068,33 @@ const FX_INFO = {
   gl_tunnel: ['Tunnel: the picture wrapped into a circle with its top edge at the centre, so you look down a tunnel.', 'How big the circle is.', null],
   gl_slitscan: ['Slit-scan: going down each column, a pixel brighter than the threshold is held and smeared downwards in a streak.', 'How bright a pixel must be to start a streak: higher gives more streaks.', 'How long each streak is.'],
   gl_radial: ['Radial stretch: like slit-scan, but bright pixels are smeared outwards from the middle along rays.', 'How bright a pixel must be to start a streak: higher gives more streaks.', 'How long each streak is.'],
+  pm_xerox: ['A photocopied zine or punk flyer: the sheet fed in a little crooked, the tones crushed to near black and white, grey toner haloes round the dark areas, toner dust and a drum streak. Same every time.', 'How hard the tones are crushed, and how dirty the copy is.', 'How far the grey haloes spread round the dark areas.'],
+  pm_lino: ['A lino-cut print: the picture flattened into 5 bands. The darkest prints solid black, the lightest is carved away to paper, and the bands between are carved with short gouge marks that follow the shapes. Black on cream. Same every time.', 'How wide the carved marks are: higher carves more away and prints lighter.', 'Size of the gouge marks and the gaps between them.'],
+  ss_stitch: ['Cross-stitch: each square of the grid an X of thread in that square\'s colour, with a sheen, a twist and a small shadow, over the cloth\'s weave. Near-white squares stay bare cloth. Uses the palette colours if one is picked: a small palette looks like real thread colours.', 'How round and shiny the threads look (sheen, shadow and twist).', 'Stitch size, in grid pixels.'],
+  pm_fluted: ['Fluted (reeded) glass: upright ribs, each showing a mirrored, squeezed strip of the picture behind it, with a highlight down each rib.', 'How strongly each rib bends the picture.', 'Rib width.'],
+  pm_anaglyph: ['Red / cyan 3D: through red / cyan 3D glasses (red over the left eye), brighter parts pop out of the page and darker parts sink back. Mid grey sits on the page.', 'How far it pops out: how far apart the red and cyan views are pulled.', 'How smooth the depth is: higher blurs the brightness more before it is used as depth, so shapes pop as a whole.'],
+  hw_gbcam: ['Game Boy Camera: the picture at the camera\'s 128 × 112 pixels in 4 greens, with its harsh contrast, sharpened edges and checkerboard dither, inside a border frame.', 'How blown-out the contrast and sharpening are.', 'Picks the frame: 1 dotted, 2 checks, 3 film strip, 4 stripes (then they repeat).'],
+  hw_teletext: ['Teletext (Ceefax): the screen as 40 × 25 characters, each made of 2 × 3 blocks, in 8 hard colours. As on the real thing, changing colour along a row uses up a character as a black gap, and the left column is always black.', 'How freely colours change along a row: 100% follows only the real rule, lower changes colour less often.', null],
+  hw_scope: ['A vector oscilloscope: the picture\'s edges traced as glowing green lines on a dark screen with a grid, burning brighter at corners where the beam slows, with a fading trail.', 'How many edges are traced: higher finds fainter edges.', 'How far the glow spreads.'],
+  hw_radar: ['A radar screen: the picture as green echo blips on rings, bigger where it is brighter, fading behind the sweeping arm, with range rings and bearing lines. Uses the middle of the picture.', 'How many echoes show: higher shows the fainter parts of the picture too.', 'Blip size and spacing.'],
+  hw_eink: ['An e-reader screen: the picture in 16 greys on the grey-white panel, with a faint, inverted ghost of an earlier page, shifted, left by a screen that did not fully refresh.', 'How strong the ghost is.', 'How far the ghost is shifted.'],
+  op_oilslick: ['Oil slick / thin film: the picture turned into rainbow bands like petrol on a wet road, a soap bubble or holographic foil. Light, dark and the slopes between them set the colour bands.', 'How much of the colour covers the picture.', 'How many colour bands: higher gives more, and paler ones in the lightest parts.'],
+  op_diffract6: ['Diffraction streaks: each bright highlight split into 6 rainbow streaks, 60° apart, like light through a star filter or a fine grating. Only highlights streak.', 'How bright the streaks are.', 'How long the streaks are.'],
+  op_diffract4: ['Diffraction streaks: each bright highlight split into 4 rainbow streaks, 90° apart, like light through a cross-screen filter or a fine grating. Only highlights streak.', 'How bright the streaks are.', 'How long the streaks are.'],
+  op_tiltshift: ['Tilt-shift miniature: a sharp band across the picture, a little below the middle, and more and more blur above and below it, with stronger colour, so real scenes look like toy models. Best on photos taken from up high.', 'How narrow the sharp band is.', 'How blurry the top and bottom get.'],
+  op_heathaze: ['Heat haze: the picture shimmers and ripples, as through hot air over a road or jet exhaust, more towards the bottom. Same every time.', 'How far the picture is pushed about.', 'Ripple size.'],
+  op_darkfield: ['Darkfield microscope: flat areas go black and only the fine edges light up, gold on one side and cyan on the other.', 'How bright the lit edges are.', 'How wide the lit edges are: lower picks out finer detail.'],
+  pt_flowfield: ['Flow-field engraving: evenly spaced ink lines that follow the shapes in the picture (and drift smoothly where it is flat), thick in the darks and hairline in the lights. Black on white. Same every time.', 'How thick the lines get in the darks.', 'Line spacing.'],
+  pt_quadtree: ['Quadtree squares: the picture split into squares, and squares with detail split again and again. Flat areas stay as big blocks, detail goes down to small squares, each its average colour.', 'How much detail it keeps: higher splits more.', 'Smallest square size.'],
+  pt_tsp: ['Single-line drawing: dots scattered thickest in the darks, joined into one unbroken line that hardly crosses itself, like a pen-plotter drawing. Black on white. Same every time.', 'Contrast: higher keeps the light areas emptier.', 'Dot spacing: higher gives fewer dots and a simpler line.'],
+  pt_stringart: ['String art: pins round a circle and one thread wound from pin to pin, each time across the darkest part still to cover, so the picture appears from straight lines alone. Uses the middle of the picture.', 'How many threads: higher is darker and more detailed.', 'How many pins round the circle.'],
+  pt_life: ['Game of Life: the picture cut into black and white cells, then run for 1 to 5 generations of Conway\'s Game of Life. Solid areas are eaten into lacy outlines.', 'How many generations, 1 to 5.', 'Cell size.'],
+  pt_daynight: ['Day & Night: like Game of Life, but with rules that keep solid areas, so the shapes stay and their edges roughen and grow.', 'How many generations, 1 to 5.', 'Cell size.'],
 };
 const SOFT = ['fx_glow', 'fx_flare', 'fx_starburst', 'fx_aurora', 'fx_sky', 'fx_particles', 'fx_vignette', 'fx_emboss',
-  'op_halation', 'op_prism', 'op_chrome', 'pt_kuwahara', 'pr_cyanotype', 'pr_riso', 'hw_ntsc', 'hw_jpeg'];
+  'op_halation', 'op_prism', 'op_chrome', 'pt_kuwahara', 'pr_cyanotype', 'pr_riso', 'hw_ntsc', 'hw_jpeg',
+  'pm_xerox', 'ss_stitch', 'pm_fluted', 'pm_anaglyph', 'hw_scope', 'hw_radar', 'hw_eink', 'op_oilslick', 'op_diffract6', 'op_diffract4',
+  'op_tiltshift', 'op_heathaze', 'op_darkfield', 'pt_quadtree', 'pt_stringart'];
 const SOFT_NOTE = 'For print, this adds soft tones. Put a dither after it, or use a Print screen, if the job needs solid ink.';
 const usesPalette = (t) => /^(ed_|ord_|ss_)/.test(t) || t === 'pat_halftone' || t === 'pat_diamond';
 
