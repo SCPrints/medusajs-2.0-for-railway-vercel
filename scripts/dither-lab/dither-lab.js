@@ -1193,6 +1193,46 @@
     }
   }
 
+  // ---- Fish-finder sonar: the picture as echoes on a fish finder's screen. Whatever stands out from the
+  // background echoes back: darker things on a light picture, lighter things on a dark one (the background
+  // is the middle brightness of the picture's border). As on a real sounder, each column is one ping going
+  // down: the top surface of a shape echoes hardest and the echo fades deeper inside it, so solid shapes go
+  // red on top through yellow and cyan to blue. Coloured from deep-water navy to maroon at the strongest, with
+  // a soft glow, grainy ragged edges, specks in the water and a seabed along the bottom. Intensity is the gain.
+  const SONAR = [[0, [6, 10, 48]], [0.14, [10, 26, 120]], [0.27, [18, 64, 220]], [0.4, [40, 200, 235]], [0.52, [170, 235, 90]],
+    [0.62, [250, 232, 40]], [0.74, [245, 130, 24]], [0.86, [205, 34, 22]], [1, [105, 10, 16]]];
+  function hwSonar(d, w, h, o) {
+    const n = w * h, R = o.rand, sz = Math.max(1, o.p * 0.3), L = tone01(d, w, h, 0), rim = [];
+    for (let x = 0; x < w; x++) rim.push(L[x], L[(h - 1) * w + x]);
+    for (let y = 0; y < h; y++) rim.push(L[y * w], L[y * w + w - 1]);
+    const bg = quantile(rim, 0.5), sgn = bg > 0.5 ? -1 : 1, D = new Float32Array(n);
+    for (let k = 0; k < n; k++) D[k] = sgn * (L[k] - bg);
+    const hi = Math.max(0.15, quantile(D, 0.99)); // a nearly flat picture stays nearly empty water
+    for (let k = 0; k < n; k++) D[k] = c01((D[k] / hi - 0.06) / 0.94);
+    // the pings: a step up in hardness is a surface and echoes hard; everything passed through soaks up the sound
+    // (the surface echo rings on for a few pixels, which makes the thick red band on top of a shape)
+    // (and a target echoes weaker near its edges, which gives the yellow rim inside a shape around its red core)
+    const Ds = gaussBlur(D, w, h, 1.2), Bw = gaussBlur(D, w, h, 6 + sz * 3), pen = h * (0.05 + 0.1 * o.str), ring = Math.exp(-1 / (5 + sz * 2)), E = new Float32Array(n);
+    for (let x = 0; x < w; x++) for (let y = 0, acc = 0, rd = 0; y < h; y++) {
+      const k = y * w + x; rd = rd * ring + 0.3 * (y ? Math.max(0, Ds[k] - Ds[k - w]) : 0);
+      E[k] = (0.35 + 0.65 * Math.exp(-acc / pen)) * (0.3 + 0.7 * Bw[k]) * D[k] * (0.75 + rd * 4); acc += D[k]; // never fully soaked up: detail inside still shows
+    }
+    const hb = h * 0.075, line = noiseField(w, 1, Math.max(2, w * 0.04), 0, R); // the seabed, with a gently rolling top
+    for (let x = 0; x < w; x++) { const top = Math.floor(h - hb * (1.2 + 0.35 * line[x])); for (let y = Math.max(0, top); y < h; y++) E[y * w + x] = 0.85 + 0.15 * ((y - top) / hb); }
+    const B = gaussBlur(E, w, h, 1.5 + sz * 1.5), g = 0.6 + 0.95 * o.str;
+    for (let k = 0; k < n; k++) { const e = (0.55 * E[k] + 0.6 * B[k]) * g; E[k] = e < 0.85 ? e : 0.85 + (e - 0.85) * 0.35; } // soft top: cores keep some grain
+    for (let s = n * 0.0004 * o.str; s > 0; s--) { // specks in the water: plankton, bait
+      const x = (R() * (w - 1)) | 0, k = ((R() * (h - hb * 1.7)) | 0) * w + x;
+      E[k] = Math.max(E[k], 0.3 + 0.25 * R()); E[k + 1] = Math.max(E[k + 1], 0.22);
+    }
+    const grain = noiseField(w, h, sz * 1.5, sz * 0.5, R), jx = noiseField(w, h, sz * 0.5, sz * 0.5, R), jy = noiseField(w, h, sz * 0.5, sz * 0.5, R);
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+      const k = y * w + x, i = k * 4, e = samp1(E, w, h, x + jx[k] * sz * 1.8, y + jy[k] * sz); // jittered: ragged, spiky edges
+      const c = ramp(SONAR, c01(e + (0.02 + 0.08 * Math.min(1, e * 3)) * (0.9 * grain[k] + 0.6 * (R() - 0.5))));
+      d[i] = c[0]; d[i + 1] = c[1]; d[i + 2] = c[2];
+    }
+  }
+
   // ---- E-ink ghosting: the picture in the 16 greys of an e-reader (lightly dithered) on its grey-white
   // panel, with a faint, soft, inverted ghost of an earlier page, shifted, left by a screen that did not
   // fully refresh.
@@ -1477,7 +1517,7 @@
     gl_headswitch: glHeadSwitch, gl_planet: (d, w, h, o) => glPolar(d, w, h, o, false), gl_tunnel: (d, w, h, o) => glPolar(d, w, h, o, true),
     gl_slitscan: (d, w, h, o) => glSlitScan(d, w, h, o, false), gl_radial: (d, w, h, o) => glSlitScan(d, w, h, o, true),
     pm_xerox: pmXerox, pm_lino: pmLino, ss_stitch: ssStitch, pm_fluted: pmFluted, pm_anaglyph: pmAnaglyph,
-    hw_gbcam: hwGbcam, hw_teletext: hwTeletext, hw_scope: hwScope, hw_radar: hwRadar, hw_eink: hwEink,
+    hw_gbcam: hwGbcam, hw_teletext: hwTeletext, hw_scope: hwScope, hw_radar: hwRadar, hw_eink: hwEink, hw_sonar: hwSonar,
     op_oilslick: opOilslick, op_diffract6: (d, w, h, o) => opDiffract(d, w, h, o, 6), op_diffract4: (d, w, h, o) => opDiffract(d, w, h, o, 4),
     op_tiltshift: opTiltShift, op_heathaze: opHeatHaze, op_darkfield: opDarkfield,
     pt_flowfield: ptFlowField, pt_quadtree: ptQuadtree, pt_tsp: ptTsp, pt_stringart: ptStringArt,

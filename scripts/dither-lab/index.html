@@ -297,12 +297,13 @@
             <option value="pm_fluted">97. Fluted glass</option>
             <option value="pm_anaglyph">98. Red / cyan 3D anaglyph</option>
           </optgroup>
-          <optgroup label="Retro hardware &amp; signal (5)">
+          <optgroup label="Retro hardware &amp; signal (6)">
             <option value="hw_gbcam">99. Game Boy Camera</option>
             <option value="hw_teletext">100. Teletext</option>
             <option value="hw_scope">101. Vector oscilloscope</option>
             <option value="hw_radar">102. Radar sweep</option>
             <option value="hw_eink">103. E-ink ghosting</option>
+            <option value="hw_sonar">116. Fish-finder sonar</option>
           </optgroup>
           <optgroup label="Optical, lens &amp; scientific (6)">
             <option value="op_oilslick">104. Oil slick / thin film</option>
@@ -370,7 +371,7 @@
   <div class="bd"><div id="helpText"></div><div id="helpEx"></div></div>
 </dialog>
 
-<script src="dither-lab.js?v=3"></script>
+<script src="dither-lab.js?v=4"></script>
 <script>
 if (!window.DitherLab) document.body.innerHTML = '<p style="padding:24px;color:#fff">dither-lab.js is missing. Keep index.html and dither-lab.js in the same folder.</p>';
 const { clamp, lumOf, closestColor, KERNELS: ED_KERNELS } = DitherLab;
@@ -1077,6 +1078,7 @@ const FX_INFO = {
   hw_teletext: ['Teletext (Ceefax): the screen as 40 × 25 characters, each made of 2 × 3 blocks, in 8 hard colours. As on the real thing, changing colour along a row uses up a character as a black gap, and the left column is always black.', 'How freely colours change along a row: 100% follows only the real rule, lower changes colour less often.', null],
   hw_scope: ['A vector oscilloscope: the picture\'s edges traced as glowing green lines on a dark screen with a grid, burning brighter at corners where the beam slows, with a fading trail.', 'How many edges are traced: higher finds fainter edges.', 'How far the glow spreads.'],
   hw_radar: ['A radar screen: the picture as green echo blips on rings, bigger where it is brighter, fading behind the sweeping arm, with range rings and bearing lines. Uses the middle of the picture.', 'How many echoes show: higher shows the fainter parts of the picture too.', 'Blip size and spacing.'],
+  hw_sonar: ['A fish finder\'s sonar screen: whatever stands out from the background echoes back, from blue through cyan and yellow to red at the strongest, on deep-water navy, with grainy, ragged edges, specks in the water and a seabed along the bottom. A light picture echoes where it is darker, a dark one where it is lighter.', 'The gain: stronger, redder echoes and more specks in the water.', 'Size of the grain and how ragged the edges are.'],
   hw_eink: ['An e-reader screen: the picture in 16 greys on the grey-white panel, with a faint, inverted ghost of an earlier page, shifted, left by a screen that did not fully refresh.', 'How strong the ghost is.', 'How far the ghost is shifted.'],
   op_oilslick: ['Oil slick / thin film: the picture turned into rainbow bands like petrol on a wet road, a soap bubble or holographic foil. Light, dark and the slopes between them set the colour bands.', 'How much of the colour covers the picture.', 'How many colour bands: higher gives more, and paler ones in the lightest parts.'],
   op_diffract6: ['Diffraction streaks: each bright highlight split into 6 rainbow streaks, 60° apart, like light through a star filter or a fine grating. Only highlights streak.', 'How bright the streaks are.', 'How long the streaks are.'],
@@ -1093,7 +1095,7 @@ const FX_INFO = {
 };
 const SOFT = ['fx_glow', 'fx_flare', 'fx_starburst', 'fx_aurora', 'fx_sky', 'fx_particles', 'fx_vignette', 'fx_emboss',
   'op_halation', 'op_prism', 'op_chrome', 'pt_kuwahara', 'pr_cyanotype', 'pr_riso', 'hw_ntsc', 'hw_jpeg',
-  'pm_xerox', 'ss_stitch', 'pm_fluted', 'pm_anaglyph', 'hw_scope', 'hw_radar', 'hw_eink', 'op_oilslick', 'op_diffract6', 'op_diffract4',
+  'pm_xerox', 'ss_stitch', 'pm_fluted', 'pm_anaglyph', 'hw_scope', 'hw_radar', 'hw_eink', 'hw_sonar', 'op_oilslick', 'op_diffract6', 'op_diffract4',
   'op_tiltshift', 'op_heathaze', 'op_darkfield', 'pt_quadtree', 'pt_stringart'];
 const SOFT_NOTE = 'For print, this adds soft tones. Put a dither after it, or use a Print screen, if the job needs solid ink.';
 const usesPalette = (t) => /^(ed_|ord_|ss_)/.test(t) || t === 'pat_halftone' || t === 'pat_diamond';

@@ -286,4 +286,19 @@ assert.deepStrictEqual([[1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, -1]].map(
     assert(rough(2) < rough(Math.round(h * 0.58)) * 0.5, "tilt-shift: the top isn't blurrier than the sharp band"); }
 }
 
+// 16. Fish-finder sonar: a shape echoes red on top over navy water, whether it is dark on light or light on
+// dark; the seabed is red along the bottom; a flat picture at 0% shows nothing but water above the seabed.
+{
+  const px = (d, w, x, y) => [...d.subarray((y * w + x) * 4, (y * w + x) * 4 + 3)];
+  for (const [ink, paper] of [[20, 245], [245, 20]]) {
+    const w = 200, h = 160, d = img(w, h, (x, y) => (x >= 60 && x < 140 && y >= 30 && y < 80 ? [ink, ink, ink] : [paper, paper, paper])); run("hw_sonar", d, w, h);
+    const top = px(d, w, 100, 34), water = px(d, w, 10, 10), bed = px(d, w, 100, h - 3);
+    assert(top[0] > 90 && top[0] > 2 * top[1] && top[0] > 2 * top[2], `sonar (${ink} on ${paper}): the shape's top should echo red to maroon, got ${top}`);
+    assert(water[2] > water[0] && water[0] < 40, `sonar (${ink} on ${paper}): the water should be navy, got ${water}`);
+    assert(bed[0] > 90 && bed[2] < 60, `sonar (${ink} on ${paper}): no seabed, got ${bed}`);
+  }
+  const w = 120, h = 90, d = img(w, h, () => [128, 128, 128]); run("hw_sonar", d, w, h, { str: 0 });
+  for (let y = 0; y < h * 0.7; y++) for (let x = 0; x < w; x++) assert(px(d, w, x, y)[0] < 40, `sonar: an echo in empty water at ${x}, ${y}`);
+}
+
 console.log("dither-lab: all checks passed");
