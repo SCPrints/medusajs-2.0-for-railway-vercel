@@ -1024,6 +1024,17 @@
     }
   }
 
+  // Average colour of each sw x sh block of the picture: [blocks as RGBA, columns, rows].
+  function cellMeans(d, w, h, sw, sh = sw) {
+    const cw = Math.ceil(w / sw), ch = Math.ceil(h / sh), cell = new Uint8ClampedArray(cw * ch * 4);
+    for (let cy = 0; cy < ch; cy++) for (let cx = 0; cx < cw; cx++) {
+      let r = 0, g = 0, b = 0, k = 0;
+      for (let y = cy * sh; y < Math.min(h, cy * sh + sh); y++) for (let x = cx * sw; x < Math.min(w, cx * sw + sw); x++) { const i = (y * w + x) * 4; r += d[i]; g += d[i + 1]; b += d[i + 2]; k++; }
+      const q = (cy * cw + cx) * 4; cell[q] = r / k; cell[q + 1] = g / k; cell[q + 2] = b / k; cell[q + 3] = 255;
+    }
+    return [cell, cw, ch];
+  }
+
   // ---- Woven tapestry (jacquard): the picture woven in a few thread colours as a 3/1 twill: each thread
   // lies over three cross threads, then dips under one, and every row starts one later, which makes the diagonal
   // ribs. Like a jacquard loom, the colour can change at every cross thread: each cell takes its colour by
@@ -1031,14 +1042,8 @@
   // flecks in brown), and a thread dips where its colour changes. Threads: the palette if one is picked,
   // otherwise the picture's own 8 main colours. Intensity: how raised (rounding, grooves, sheen).
   function ssWeave(d, w, h, o) {
-    const c = Math.max(2, Math.round(1 + o.p * 0.4)), P = 4 * c, s = o.str, cw = Math.ceil(w / c), ch = Math.ceil(h / c);
-    const cell = new Uint8ClampedArray(cw * ch * 4), jit = new Float32Array(cw * ch);
-    for (let cy = 0; cy < ch; cy++) for (let cx = 0; cx < cw; cx++) {
-      let r = 0, g = 0, b = 0, k = 0;
-      for (let y = cy * c; y < Math.min(h, cy * c + c); y++) for (let x = cx * c; x < Math.min(w, cx * c + c); x++) { const i = (y * w + x) * 4; r += d[i]; g += d[i + 1]; b += d[i + 2]; k++; }
-      const q = (cy * cw + cx) * 4; cell[q] = r / k; cell[q + 1] = g / k; cell[q + 2] = b / k; cell[q + 3] = 255;
-      jit[cy * cw + cx] = 1 + s * 0.08 * (o.rand() - 0.5);
-    }
+    const c = Math.max(2, Math.round(1 + o.p * 0.4)), P = 4 * c, s = o.str, [cell, cw, ch] = cellMeans(d, w, h, c), jit = new Float32Array(cw * ch);
+    for (let k = 0; k < jit.length; k++) jit[k] = 1 + s * 0.08 * (o.rand() - 0.5);
     diffuse(cell, cw, ch, KERNELS.ed_floyd, o.pal || mainColours(cell, 8), 1, o.rand);
     const same = (a, b) => cell[a] === cell[b] && cell[a + 1] === cell[b + 1] && cell[a + 2] === cell[b + 2];
     // the look of one twill period (a float three cells long, then the groove where it dips), the same everywhere
@@ -1064,12 +1069,22 @@
     }
   }
 
-  // The picture's n main colours: k-means on a sample of up to 4000 pixels, started from evenly spaced tones.
+  // The picture's n main colours: k-means on a sample of up to 4000 pixels, started from its common colours that
+  // are most different from those already picked, weighted by area: a small but different colour (green dots on a
+  // red logo) keeps its own, and a big area of a close colour (cream next to white) beats the blends along edges.
+  // Started from evenly spaced tones instead, red and yellow came out one orange and the green dots blue.
   function mainColours(px, n) {
-    const m = px.length / 4, step = Math.max(1, Math.floor(m / 4000)), pts = [];
-    for (let k = 0; k < m; k += step) pts.push([px[k * 4], px[k * 4 + 1], px[k * 4 + 2]]);
-    pts.sort((a, b) => lumOf(a[0], a[1], a[2]) - lumOf(b[0], b[1], b[2]));
-    let cen = Array.from({ length: n }, (_, j) => pts[Math.floor(((j + 0.5) / n) * pts.length)].slice());
+    const m = px.length / 4, step = Math.max(1, Math.floor(m / 4000)), pts = [], bins = new Map();
+    for (let k = 0; k < m; k += step) {
+      const p = [px[k * 4], px[k * 4 + 1], px[k * 4 + 2]], key = ((p[0] >> 4) << 8) | ((p[1] >> 4) << 4) | (p[2] >> 4), b = bins.get(key) || [0, 0, 0, 0];
+      b[0] += p[0]; b[1] += p[1]; b[2] += p[2]; b[3]++; bins.set(key, b); pts.push(p);
+    }
+    let cand = [...bins.values()].filter((b) => b[3] >= Math.max(2, pts.length * 0.003)); // common colours only: not stray pixels
+    if (!cand.length) cand = [...bins.values()];
+    cand = cand.map((b) => [b[0] / b[3], b[1] / b[3], b[2] / b[3], b[3]]).sort((a, b) => b[3] - a[3]);
+    const dist = (p, q) => (p[0] - q[0]) ** 2 + (p[1] - q[1]) ** 2 + (p[2] - q[2]) ** 2;
+    let cen = [cand[0].slice(0, 3)];
+    while (cen.length < n) { let best = cand[0], bd = -1; for (const c of cand) { let e = Infinity; for (const q of cen) e = Math.min(e, dist(c, q)); e *= c[3]; if (e > bd) { bd = e; best = c; } } cen.push(best.slice(0, 3)); }
     for (let it = 0; it < 10; it++) {
       const acc = cen.map(() => [0, 0, 0, 0]);
       for (const p of pts) {
@@ -1097,6 +1112,162 @@
       const i = k * 4, shade = Math.max(-1, Math.min(1, (gx[k] + gy[k]) * 0.8)), lit = ramp(LITHO, G[k]);
       const white = [236, 233, 226];
       for (let c = 0; c < 3; c++) d[i + c] = lit[c] * (1 + 0.08 * shade) * back + white[c] * (1 + 0.35 * shade) * room;
+    }
+  }
+
+  // ---- Distressed / vintage print: the ink worn away like a tee washed fifty times: worn patches, the ink film
+  // cracked into plates, fine speckle, and what is left a little faded. The worn-away parts are see-through, so a
+  // transfer shows the garment there and the films put no ink there. Intensity: how worn. Scale: texture size.
+  function ssDistress(d, w, h, o) {
+    const n = w * h, s = o.str, R = o.rand, sc = 0.6 + o.p * 0.25;
+    const big = noiseField(w, h, 10 * sc, 10 * sc, R), mid = noiseField(w, h, 2.2 * sc, 2.2 * sc, R), fine = noiseField(w, h, 0.6, 0.6, R), wear = new Float32Array(n);
+    for (let k = 0; k < n; k++) wear[k] = 0.6 * big[k] + 0.3 * mid[k] + 0.25 * fine[k];
+    const step = Math.max(1, Math.floor(n / 40000)), smp = []; for (let k = 0; k < n; k += step) smp.push(wear[k]);
+    smp.sort((a, b) => a - b); const thr = smp[Math.min(smp.length - 1, Math.floor(smp.length * (0.97 - 0.3 * s)))];
+    // cracks: the borders of jittered cells, where the ink film split
+    const cs = Math.max(5, Math.round(7 * sc)), gw = Math.ceil(w / cs) + 1, gh = Math.ceil(h / cs) + 1, SX = new Float32Array(gw * gh), SY = new Float32Array(gw * gh);
+    for (let j = 0; j < gh; j++) for (let i = 0; i < gw; i++) { SX[j * gw + i] = (i + R()) * cs; SY[j * gw + i] = (j + R()) * cs; }
+    const crackW = 0.35 + 0.9 * s, crackIn = 0.2 - 0.9 * s;
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+      const k = y * w + x, i = k * 4, gx = (x / cs) | 0, gy = (y / cs) | 0; let f1 = 1e9, f2 = 1e9;
+      for (let j = Math.max(0, gy - 1); j <= Math.min(gh - 1, gy + 1); j++) for (let q = j * gw + Math.max(0, gx - 1); q <= j * gw + Math.min(gw - 1, gx + 1); q++) {
+        const e = Math.hypot(x + 0.5 - SX[q], y + 0.5 - SY[q]); if (e < f1) { f2 = f1; f1 = e; } else if (e < f2) f2 = e;
+      }
+      if (wear[k] > thr || (f2 - f1 < crackW && mid[k] > crackIn)) { d[i] = d[i + 1] = d[i + 2] = 255; d[i + 3] = 0; }
+      else for (let c = 0; c < 3; c++) d[i + c] += (255 - d[i + c]) * s * (0.1 + 0.03 * fine[k]);
+    }
+  }
+
+  // ---- Index separations (screen printing): how a screen printer puts a photo on a tee: a few spot colours (the
+  // picture's own main colours, or the palette if one is picked) printed as square dots side by side, never on top
+  // of each other, so each colour has its own screen. Intensity: how many colours (3 to 8). Scale: dot size.
+  function ssIndex(d, w, h, o) {
+    const c = Math.max(1, Math.round(o.p / 3)), [cell, cw, ch] = cellMeans(d, w, h, c);
+    diffuse(cell, cw, ch, KERNELS.ed_floyd, o.pal || mainColours(cell, 3 + Math.round(5 * o.str)), 1, o.rand);
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const q = (((y / c) | 0) * cw + ((x / c) | 0)) * 4, i = (y * w + x) * 4; d[i] = cell[q]; d[i + 1] = cell[q + 1]; d[i + 2] = cell[q + 2]; }
+  }
+
+  // ---- Embroidery: the picture stitched in a few thread colours (its own 8 main colours, or the palette if one is
+  // picked), laid out the way a design is digitised: narrow shapes (rings, letters, strokes) in satin, straight
+  // parallel threads from edge to edge, rounded so they shine along the middle; wide areas in tatami fill, straight
+  // rows of short stitches with the needle points staggered row to row, one angle per colour. Every shape has a
+  // raised, shaded edge, and each stitch direction catches the light differently. Intensity: how raised and glossy.
+  // Scale: thread size (and so the widest satin). The first version smeared noise along a bending direction: it
+  // came out wavy and furry, with swirly satin across big areas.
+  function ssSatin(d, w, h, o) {
+    const n = w * h, s = o.str, pal = o.pal || mainColours(d, 8), id = new Uint8Array(n);
+    const ch3 = [0, 1, 2].map((c) => { const f = new Float32Array(n); for (let k = 0; k < n; k++) f[k] = d[k * 4 + c]; return gaussBlur(f, w, h, 1.2); });
+    for (let k = 0; k < n; k++) { let best = 0, bd = Infinity; for (let j = 0; j < pal.length; j++) { const e = (ch3[0][k] - pal[j][0]) ** 2 + (ch3[1][k] - pal[j][1]) ** 2 + (ch3[2][k] - pal[j][2]) ** 2; if (e < bd) { bd = e; best = j; } } id[k] = best; }
+    // D: distance to the shape's edge (where the thread colour changes); M: the shape's half-width near here
+    const D = new Float32Array(n), R2 = Math.SQRT2;
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const k = y * w + x, me = id[k]; D[k] = (x > 0 && id[k - 1] !== me) || (x < w - 1 && id[k + 1] !== me) || (y > 0 && id[k - w] !== me) || (y < h - 1 && id[k + w] !== me) ? 0.5 : 1e6; }
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const k = y * w + x; let v = D[k]; if (x > 0) v = Math.min(v, D[k - 1] + 1); if (y > 0) { v = Math.min(v, D[k - w] + 1); if (x > 0) v = Math.min(v, D[k - w - 1] + R2); if (x < w - 1) v = Math.min(v, D[k - w + 1] + R2); } D[k] = v; }
+    for (let y = h - 1; y >= 0; y--) for (let x = w - 1; x >= 0; x--) { const k = y * w + x; let v = D[k]; if (x < w - 1) v = Math.min(v, D[k + 1] + 1); if (y < h - 1) { v = Math.min(v, D[k + w] + 1); if (x < w - 1) v = Math.min(v, D[k + w + 1] + R2); if (x > 0) v = Math.min(v, D[k + w - 1] + R2); } D[k] = v; }
+    const th = 1.4 + o.p * 0.2, half = Math.round(8 * th), Mh = new Float32Array(n), M = new Float32Array(n);
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const k = y * w + x, me = id[k]; let m = 0; for (let q = y * w + Math.max(0, x - half - 2); q <= y * w + Math.min(w - 1, x + half + 2); q++) if (id[q] === me && D[q] > m) m = D[q]; Mh[k] = m; }
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const k = y * w + x, me = id[k]; let m = 0; for (let yy = Math.max(0, y - half - 2); yy <= Math.min(h - 1, y + half + 2); yy++) { const q = yy * w + x; if (id[q] === me && Mh[q] > m) m = Mh[q]; } M[k] = m; }
+    // stitch direction: satin across the shape (the way its edge faces); fill at one angle per colour
+    const Dc = new Float32Array(n); for (let k = 0; k < n; k++) Dc[k] = Math.min(D[k], 2 * half);
+    const [gx, gy] = slopes(gaussBlur(Dc, w, h, 1), w, h), xx = new Float32Array(n), yy = new Float32Array(n), xy = new Float32Array(n);
+    for (let k = 0; k < n; k++) { xx[k] = gx[k] * gx[k]; yy[k] = gy[k] * gy[k]; xy[k] = gx[k] * gy[k]; }
+    const bxx = gaussBlur(xx, w, h, 1.5), byy = gaussBlur(yy, w, h, 1.5), bxy = gaussBlur(xy, w, h, 1.5), TX = new Float32Array(n), TY = new Float32Array(n), sat = new Uint8Array(n);
+    // one stitch type per shape, as it is digitised: satin when the whole shape is narrow enough, else fill (deciding
+    // point by point put strips of satin in a fill wherever it ran narrow, under each letter on a banner)
+    const comp = new Int32Array(n).fill(-1), stack = new Int32Array(n), wide = [];
+    for (let k0 = 0; k0 < n; k0++) {
+      if (comp[k0] >= 0) continue;
+      const c = wide.length, me = id[k0]; let top = 0, m = 0; stack[top++] = k0; comp[k0] = c;
+      while (top) {
+        const q = stack[--top], x = q % w; if (D[q] > m) m = D[q];
+        if (x > 0 && comp[q - 1] < 0 && id[q - 1] === me) { comp[q - 1] = c; stack[top++] = q - 1; }
+        if (x < w - 1 && comp[q + 1] < 0 && id[q + 1] === me) { comp[q + 1] = c; stack[top++] = q + 1; }
+        if (q >= w && comp[q - w] < 0 && id[q - w] === me) { comp[q - w] = c; stack[top++] = q - w; }
+        if (q < n - w && comp[q + w] < 0 && id[q + w] === me) { comp[q + w] = c; stack[top++] = q + w; }
+      }
+      wide.push(!o.puff && m > half);
+    }
+    const ANG = pal.map((_, j) => Math.PI / 4 + j * 1.13);
+    for (let k = 0; k < n; k++) {
+      sat[k] = wide[comp[k]] ? 0 : 1; const a = sat[k] ? 0.5 * Math.atan2(2 * bxy[k], bxx[k] - byy[k]) : ANG[id[k]];
+      TX[k] = Math.cos(a); TY[k] = Math.sin(a);
+    }
+    // satin threads: fine noise drawn along the stitch, each stitch running to its shape's edge
+    const N = new Float32Array(n), S = new Float32Array(n), L = 2 * half + 2;
+    for (let k = 0; k < n; k++) N[k] = o.rand() - 0.5;
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+      const k = y * w + x; if (!sat[k]) continue;
+      const me = id[k]; let sum = N[k], cnt = 1;
+      for (let dir = 1; dir >= -1; dir -= 2) {
+        let px = x + 0.5, py = y + 0.5, tx = TX[k] * dir, ty = TY[k] * dir;
+        for (let t = 0; t < L; t++) {
+          px += tx; py += ty; if (px < 0 || py < 0 || px >= w || py >= h) break;
+          const q = (py | 0) * w + (px | 0); if (id[q] !== me) break;
+          sum += N[q]; cnt++; if (sat[q]) { let nx = TX[q], ny = TY[q]; if (nx * tx + ny * ty < 0) { nx = -nx; ny = -ny; } tx = nx; ty = ny; }
+        }
+      }
+      S[k] = (sum / Math.sqrt(cnt)) * 3.4; // about -1..1
+    }
+    const Ls = 5 * th, r = Math.max(1, Math.round(th * 0.6));
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+      const k = y * w + x, i = k * 4, me = id[k], col = pal[me], sheen = (1 - 2 * TX[k] * TY[k]) / 2; // stitches across the light (from the top left) shine most
+      let raw, spec;
+      if (sat[k]) { // satin: a rounded column of threads, brightest along the middle
+        const round = Math.sin((Math.PI / 2) * Math.min(1, D[k] / Math.max(1, M[k])));
+        raw = o.puff ? 0.4 + 0.75 * round + 0.08 * S[k] : 0.66 + 0.4 * round + 0.1 * S[k]; spec = sheen * round * c01(0.6 + S[k]) * (o.puff ? 0.8 : 0.5);
+      } else { // tatami: rows of round threads, a dip where the needle goes in, the points staggered row to row
+        raw = 0; spec = 0;
+        for (let sy = 0.25; sy < 1; sy += 0.5) for (let sx = 0.25; sx < 1; sx += 0.5) {
+          const X = x + sx, Y = y + sy, u = X * TX[k] + Y * TY[k], v = (-X * TY[k] + Y * TX[k]) / th, row = Math.floor(v), cyl = Math.sin(Math.PI * (v - row));
+          const f = u / Ls + row * 0.31, e = Math.min(f - Math.floor(f), Math.ceil(f) - f) * Ls, dip = 1 - 0.4 * Math.exp(-e * e * 1.5);
+          raw += (0.6 + 0.48 * cyl) * dip / 4; spec += sheen * cyl ** 6 * dip * 0.4 / 4;
+        }
+      }
+      const up = id[Math.max(0, y - r) * w + Math.max(0, x - r)] !== me, dn = id[Math.min(h - 1, y + r) * w + Math.min(w - 1, x + r)] !== me;
+      const f = (1 + s * (raw - 0.95)) * (D[k] < 1 ? 1 - 0.35 * s : 1) * (up ? 1 + 0.1 * s : 1) * (dn ? 1 - 0.3 * s : 1), gl = 255 * s * spec;
+      for (let c = 0; c < 3; c++) d[i + c] = col[c] * f + gl;
+    }
+  }
+
+  // ---- Knitted jumper: the picture knitted in a few yarn colours (its own 6 main colours, or the palette if one is
+  // picked), one colour per stitch, like a Christmas jumper; each stitch a V of two plump yarn legs with the yarn's
+  // twist and dark gaps between. Intensity: how deep the stitches look. Scale: stitch size.
+  function ssKnit(d, w, h, o) {
+    const s = o.str, sw = Math.max(4, Math.round(3 + o.p * 0.75)), sh = Math.max(3, Math.round(sw * 0.8)), [cell, cw, ch] = cellMeans(d, w, h, sw, sh);
+    diffuse(cell, cw, ch, KERNELS.ed_floyd, o.pal || mainColours(cell, 6), 1, o.rand);
+    const K = new Float32Array(sw * sh), len = Math.hypot(0.4 * sw, sh), A = 0.55 * len, B = 0.2 * sw;
+    for (let vy = 0; vy < sh; vy++) for (let ux = 0; ux < sw; ux++) {
+      let raw = 0.22;
+      for (const side of [-1, 1]) { // the left leg leans down to the right, the right leg down to the left
+        const ax = (-side * 0.4 * sw) / len, ay = sh / len, dx = ux + 0.5 - sw * (0.5 + side * 0.2), dy = vy + 0.5 - sh * 0.45;
+        const al = dx * ax + dy * ay, ac = -dx * ay + dy * ax, r2 = (al / A) ** 2 + (ac / B) ** 2;
+        if (r2 < 1) raw = Math.max(raw, 0.5 + 0.55 * Math.pow(1 - r2, 0.35) + 0.07 * Math.sin(2 * Math.PI * ((al / len) * 3 + (ac / B) * 0.6)) - side * 0.035);
+      }
+      K[vy * sw + ux] = 1 + s * (raw - 0.95);
+    }
+    for (let y = 0; y < h; y++) {
+      const cy = (y / sh) | 0, vy = y - cy * sh;
+      for (let x = 0; x < w; x++) {
+        const cx = (x / sw) | 0, q = (cy * cw + cx) * 4, i = (y * w + x) * 4, f = K[vy * sw + x - cx * sw] + s * 0.08 * (o.rand() - 0.5);
+        d[i] = cell[q] * f; d[i + 1] = cell[q + 1] * f; d[i + 2] = cell[q + 2] * f;
+      }
+    }
+  }
+
+  // ---- Puff print: ink that rises as it cures, soft and rubbery: every part with ink stands up from the garment
+  // with rounded edges, lit from the top left, with a soft shadow, a fine foam texture and the slightly pale, matte
+  // colour of puff ink. White parts (the garment) stay flat. Ink colours: the picture's own, or the palette if one
+  // is picked. Intensity: how raised. Scale: how rounded the edges.
+  function ssPuff(d, w, h, o) {
+    const n = w * h, s = o.str, L = tone01(d, w, h, 0), a = new Float32Array(n);
+    for (let k = 0; k < n; k++) a[k] = c01((0.94 - L[k]) / 0.2);
+    if (o.pal) for (let k = 0, i = 0; k < n; k++, i += 4) if (a[k] > 0) { const c = closestColor(d[i], d[i + 1], d[i + 2], o.pal); d[i] = c[0]; d[i + 1] = c[1]; d[i + 2] = c[2]; }
+    const rad = 0.8 + o.p * 0.35, Hb = gaussBlur(a, w, h, rad), foam = noiseField(w, h, 0.6, 0.6, o.rand), H = new Float32Array(n);
+    for (let k = 0; k < n; k++) H[k] = 1 - (1 - Hb[k]) ** 2 + 0.035 * foam[k] * a[k];
+    const [gx, gy] = slopes(H, w, h), lift = 3 + 5 * rad, off = Math.max(1, Math.round(rad));
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+      const k = y * w + x, i = k * 4, nx = -gx[k] * lift, ny = -gy[k] * lift, lit = (-0.5 * nx - 0.6 * ny + 0.62) / Math.hypot(nx, ny, 1) / 0.62;
+      const shadow = c01((H[Math.max(0, y - off) * w + Math.max(0, x - off)] - H[k]) * 1.5), f = (1 + a[k] * s * 0.9 * (lit - 1)) * (1 - 0.35 * s * shadow);
+      for (let c = 0; c < 3; c++) d[i + c] = (d[i + c] + (255 - d[i + c]) * 0.1 * s * a[k]) * f;
     }
   }
 
@@ -1585,6 +1756,255 @@
     for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const i = (y * w + x) * 4, v = A[((y / c) | 0) * gw + ((x / c) | 0)] ? 0 : 255; d[i] = d[i + 1] = d[i + 2] = v; }
   }
 
+  // ==== 124-181: garment, merch, shop and fun looks (Dec 2026) ===================================================
+
+  // Distance (chamfer, steps 1 and √2) from each pixel where m is set to the nearest pixel where it isn't; 0 there.
+  function distTo(m, w, h) {
+    const n = w * h, D = new Float32Array(n), R2 = Math.SQRT2;
+    for (let k = 0; k < n; k++) D[k] = m[k] ? 1e9 : 0;
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+      const k = y * w + x; if (!D[k]) continue; let v = D[k];
+      if (x > 0) v = Math.min(v, D[k - 1] + 1);
+      if (y > 0) { v = Math.min(v, D[k - w] + 1); if (x > 0) v = Math.min(v, D[k - w - 1] + R2); if (x < w - 1) v = Math.min(v, D[k - w + 1] + R2); }
+      D[k] = v;
+    }
+    for (let y = h - 1; y >= 0; y--) for (let x = w - 1; x >= 0; x--) {
+      const k = y * w + x; if (!D[k]) continue; let v = D[k];
+      if (x < w - 1) v = Math.min(v, D[k + 1] + 1);
+      if (y < h - 1) { v = Math.min(v, D[k + w] + 1); if (x < w - 1) v = Math.min(v, D[k + w + 1] + R2); if (x > 0) v = Math.min(v, D[k + w - 1] + R2); }
+      D[k] = v;
+    }
+    return D;
+  }
+  // a repeatable random number for a grid cell
+  const hrand = (i, j, s) => {
+    let t = Math.imul(i ^ 0x9e3779b9, 0x85ebca6b) ^ Math.imul(j + 0x632be5ab, 0xc2b2ae35) ^ s;
+    t = Math.imul(t ^ (t >>> 15), 0x2c1b3c6d); t = Math.imul(t ^ (t >>> 12), 0x297a2d39); return ((t ^ (t >>> 15)) >>> 0) / 4294967296;
+  };
+  const fsample = (F, w, h, x, y) => {
+    x = x < 0 ? 0 : x > w - 1 ? w - 1 : x; y = y < 0 ? 0 : y > h - 1 ? h - 1 : y;
+    const x0 = x | 0, y0 = y | 0, x1 = Math.min(w - 1, x0 + 1), y1 = Math.min(h - 1, y0 + 1), fx = x - x0, fy = y - y0;
+    return (F[y0 * w + x0] * (1 - fx) + F[y0 * w + x1] * fx) * (1 - fy) + (F[y1 * w + x0] * (1 - fx) + F[y1 * w + x1] * fx) * fy;
+  };
+  function blurRGB(d, w, h, s) {
+    const n = w * h, ch = [0, 1, 2].map(() => new Float32Array(n));
+    for (let k = 0; k < n; k++) for (let c = 0; c < 3; c++) ch[c][k] = d[k * 4 + c];
+    return s > 0.3 ? ch.map((f) => gaussBlur(f, w, h, s)) : ch;
+  }
+  const mix = (a, b, t) => a + (b - a) * t;
+  // Bare garment or paper: see-through in the source (o.alpha), or near-white that joins the picture's edge (a logo's
+  // background). White inside the design (a letter's counter, a white star) is ink.
+  function bareMask(d, w, h, o) {
+    const n = w * h, m = new Uint8Array(n), st = new Int32Array(n), A = o.alpha; let top = 0;
+    const push = (k) => { if (m[k]) return; const i = k * 4; if ((A && A[k] < 128) || (d[i] > 232 && d[i + 1] > 232 && d[i + 2] > 232)) { m[k] = 1; st[top++] = k; } };
+    for (let x = 0; x < w; x++) { push(x); push((h - 1) * w + x); }
+    for (let y = 0; y < h; y++) { push(y * w); push(y * w + w - 1); }
+    while (top) { const k = st[--top], x = k % w; if (x > 0) push(k - 1); if (x < w - 1) push(k + 1); if (k >= w) push(k - w); if (k < n - w) push(k + w); }
+    if (A) for (let k = 0; k < n; k++) if (A[k] < 128) m[k] = 1;
+    return m;
+  }
+  // [bare, ink cover 0..1 soft at the edge]. Pulls the ink's own colour into its anti-aliased rim first, so a logo's
+  // light edge pixels don't leave a white halo once the bare part becomes a dark garment.
+  function inkCover(d, w, h, o) {
+    const n = w * h, bare = bareMask(d, w, h, o), ink = new Float32Array(n);
+    for (let k = 0; k < n; k++) ink[k] = bare[k] ? 0 : 1;
+    const D = distTo(ink, w, h), src = new Uint8ClampedArray(d);
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+      const k = y * w + x; if (!ink[k] || D[k] > 2) continue;
+      let r = 0, g = 0, b = 0, c = 0;
+      for (let yy = Math.max(0, y - 3); yy <= Math.min(h - 1, y + 3); yy++) for (let xx = Math.max(0, x - 3); xx <= Math.min(w - 1, x + 3); xx++) {
+        const q = yy * w + xx; if (D[q] > 2.5 && D[q] < 1e8) { const j = q * 4; r += src[j]; g += src[j + 1]; b += src[j + 2]; c++; }
+      }
+      if (c) { const i = k * 4; d[i] = r / c; d[i + 1] = g / c; d[i + 2] = b / c; }
+    }
+    return [bare, gaussBlur(ink, w, h, 0.6)];
+  }
+  // a few main colours of the ink only (not the bare garment)
+  function inkColours(d, bare, count) {
+    const n = bare.length; let m = 0; for (let k = 0; k < n; k++) if (!bare[k]) m++;
+    if (!m) return [[0, 0, 0]];
+    const step = Math.max(1, Math.floor(m / 20000)), px = new Uint8ClampedArray(Math.ceil(m / step) * 4); let j = 0, seen = 0;
+    for (let k = 0; k < n; k++) if (!bare[k] && seen++ % step === 0) { px[j] = d[k * 4]; px[j + 1] = d[k * 4 + 1]; px[j + 2] = d[k * 4 + 2]; px[j + 3] = 255; j += 4; }
+    return mainColours(px.subarray(0, j), count);
+  }
+  // Jersey knit shading at (x, y): grooves between the wales, V loops along them. About -0.14 .. +0.05.
+  const knit = (x, y, P) => {
+    const u = x / P, ph = u - Math.floor(u) - 0.5, rib = 0.5 + 0.5 * Math.cos(2 * Math.PI * u);
+    return -0.14 * (1 - rib) + 0.05 * Math.cos(2 * Math.PI * (y / (P * 0.85) + Math.abs(ph) * 0.9)) * rib;
+  };
+  const TEE = [242, 242, 239], DARK_TEE = [30, 30, 33], UNDERBASE = [238, 238, 233];
+
+  // ---- 124. Printed on a tee: the design's background becomes a white jersey tee, the ink takes the knit's texture
+  // (thinner in the grooves, so the fabric shows through), with soft folds.
+  function mkTee(d, w, h, o) {
+    const s = o.str, P = 2 + o.p * 0.45, [, cov] = inkCover(d, w, h, o), fold = noiseField(w, h, (w + h) / 14, (w + h) / 20, o.rand);
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+      const k = y * w + x, i = k * 4, kn = knit(x, y, P), a = cov[k] * (1 + s * kn * 1.4), f = 1 + s * (kn + 0.035 * fold[k]);
+      for (let c = 0; c < 3; c++) d[i + c] = mix(TEE[c], d[i + c], a) * f;
+    }
+  }
+  // ---- 125. Printed on a canvas tote: natural canvas in a plain weave with slubby threads; the ink sits on the threads.
+  function mkTote(d, w, h, o) {
+    const s = o.str, P = 2.5 + o.p * 0.5, [, cov] = inkCover(d, w, h, o), seed = (o.rand() * 1e9) | 0, CANVAS = [228, 214, 186];
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+      const k = y * w + x, i = k * 4, ci = Math.floor(x / P), cj = Math.floor(y / P), over = (ci + cj) & 1;
+      const t = over ? Math.sin(Math.PI * (y / P - cj)) : Math.sin(Math.PI * (x / P - ci)), slub = (hrand(over ? cj : ci, over, seed) - 0.5) * 0.12;
+      const f = 1 + s * (0.26 * t - 0.2 + slub), a = cov[k] * (1 - s * 0.25 * (1 - t));
+      for (let c = 0; c < 3; c++) d[i + c] = mix(CANVAS[c], d[i + c], a) * f;
+    }
+  }
+  // ---- 126. Screen print on a dark tee: the background becomes a black tee; the colours sit on a white underbase but
+  // print slightly out of register, so a sliver of underbase shows on one side and colour hits the bare shirt on the other.
+  function mkDarkTee(d, w, h, o) {
+    const s = o.str, P = 2 + o.p * 0.45, [, cov] = inkCover(d, w, h, o), src = new Uint8ClampedArray(d), off = 0.4 + s * (0.6 + o.p * 0.15);
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+      const k = y * w + x, i = k * 4, ub = cov[k], sx = x - off, sy = y - off * 0.7, cc = fsample(cov, w, h, sx, sy), f = 1 + knit(x, y, P) * (0.5 + s);
+      for (let c = 0; c < 3; c++) {
+        const col = sample(src, w, h, sx, sy, c), dark = DARK_TEE[c];
+        d[i + c] = (dark * (1 - ub) * (1 - cc) + UNDERBASE[c] * ub * (1 - cc) + col * ub * cc + mix(dark, col, 0.4) * (1 - ub) * cc) * f;
+      }
+    }
+  }
+  // ---- 127. Discharge print: the dye bleached out of a black tee and recoloured: soft, muted, a little blotchy, and the
+  // knit shows right through it.
+  function mkDischarge(d, w, h, o) {
+    const s = o.str, P = 2 + o.p * 0.45, [, c0] = inkCover(d, w, h, o), cov = gaussBlur(c0, w, h, 0.9), blot = noiseField(w, h, 2 + o.p * 0.4, 2 + o.p * 0.4, o.rand), fib = noiseField(w, h, 0.6, 1.8, o.rand), G = [36, 34, 38], RAW = [222, 208, 184];
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+      const k = y * w + x, i = k * 4, a = c01(cov[k] * (0.97 - 0.06 * s + 0.05 * s * blot[k])), f = 1 + knit(x, y, P) * 1.3 + 0.05 * fib[k];
+      const l = lumOf(d[i], d[i + 1], d[i + 2]);
+      for (let c = 0; c < 3; c++) d[i + c] = mix(G[c], mix(mix(l, d[i + c], 1 - 0.25 * s), RAW[c], 0.15 * s), a) * f;
+    }
+  }
+  // ---- 128. Flock print: velvety raised ink. Velvet looks darker face-on and catches the light at its edges, with a
+  // fine fuzz and a soft shadow round it.
+  function ssFlock(d, w, h, o) {
+    const n = w * h, s = o.str, [bare] = inkCover(d, w, h, o), ink = new Uint8Array(n);
+    for (let k = 0; k < n; k++) ink[k] = bare[k] ? 0 : 1;
+    const D = distTo(ink, w, h), fuzz = noiseField(w, h, 0.5, 0.5, o.rand), lump = noiseField(w, h, 2 + o.p * 0.3, 2 + o.p * 0.3, o.rand), rimW = 1.5 + o.p * 0.3, off = 1 + o.p * 0.15;
+    const sh = gaussBlur(Float32Array.from(ink), w, h, 1.5 + o.p * 0.15);
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+      const k = y * w + x, i = k * 4;
+      if (ink[k]) {
+        const rim = D[k] < 1e8 ? Math.exp(-(D[k] - 0.5) / rimW) : 0, f = 1 + s * (-0.16 + 0.34 * rim + 0.08 * fuzz[k] + 0.04 * lump[k]);
+        for (let c = 0; c < 3; c++) d[i + c] = d[i + c] * f + 18 * s * rim;
+      } else { const a = 0.35 * s * fsample(sh, w, h, x - off, y - off); for (let c = 0; c < 3; c++) d[i + c] *= 1 - a; }
+    }
+  }
+  // ---- 129. Metallic foil: each ink turns to foil of its own colour (yellows and browns gold, greys silver), with brushed
+  // streaks and broad bands of shine.
+  function ssFoil(d, w, h, o) {
+    const s = o.str, [, cov] = inkCover(d, w, h, o), streak = noiseField(w, h, 10 + o.p * 3, 0.5, o.rand), span = (w + h) * 0.2;
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+      const k = y * w + x, i = k * 4, a = cov[k]; if (!a) continue;
+      const r = d[i], g = d[i + 1], b = d[i + 2], mx = Math.max(r, g, b), mn = Math.min(r, g, b), sat = mx ? (mx - mn) / mx : 0;
+      const base = sat < 0.22 ? [196, 198, 202] : r > b * 1.3 && g > b * 1.1 && r >= g * 0.8 ? [214, 172, 62] : [(r * 215) / mx, (g * 215) / mx, (b * 215) / mx];
+      const band = 0.5 + 0.5 * Math.sin(((x * 0.8 + y) / span) * 2 * Math.PI + streak[k] * 0.9), f = 1 + s * (0.45 * band - 0.32 + 0.12 * streak[k]), sp = 255 * s * 0.55 * Math.pow(band, 8);
+      for (let c = 0; c < 3; c++) d[i + c] = mix(d[i + c], base[c] * f + sp, a);
+    }
+  }
+  // ---- 130. Glow in the dark: Intensity turns the lights off. On, the ink has a pale green tint; off, the room goes dark
+  // and the ink glows green, lighter inks brighter, with a soft bloom.
+  function ssGlow(d, w, h, o) {
+    const n = w * h, s = o.str, [, cov] = inkCover(d, w, h, o), G = new Float32Array(n);
+    for (let k = 0; k < n; k++) G[k] = cov[k] * (0.55 + (0.45 * lumOf(d[k * 4], d[k * 4 + 1], d[k * 4 + 2])) / 255);
+    const B = gaussBlur(G, w, h, 1.5 + o.p * 0.6), PALE = [226, 244, 214], GLOW = [110, 255, 120];
+    for (let k = 0; k < n; k++) { const i = k * 4; for (let c = 0; c < 3; c++) d[i + c] = mix(mix(d[i + c], PALE[c], cov[k] * 0.2), d[i + c] * 0.06 + GLOW[c] * (G[k] * 0.85 + B[k] * 0.7), s); }
+  }
+  // ---- 131. Reflective print: the ink is a dull grey in daylight; Intensity fires the flash, and it shines bright silver
+  // with a glittery bead texture while the rest of the picture drops darker.
+  function ssReflect(d, w, h, o) {
+    const s = o.str, [, cov] = inkCover(d, w, h, o), bead = noiseField(w, h, 0.5, 0.5, o.rand), cx = w / 2, cy = h / 2, R = Math.hypot(cx, cy) || 1, seed = (o.rand() * 1e9) | 0;
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+      const k = y * w + x, i = k * 4, a = cov[k], hot = 1 - Math.hypot(x - cx, y - cy) / R, spark = hrand(x, y, seed) < 0.05 ? 40 : 0;
+      const v = mix(146 + 6 * bead[k], 196 + 52 * hot + 14 * bead[k] + spark, s);
+      d[i] = mix(d[i] * (1 - 0.45 * s), v - 2, a); d[i + 1] = mix(d[i + 1] * (1 - 0.45 * s), v, a); d[i + 2] = mix(d[i + 2] * (1 - 0.45 * s), v + 4, a);
+    }
+  }
+  // ---- 132. Heat-transfer vinyl: the ink flattened to a few vinyl colours with a thin bevelled edge and a glossy sheen.
+  // Scale 1-2 is plain gloss vinyl; higher is glitter vinyl with bigger flakes.
+  function ssHtv(d, w, h, o) {
+    const s = o.str, [bare, cov] = inkCover(d, w, h, o), pal = o.pal || inkColours(d, bare, 6), H = gaussBlur(cov, w, h, 1 + o.p * 0.06), [gx, gy] = slopes(H, w, h);
+    const glitter = o.p > 2, fs = 0.8 + (o.p - 3) * 0.3, seed = (o.rand() * 1e9) | 0, span = (w + h) * 0.25;
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+      const k = y * w + x, i = k * 4, a = cov[k]; if (!a) continue;
+      const col = closestColor(d[i], d[i + 1], d[i + 2], pal), gl = Math.pow(0.5 + 0.5 * Math.sin(((x + y) / span) * 2 * Math.PI), 10) * 70 * s;
+      let f = 1 + s * (gx[k] + gy[k]) * 2.2, spark = 0;
+      if (glitter) { const r = hrand(Math.floor(x / fs), Math.floor(y / fs), seed); f *= 1 + s * (0.9 * r - 0.45); if (r > 0.97) spark = 160 * s; }
+      for (let c = 0; c < 3; c++) d[i + c] = mix(d[i + c], col[c] * f + gl + spark, a);
+    }
+  }
+  // ---- 133. Rhinestones: crystals on a hex grid, each the colour under it, cut with facets, a bright table and a
+  // catch-light; some sparkle. Between the stones is the garment.
+  function ssRhine(d, w, h, o) {
+    const s = o.str, D = 4 + o.p * 1.1, R = D * 0.46, vy = D * 0.866, [bare, cov] = inkCover(d, w, h, o), [Rc, Gc, Bc] = blurRGB(d, w, h, D / 3), seed = (o.rand() * 1e9) | 0;
+    let anyBare = false; for (let k = 0; k < bare.length; k++) if (bare[k]) { anyBare = true; break; }
+    const gap = anyBare ? [236, 236, 233] : [32, 32, 36];
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+      const k = y * w + x, i = k * 4; let best = 1e9, cx = 0, cy = 0, bi = 0, bj = 0;
+      for (let j = Math.floor(y / vy) - 1; j <= Math.floor(y / vy) + 1; j++) {
+        const ox = (j & 1) * D / 2, ii = Math.round((x - ox) / D), px = ii * D + ox, py = (j + 0.5) * vy, dd = Math.hypot(x - px, y - py);
+        if (dd < best) { best = dd; cx = px; cy = py; bi = ii; bj = j; }
+      }
+      const kc = Math.min(h - 1, Math.max(0, Math.round(cy))) * w + Math.min(w - 1, Math.max(0, Math.round(cx))), on = cov[kc] > 0.5, ux = (x - cx) / R, uy = (y - cy) / R, rho = best / R;
+      const sparkle = on && hrand(bi, bj, seed) < 0.15 * s ? Math.max(0, 1 - rho / 1.8) * (Math.abs(x - cx) < 0.7 || Math.abs(y - cy) < 0.7 ? 1 : 0) * 230 : 0;
+      if (!on || rho > 1) { for (let c = 0; c < 3; c++) d[i + c] = Math.min(255, (rho > 1 && on ? gap[c] * 0.8 : anyBare ? d[i + c] : gap[c]) + sparkle); continue; }
+      const sec = Math.floor(((Math.atan2(uy, ux) + Math.PI) / (2 * Math.PI)) * 8) % 8, facet = rho < 0.42 ? 1.15 : rho > 0.86 ? 0.5 : 0.78 + 0.34 * (((sec * 3) % 8) / 7);
+      const f = 1 + s * (facet - 1), spec = 255 * Math.exp(-((ux + 0.35) ** 2 + (uy + 0.35) ** 2) / 0.02), col = [Rc[kc], Gc[kc], Bc[kc]];
+      for (let c = 0; c < 3; c++) d[i + c] = col[c] * f + spec + sparkle;
+    }
+  }
+  // ---- 134. Sequins: overlapping shiny discs in rows, each lower row on top, each disc the colour under it, tipped at
+  // its own angle so some flash bright, with a hole in the middle.
+  function ssSequin(d, w, h, o) {
+    const s = o.str, D = 6 + o.p * 1.4, V = D * 0.55, R = D * 0.56, [Rc, Gc, Bc] = blurRGB(d, w, h, D / 3), seed = (o.rand() * 1e9) | 0;
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+      const i = (y * w + x) * 4;
+      for (let j = Math.floor((y + R) / V); j >= Math.ceil((y - R) / V) - 1; j--) {
+        const ox = (j & 1) * D / 2, i0 = Math.round((x - ox) / D); let hit = false;
+        for (let ii = i0 - 1; ii <= i0 + 1; ii++) {
+          const cx = ii * D + ox, cy = j * V, ux = (x - cx) / R, uy = (y - cy) / R, rho = Math.hypot(ux, uy); if (rho > 1) continue;
+          const kc = Math.min(h - 1, Math.max(0, Math.round(cy))) * w + Math.min(w - 1, Math.max(0, Math.round(cx))), r1 = hrand(ii, j, seed), r2 = hrand(j, ii, seed), tilt = 2 * Math.PI * r2;
+          const f = 1 + s * (0.75 * r1 * r1 - 0.3 + 0.3 * (ux * Math.cos(tilt) + uy * Math.sin(tilt)) - (rho > 0.88 ? 0.3 : 0) - (rho < 0.14 ? 0.65 : 0)), sp = r1 > 0.85 ? 200 * s * Math.exp(-((ux - 0.3) ** 2 + (uy + 0.3) ** 2) / 0.05) : 0;
+          d[i] = Rc[kc] * f + sp; d[i + 1] = Gc[kc] * f + sp; d[i + 2] = Bc[kc] * f + sp; hit = true; break;
+        }
+        if (hit) break;
+      }
+    }
+  }
+  // ---- 135. Spray-paint stencil: a few flat paint colours with hard stencil edges, overspray misting and speckling past
+  // them, and paint drips running down from the bottom edges.
+  function ssStencil(d, w, h, o) {
+    const n = w * h, s = o.str, [Rb, Gb, Bb] = blurRGB(d, w, h, 0.8 + o.p * 0.12), pal = o.pal || mainColours(d, 4), id = new Uint8Array(n), seed = (o.rand() * 1e9) | 0;
+    for (let k = 0; k < n; k++) { const c = closestColor(Rb[k], Gb[k], Bb[k], pal); id[k] = pal.indexOf(c); }
+    const order = pal.map((c, j) => [lumOf(c[0], c[1], c[2]), j]).sort((a, b) => b[0] - a[0]).map((e) => e[1]), wall = pal[order[0]], tex = noiseField(w, h, 1.2, 1.2, o.rand);
+    for (let k = 0; k < n; k++) { const i = k * 4, f = 1 + 0.04 * tex[k]; d[i] = wall[0] * f; d[i + 1] = wall[1] * f; d[i + 2] = wall[2] * f; }
+    for (const j of order.slice(1)) {
+      const M = new Float32Array(n); for (let k = 0; k < n; k++) M[k] = id[k] === j ? 1 : 0;
+      const halo = gaussBlur(M, w, h, 1.5 + o.p * 0.5), drip = new Float32Array(n), col = pal[j];
+      for (let y = 0; y < h - 1; y++) for (let x = 0; x < w; x++) {
+        const k = y * w + x; if (!M[k] || M[k + w] || hrand(x, y, seed ^ j) > 0.012 * s) continue;
+        const L = (4 + o.p * 2.5) * (0.3 + 1.4 * hrand(y, x, seed)), r = 0.6 + 0.5 * hrand(x + 7, y, seed);
+        strokeSeg(drip, w, h, x, y, x + (hrand(x, y + 3, seed) - 0.5) * 2, y + L, r); disc(drip, w, h, x, y + L, r * 1.6);
+      }
+      for (let k = 0; k < n; k++) {
+        const out = 1 - M[k], a = Math.max(M[k], drip[k], out * halo[k] * (0.25 * s + (hrand(k, j, seed) < halo[k] * 0.4 * s ? 1 : 0))), i = k * 4;
+        if (a > 0) for (let c = 0; c < 3; c++) d[i + c] = mix(d[i + c], col[c], Math.min(1, a));
+      }
+    }
+  }
+  // ---- 136. Tie-dye under the print: the background becomes a spiral tie-dyed tee, rainbow arms with white crinkle
+  // lines where the folds held the dye off; the design prints on top. Scale twists the spiral tighter.
+  function mkTieDye(d, w, h, o) {
+    const s = o.str, [, cov] = inkCover(d, w, h, o), cr = noiseField(w, h, 1.8, 1.8, o.rand), wob = noiseField(w, h, 12, 12, o.rand), cx = w * 0.5, cy = h * 0.5, M = Math.max(w, h), arms = 4;
+    const DYE = [[0, [230, 40, 120]], [0.17, [140, 50, 200]], [0.34, [40, 90, 220]], [0.5, [20, 190, 200]], [0.67, [60, 200, 80]], [0.84, [250, 210, 30]], [1, [230, 40, 120]]];
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+      const k = y * w + x, i = k * 4, r = Math.hypot(x - cx, y - cy) / M, v = (Math.atan2(y - cy, x - cx) / (2 * Math.PI)) * arms + r * (1 + o.p * 0.35) + 0.08 * wob[k];
+      const band = v - Math.floor(v), col = ramp(DYE, (v / arms - Math.floor(v / arms))), fb = band + 0.04 * cr[k] - Math.floor(band + 0.04 * cr[k]), e = Math.min(fb, 1 - fb), white = Math.exp(-e * e * 900);
+      const g = col.map((c) => mix(255, mix(255, c, 0.35 + 0.65 * s), 1 - Math.min(1, white * 1.2))), f = 1 + knit(x, y, 2 + 0.9) * 0.8;
+      for (let c = 0; c < 3; c++) d[i + c] = mix(g[c], d[i + c], cov[k]) * f;
+    }
+  }
+
   const EFFECTS = {
     ed_riemersma: edRiemersma, ed_ostromoukhov: edOstromoukhov,
     pr_riso: prRiso, pr_guilloche: prGuilloche, pr_cyanotype: prCyanotype,
@@ -1596,7 +2016,7 @@
     ss_quad: (d, w, h, o) => blockShade(d, w, h, o, 2), ss_sext: (d, w, h, o) => blockShade(d, w, h, o, 3),
     gl_headswitch: glHeadSwitch, gl_planet: (d, w, h, o) => glPolar(d, w, h, o, false), gl_tunnel: (d, w, h, o) => glPolar(d, w, h, o, true),
     gl_slitscan: (d, w, h, o) => glSlitScan(d, w, h, o, false), gl_radial: (d, w, h, o) => glSlitScan(d, w, h, o, true),
-    pm_xerox: pmXerox, pm_lino: pmLino, ss_stitch: ssStitch, ss_weave: ssWeave, pm_litho: pmLitho, pm_fluted: pmFluted, pm_anaglyph: pmAnaglyph,
+    pm_xerox: pmXerox, pm_lino: pmLino, ss_stitch: ssStitch, ss_weave: ssWeave, pm_litho: pmLitho, ss_distress: ssDistress, ss_index: ssIndex, ss_satin: ssSatin, ss_knit: ssKnit, ss_puff: ssPuff, pm_fluted: pmFluted, pm_anaglyph: pmAnaglyph,
     hw_gbcam: hwGbcam, hw_teletext: hwTeletext, hw_scope: hwScope, hw_radar: hwRadar, hw_eink: hwEink, hw_sonar: hwSonar,
     op_oilslick: opOilslick, op_diffract6: (d, w, h, o) => opDiffract(d, w, h, o, 6), op_diffract4: (d, w, h, o) => opDiffract(d, w, h, o, 4),
     op_tiltshift: opTiltShift, op_heathaze: opHeatHaze, op_darkfield: opDarkfield,
@@ -1605,6 +2025,761 @@
     pt_daynight: (d, w, h, o) => ptAutomaton(d, w, h, o, (1 << 3) | (1 << 6) | (1 << 7) | (1 << 8), (1 << 3) | (1 << 4) | (1 << 6) | (1 << 7) | (1 << 8)), // B3678/S34678
   };
 
+  // Signed distance to a rounded rectangle inset by m with corner radius r (negative inside).
+  const rrect = (x, y, w, h, m, r) => { const qx = Math.max(m + r - x, x - (w - 1 - m - r), 0), qy = Math.max(m + r - y, y - (h - 1 - m - r), 0); return Math.hypot(qx, qy) - r; };
+  // The outline of a cut-out object (sticker, patch, pin): the design grown by R and smoothed, kept off the picture's
+  // edge. A picture with no bare background (a photo) becomes a rounded rectangle. Returns [outline 0..1, the design's
+  // own cover inside it 0..1, bare].
+  function silhouette(d, w, h, o, R) {
+    const n = w * h, [bare, cov] = inkCover(d, w, h, o), S = new Float32Array(n); let ink = 0;
+    for (let k = 0; k < n; k++) if (!bare[k]) ink++;
+    if (ink > n * 0.9 || !ink) {
+      const m = 2 + R * 0.5, r = Math.min(w, h) * 0.06 + R, inner = new Float32Array(n);
+      for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const k = y * w + x; S[k] = c01(0.5 - rrect(x, y, w, h, m, r)); inner[k] = c01(0.5 - rrect(x, y, w, h, m + R, Math.max(2, r - R))); bare[k] = inner[k] < 0.5 ? 1 : 0; }
+      return [S, inner, bare];
+    }
+    const D = distTo(bare, w, h), G = new Float32Array(n);
+    for (let k = 0; k < n; k++) G[k] = c01(R + 0.5 - D[k]);
+    const B = gaussBlur(G, w, h, R * 0.35 + 0.5);
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const k = y * w + x; S[k] = c01((B[k] - 0.5) * 3 + 0.5) * c01(Math.min(x, y, w - 1 - x, h - 1 - y) - 1); }
+    return [S, cov, bare];
+  }
+  // Cut the object out: see-through outside its outline, with a soft drop shadow to the bottom right.
+  function cutOut(d, w, h, S, shadow, off) {
+    const sh = gaussBlur(S, w, h, 1 + off * 0.8);
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+      const k = y * w + x, i = k * 4, a = S[k], sa = shadow * fsample(sh, w, h, x - off, y - off) * (1 - a), A = a + sa;
+      if (A <= 0.002) { d[i] = d[i + 1] = d[i + 2] = 255; d[i + 3] = 0; continue; }
+      for (let c = 0; c < 3; c++) d[i + c] = (d[i + c] * a) / A;
+      d[i + 3] = A * 255;
+    }
+  }
+  // inward distance from an outline's edge, for borders that follow it
+  const inside = (S, w, h) => { const m = new Uint8Array(S.length); for (let k = 0; k < S.length; k++) m[k] = S[k] > 0.5 ? 1 : 0; return distTo(m, w, h); };
+  // Thread stripes round a border: the angle about the outline's middle stands in for the distance along it.
+  function centroid(S, w, h) { let sx = 0, sy = 0, m = 0; for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const a = S[y * w + x]; sx += a * x; sy += a * y; m += a; } return [sx / (m || 1), sy / (m || 1), Math.sqrt(m / Math.PI) || 1]; }
+  // colours of an id map's shapes: D = distance to the nearest pixel of another colour
+  function idEdges(id, w, h) {
+    const n = w * h, m = new Uint8Array(n);
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const k = y * w + x, me = id[k]; m[k] = (x > 0 && id[k - 1] !== me) || (x < w - 1 && id[k + 1] !== me) || (y > 0 && id[k - w] !== me) || (y < h - 1 && id[k + w] !== me) ? 0 : 1; }
+    const D = distTo(m, w, h); for (let k = 0; k < n; k++) D[k] = m[k] ? D[k] + 0.5 : 0.5; return D;
+  }
+  function quantId(d, w, h, pal, sigma) {
+    const n = w * h, [R, G, B] = blurRGB(d, w, h, sigma), id = new Uint8Array(n);
+    for (let k = 0; k < n; k++) { let best = 0, bd = Infinity; for (let j = 0; j < pal.length; j++) { const e = (R[k] - pal[j][0]) ** 2 + (G[k] - pal[j][1]) ** 2 + (B[k] - pal[j][2]) ** 2; if (e < bd) { bd = e; best = j; } } id[k] = best; }
+    return id;
+  }
+  const darkest = (pal) => pal.reduce((a, c) => (lumOf(c[0], c[1], c[2]) < lumOf(a[0], a[1], a[2]) ? c : a));
+
+  // ---- 137. Embroidered patch: the design stitched (satin and fill, as 121) on a patch cut to its outline, with a
+  // thick merrowed border in its darkest thread, wrapped round the edge.
+  function ssPatch(d, w, h, o) {
+    const s = o.str, B = 3 + o.p * 0.8, [S, , bare] = silhouette(d, w, h, o, B * 1.5), edgeCol = darkest(inkColours(d, bare, 4));
+    ssSatin(d, w, h, o);
+    const Din = inside(S, w, h), [cx, cy, Rm] = centroid(S, w, h), pitch = 1.3 + o.p * 0.08;
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+      const k = y * w + x, i = k * 4, t = Din[k] / B; if (S[k] <= 0 || t >= 1) continue;
+      const cross = Math.pow(Math.sin(Math.PI * c01(t)), 0.6), ph = (Math.atan2(y - cy, x - cx) * Rm) / pitch + t * 1.2, st = 0.5 + 0.5 * Math.cos(2 * Math.PI * ph);
+      const f = 0.45 + 0.55 * cross + s * 0.18 * st * cross - (t > 0.92 ? 0.25 : 0), gl = 60 * s * cross * st * cross;
+      for (let c = 0; c < 3; c++) d[i + c] = edgeCol[c] * f + gl + 30 * (1 - f);
+    }
+    cutOut(d, w, h, S, 0.45, 1 + o.p * 0.15);
+  }
+  // ---- 138. 3D puff embroidery: every shape satin-stitched over foam, so it stands up rounded and casts a shadow on
+  // the cap; the background is left as fabric.
+  function ssPuff3d(d, w, h, o) {
+    const n = w * h, [bare] = inkCover(d, w, h, o), keep = new Uint8ClampedArray(d), ink = new Float32Array(n);
+    for (let k = 0; k < n; k++) ink[k] = bare[k] ? 0 : 1;
+    ssSatin(d, w, h, { ...o, puff: true });
+    const off = 1.5 + o.p * 0.3, sh = gaussBlur(ink, w, h, 1 + off * 0.6);
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+      const k = y * w + x, i = k * 4; if (!bare[k]) continue;
+      const a = 0.55 * o.str * fsample(sh, w, h, x - off, y - off); for (let c = 0; c < 3; c++) d[i + c] = keep[i + c] * (1 - a);
+    }
+  }
+  // ---- 139. Chain-stitch embroidery: the vintage looped stitch, in rows that follow each shape's edge round and in
+  // towards its middle, a chain of loops along every row. The background is left as fabric.
+  function ssChain(d, w, h, o) {
+    const n = w * h, s = o.str, [bare] = inkCover(d, w, h, o), pal = o.pal || inkColours(d, bare, 7), id = quantId(d, w, h, pal, 1.2), th = 1.3 + o.p * 0.25;
+    for (let k = 0; k < n; k++) if (bare[k]) id[k] = 255;
+    const D = idEdges(id, w, h), comp = new Int32Array(n).fill(-1), st = new Int32Array(n), C = [];
+    for (let k0 = 0; k0 < n; k0++) {
+      if (comp[k0] >= 0 || id[k0] === 255) continue;
+      const c = C.length, me = id[k0]; let top = 0, sx = 0, sy = 0, m = 0; st[top++] = k0; comp[k0] = c;
+      while (top) { const q = st[--top], x = q % w; sx += x; sy += (q / w) | 0; m++;
+        for (const p of [x > 0 ? q - 1 : -1, x < w - 1 ? q + 1 : -1, q - w, q + w]) if (p >= 0 && p < n && comp[p] < 0 && id[p] === me) { comp[p] = c; st[top++] = p; } }
+      C.push([sx / m, sy / m]);
+    }
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+      const k = y * w + x, i = k * 4; if (id[k] === 255) continue;
+      const v = D[k] / th, row = Math.floor(v), cyl = Math.sin(Math.PI * (v - row)), [cx, cy] = C[comp[k]], rr = Math.hypot(x - cx, y - cy);
+      const ph = (Math.atan2(y - cy, x - cx) * rr) / (th * 1.7) + row * 0.37, bead = Math.cos(2 * Math.PI * ph), notch = bead < -0.82 ? 0.3 : 0;
+      const f = 1 + s * (0.55 + 0.45 * cyl * (0.8 + 0.2 * bead) - notch - 0.95) - (D[k] < 1 ? 0.3 * s : 0), col = pal[id[k]];
+      for (let c = 0; c < 3; c++) d[i + c] = col[c] * f + 40 * s * Math.pow(cyl, 8) * (bead > 0.3 ? 1 : 0);
+    }
+  }
+  // ---- 140. Tackle twill / appliqué: each colour cut from twill fabric (fine diagonal weave) and zigzag-stitched round
+  // its edge, like jersey numbers.
+  function ssTwill(d, w, h, o) {
+    const n = w * h, s = o.str, [bare] = inkCover(d, w, h, o), pal = o.pal || inkColours(d, bare, 5), id = quantId(d, w, h, pal, 1), P = 2 + o.p * 0.3, zb = 1.6 + o.p * 0.25;
+    for (let k = 0; k < n; k++) if (bare[k]) id[k] = 255;
+    const D = idEdges(id, w, h), [cx, cy, Rm] = centroid(Float32Array.from(id, (v) => (v === 255 ? 0 : 1)), w, h);
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+      const k = y * w + x, i = k * 4, j = id[k];
+      if (j === 255) { const near = D[k] < 2.5 ? 0.25 * s * (1 - D[k] / 2.5) : 0; for (let c = 0; c < 3; c++) d[i + c] *= 1 - near; continue; }
+      const col = pal[j]; let f;
+      if (D[k] < zb) { const ph = (Math.atan2(y - cy, x - cx) * Math.max(Rm, Math.hypot(x - cx, y - cy))) / 1.4, z = 0.5 + 0.5 * Math.cos(2 * Math.PI * (ph + D[k] * 0.6)); f = 1 + s * (0.05 + 0.2 * z - 0.18 * (1 - Math.sin((Math.PI * D[k]) / zb))); }
+      else f = 1 + s * (0.07 * Math.cos((2 * Math.PI * (x + y)) / P) - 0.03 + (D[k] < zb + 1.2 ? 0.1 : 0));
+      for (let c = 0; c < 3; c++) d[i + c] = col[c] * f;
+    }
+  }
+  // ---- 141. Chenille patch: the design in fuzzy looped yarn (rounded down at each colour's edge, the edges themselves
+  // fuzzy), set on a cream felt border, like varsity letters.
+  function ssChenille(d, w, h, o) {
+    const n = w * h, s = o.str, [bare] = inkCover(d, w, h, o), B = 2 + o.p * 0.7, pal = o.pal || inkColours(d, bare, 6), FELT = [238, 230, 210];
+    const jx = noiseField(w, h, 0.8, 0.8, o.rand), jy = noiseField(w, h, 0.8, 0.8, o.rand), bump = noiseField(w, h, 0.7 + o.p * 0.05, 0.7 + o.p * 0.05, o.rand), felt = noiseField(w, h, 0.6, 0.6, o.rand);
+    const ink = new Uint8Array(n); for (let k = 0; k < n; k++) ink[k] = bare[k] ? 0 : 1;
+    const Db = distTo(ink, w, h), id0 = quantId(d, w, h, pal, 1), id = new Uint8Array(n);
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { // fuzzy edges: each pixel takes the yarn of a jittered neighbour
+      const k = y * w + x, q = Math.min(h - 1, Math.max(0, Math.round(y + jy[k] * 1.3))) * w + Math.min(w - 1, Math.max(0, Math.round(x + jx[k] * 1.3)));
+      id[k] = !ink[k] ? 255 : Db[k] <= B ? 254 : id0[q];
+    }
+    const D = idEdges(id, w, h);
+    for (let k = 0; k < n; k++) {
+      const i = k * 4, j = id[k]; if (j === 255) continue;
+      if (j === 254) { const f = 1 + 0.05 * felt[k] - (D[k] < 2 && Db[k] > B - 2 ? 0.25 * s : 0); for (let c = 0; c < 3; c++) d[i + c] = FELT[c] * f; continue; }
+      const f = 1 + s * (0.16 * bump[k] - 0.3 * (1 - c01(D[k] / (1.5 + o.p * 0.2)))), col = pal[j];
+      for (let c = 0; c < 3; c++) d[i + c] = col[c] * f;
+    }
+  }
+  // ---- 142. Leather patch: the picture laser-burned into tan leather (dark where the picture is dark, sunk in), on a
+  // rounded patch with a burnished edge, like a cap patch.
+  function mkLeather(d, w, h, o) {
+    const n = w * h, s = o.str, m = 2 + Math.min(w, h) * 0.03, r = Math.min(w, h) * 0.1, T = tone01(d, w, h, 0.5), big = noiseField(w, h, 14, 14, o.rand), grain = noiseField(w, h, 0.7, 0.7, o.rand), pores = noiseField(w, h, 2.2, 2.2, o.rand);
+    const burn = new Float32Array(n), S = new Float32Array(n), Ed = new Float32Array(n);
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const k = y * w + x, sd = rrect(x, y, w, h, m, r); S[k] = c01(0.5 - sd); Ed[k] = -sd; burn[k] = c01((0.88 - T[k]) * 1.25) * (0.55 + 0.45 * s); }
+    const [gx, gy] = slopes(gaussBlur(burn, w, h, 0.8), w, h), TAN = [178, 122, 74], BURN = [48, 28, 18], ew = 4 + o.p * 0.6;
+    for (let k = 0; k < n; k++) {
+      const i = k * 4, f = (1 + 0.1 * big[k] + 0.05 * grain[k] - (pores[k] > 1.6 ? 0.08 : 0)) * (0.62 + 0.38 * c01(Ed[k] / ew)), sh = 1 + s * (gx[k] + gy[k]) * 1.6;
+      for (let c = 0; c < 3; c++) d[i + c] = mix(TAN[c] * f, BURN[c] * (1 + 0.15 * grain[k]), burn[k]) * sh;
+    }
+    cutOut(d, w, h, S, 0.4, 1.5 + o.p * 0.2);
+  }
+  // ---- 143. PVC rubber patch: the design's flat colours as soft raised rubber with rounded edges, on a base layer in its
+  // darkest colour cut to the outline.
+  function ssPvc(d, w, h, o) {
+    const n = w * h, s = o.str, B = 2 + o.p * 0.6, [S, , bare] = silhouette(d, w, h, o, B), pal = o.pal || inkColours(d, bare, 6), base = darkest(pal), id = quantId(d, w, h, pal, 1), bev = 1.5 + o.p * 0.3;
+    for (let k = 0; k < n; k++) if (bare[k] || id[k] === pal.indexOf(base)) id[k] = 255;
+    const D = idEdges(id, w, h), Din = inside(S, w, h), H = new Float32Array(n);
+    for (let k = 0; k < n; k++) H[k] = id[k] === 255 ? 0.45 * c01(Din[k] / bev) : 0.45 + 0.55 * c01(D[k] / bev);
+    const [gx, gy] = slopes(gaussBlur(H, w, h, 0.8), w, h), span = (w + h) * 0.3;
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+      const k = y * w + x, i = k * 4, col = id[k] === 255 ? base : pal[id[k]], sheen = 18 * s * Math.pow(0.5 + 0.5 * Math.sin(((x + y) / span) * 2 * Math.PI), 6);
+      const f = 1 + s * (gx[k] + gy[k]) * 2.4 + s * 0.06 * (H[k] - 0.5);
+      for (let c = 0; c < 3; c++) d[i + c] = col[c] * f + sheen + (id[k] === 255 ? 14 : 0);
+    }
+    cutOut(d, w, h, S, 0.45, 1.5 + o.p * 0.2);
+  }
+  // ---- 144. Enamel pin: gold metal lines raised between the colours and round the outline, glossy enamel filling
+  // between them, cut to the design's outline.
+  function ssPin(d, w, h, o) {
+    const n = w * h, s = o.str, B = 1.5 + o.p * 0.5, [S, , bare] = silhouette(d, w, h, o, B), pal = o.pal || inkColours(d, bare, 6), id = quantId(d, w, h, pal, 1), lw = 0.6 + o.p * 0.18;
+    for (let k = 0; k < n; k++) if (bare[k]) id[k] = 255;
+    const D = idEdges(id, w, h), Din = inside(S, w, h), metal = new Float32Array(n);
+    for (let k = 0; k < n; k++) metal[k] = id[k] === 255 || D[k] < lw ? 1 : c01(lw + 1 - D[k]);
+    const Hm = gaussBlur(metal, w, h, 0.9), [gx, gy] = slopes(Hm, w, h), GOLD = [214, 176, 88], span = (w + h) * 0.18;
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+      const k = y * w + x, i = k * 4, mt = metal[k], gloss = 90 * s * Math.exp(-(((x * 0.6 - y) / span - 0.2 * Math.round((x * 0.6 - y) / span / 0.2)) ** 2) * 900);
+      const mf = 0.8 + s * ((gx[k] + gy[k]) * 3 + 0.3 * Math.pow(Hm[k], 4)) - (Din[k] < 1.2 ? 0.2 : 0), col = id[k] === 255 ? GOLD : pal[id[k]], ef = 1 - 0.15 * s * c01(1.5 - D[k] + lw);
+      for (let c = 0; c < 3; c++) d[i + c] = mix(col[c] * ef + gloss * 0.35, GOLD[c] * mf + 40 * s * Math.pow(c01(gx[k] + gy[k] + 0.6), 6), mt);
+    }
+    cutOut(d, w, h, S, 0.4, 1 + o.p * 0.15);
+  }
+  // ---- 150. Die-cut sticker: the design on white vinyl cut to its outline with a white border, a thin cut line and a
+  // soft shadow; a photo becomes a rounded-corner sticker. Intensity: how strong the shadow is.
+  function mkSticker(d, w, h, o) {
+    const n = w * h, s = o.str, [S, inner] = silhouette(d, w, h, o, 2 + o.p * 1.1), span = (w + h) * 0.35;
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+      const k = y * w + x, i = k * 4, a = inner[k], line = Math.exp(-((S[k] - 0.5) ** 2) * 30) * 0.45, gl = 22 * Math.pow(0.5 + 0.5 * Math.sin(((x + y) / span) * 2 * Math.PI), 8);
+      for (let c = 0; c < 3; c++) d[i + c] = mix(250, d[i + c], a) * (1 - line) + gl;
+    }
+    cutOut(d, w, h, S, 0.2 + 0.4 * s, 1.5 + o.p * 0.2);
+  }
+
+  // ---- A stroke font (capitals, digits, a little punctuation) on a 4 x 6 grid, for the text some effects write.
+  const FONT_SRC = {
+    A: '0,6 0,2 2,0 4,2 4,6|0,3.5 4,3.5', B: '0,6 0,0 3,0 4,1 4,2 3,3 0,3|3,3 4,4 4,5 3,6 0,6', C: '4,1 3,0 1,0 0,1 0,5 1,6 3,6 4,5', D: '0,0 0,6 2.5,6 4,4.5 4,1.5 2.5,0 0,0',
+    E: '4,0 0,0 0,6 4,6|0,3 3,3', F: '4,0 0,0 0,6|0,3 3,3', G: '4,1 3,0 1,0 0,1 0,5 1,6 3,6 4,5 4,3.5 2.5,3.5', H: '0,0 0,6|4,0 4,6|0,3 4,3', I: '1,0 3,0|2,0 2,6|1,6 3,6',
+    J: '1,0 4,0|3,0 3,5 2,6 1,6 0,5', K: '0,0 0,6|4,0 0,4|1.4,2.9 4,6', L: '0,0 0,6 4,6', M: '0,6 0,0 2,3 4,0 4,6', N: '0,6 0,0 4,6 4,0', O: '1,0 3,0 4,1 4,5 3,6 1,6 0,5 0,1 1,0',
+    P: '0,6 0,0 3,0 4,1 4,2 3,3 0,3', Q: '1,0 3,0 4,1 4,5 3,6 1,6 0,5 0,1 1,0|2.5,4.5 4,6', R: '0,6 0,0 3,0 4,1 4,2 3,3 0,3|2,3 4,6', S: '4,1 3,0 1,0 0,1 0,2 1,3 3,3 4,4 4,5 3,6 1,6 0,5',
+    T: '0,0 4,0|2,0 2,6', U: '0,0 0,5 1,6 3,6 4,5 4,0', V: '0,0 2,6 4,0', W: '0,0 1,6 2,3 3,6 4,0', X: '0,0 4,6|4,0 0,6', Y: '0,0 2,3 4,0|2,3 2,6', Z: '0,0 4,0 0,6 4,6',
+    0: '1,0 3,0 4,1 4,5 3,6 1,6 0,5 0,1 1,0', 1: '1,1 2,0 2,6|1,6 3,6', 2: '0,1 1,0 3,0 4,1 4,2 0,6 4,6', 3: '0,1 1,0 3,0 4,1 4,2 3,3 2,3|3,3 4,4 4,5 3,6 1,6 0,5',
+    4: '3,6 3,0 0,4 4,4', 5: '4,0 0,0 0,3 3,3 4,4 4,5 3,6 1,6 0,5', 6: '3,0 1,0 0,1 0,5 1,6 3,6 4,5 4,4 3,3 0,3', 7: '0,0 4,0 1.5,6',
+    8: '1,0 3,0 4,1 4,2 3,3 1,3 0,4 0,5 1,6 3,6 4,5 4,4 3,3|1,3 0,2 0,1 1,0', 9: '4,3 1,3 0,2 0,1 1,0 3,0 4,1 4,5 3,6 1,6',
+    '-': '1,3 3,3', ':': '2,1.5 2,1.6|2,4.5 2,4.6', '.': '2,5.9 2,6', '!': '2,0 2,4|2,5.9 2,6', '?': '0,1 1,0 3,0 4,1 4,2 2,3.5 2,4|2,5.9 2,6', "'": '2,0 2,1.5',
+    '&': '4,6 1,2 1,1 2,0 3,1 3,2 0,4 0,5 1,6 2,6 4,3.5', '/': '0,6 4,0', '#': '1,0 1,6|3,0 3,6|0,2 4,2|0,4 4,4',
+  };
+  const FONT = {}; for (const ch in FONT_SRC) FONT[ch] = FONT_SRC[ch].split('|').map((pl) => pl.split(' ').map((p) => p.split(',').map(Number)));
+  const ADV = (ch) => (ch === ' ' ? 3.2 : 5.6);
+  const textWidth = (str, size) => ([...str].reduce((a, ch) => a + ADV(ch), 0) - 1.6) * size / 6;
+  // line segments [x0, y0, x1, y1] of text with cap height `size`, its top left at (x, y)
+  function textSegs(str, x, y, size) {
+    const u = size / 6, out = []; let cx = x;
+    for (const ch of str.toUpperCase()) { const g = FONT[ch]; if (g) for (const pl of g) for (let q = 1; q < pl.length; q++) out.push([cx + pl[q - 1][0] * u, y + pl[q - 1][1] * u, cx + pl[q][0] * u, y + pl[q][1] * u]); cx += ADV(ch) * u; }
+    return out;
+  }
+  function drawText(cov, w, h, str, x, y, size, r) { for (const g of textSegs(str, x, y, size)) strokeSeg(cov, w, h, g[0], g[1], g[2], g[3], r); }
+  // nearest distance to a segment, kept as the minimum in Dm
+  function distSeg(Dm, w, h, g, R) {
+    const [x0, y0, x1, y1] = g, dx = x1 - x0, dy = y1 - y0, L2 = dx * dx + dy * dy || 1e-9;
+    for (let yy = Math.max(0, Math.floor(Math.min(y0, y1) - R)); yy <= Math.min(h - 1, Math.ceil(Math.max(y0, y1) + R)); yy++)
+      for (let xx = Math.max(0, Math.floor(Math.min(x0, x1) - R)); xx <= Math.min(w - 1, Math.ceil(Math.max(x0, x1) + R)); xx++) {
+        const t = c01(((xx - x0) * dx + (yy - y0) * dy) / L2), e = Math.hypot(xx - x0 - t * dx, yy - y0 - t * dy), k = yy * w + xx; if (e < Dm[k]) Dm[k] = e;
+      }
+  }
+  // the darkest and lightest palette colours: ink and paper for one-colour art
+  const inkPaper = (pal) => { pal = pal || [[0, 0, 0], [255, 255, 255]]; let a = pal[0], b = pal[0]; for (const c of pal) { const l = lumOf(c[0], c[1], c[2]); if (l < lumOf(a[0], a[1], a[2])) a = c; if (l > lumOf(b[0], b[1], b[2])) b = c; } return [a, b]; };
+  const put = (d, k, ink, paper, a) => { const i = k * 4; d[i] = mix(paper[0], ink[0], a); d[i + 1] = mix(paper[1], ink[1], a); d[i + 2] = mix(paper[2], ink[2], a); };
+
+  // ---- 145. Spiral line art: one continuous spiral from the middle out, thicker where the picture is darker. One ink.
+  function ptSpiral(d, w, h, o) {
+    const T = tone01(d, w, h, 1), S = 3 + o.p * 0.6, [ink, paper] = inkPaper(o.pal), cx = w / 2, cy = h / 2, g = 0.35 + 0.65 * o.str;
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+      const k = y * w + x, r = Math.hypot(x - cx, y - cy), t = r / S - (Math.atan2(y - cy, x - cx) + Math.PI) / (2 * Math.PI), dist = Math.abs(t - Math.round(t)) * S;
+      put(d, k, ink, paper, c01((1 - T[k]) * S * 0.5 * g + 0.25 + 0.5 - dist));
+    }
+  }
+  // ---- 146. Wavy line art: rows of gently waving lines that swell where the picture is darker. One ink.
+  function ptWavy(d, w, h, o) {
+    const T = tone01(d, w, h, 1), S = 3 + o.p * 0.6, A = S * 0.35, L = S * 10, [ink, paper] = inkPaper(o.pal), g = 0.35 + 0.65 * o.str;
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+      const k = y * w + x, wv = A * Math.sin((2 * Math.PI * x) / L) + 0.6 * A * Math.sin((2 * Math.PI * x) / (L * 2.7) + 1), v = (y - wv) / S - 0.5, dist = Math.abs(v - Math.round(v)) * S;
+      put(d, k, ink, paper, c01((1 - T[k]) * S * 0.5 * g + 0.2 + 0.5 - dist));
+    }
+  }
+  // ---- 147 / 148. Shape halftone: halftone dots shaped as hearts or stars, bigger where the picture is darker. One ink.
+  const HEART = (u, v) => { const x = u * 1.15, y = -v * 1.15 + 0.3, q = x * x + y * y - 1; return q * q * q - x * x * y * y * y <= 0; };
+  const STAR = (u, v) => { const a = Math.atan2(v, u) + Math.PI / 2, f = (a / (2 * Math.PI)) * 5, t = Math.abs(f - Math.floor(f) - 0.5) * 2; return Math.hypot(u, v) <= 0.42 + 0.58 * t * t; };
+  function patShape(d, w, h, o, inside) {
+    const C = 4 + o.p * 1.1, T = tone01(d, w, h, C / 3), [ink, paper] = inkPaper(o.pal), gain = 0.5 + 0.8 * o.str;
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+      const k = y * w + x, cx = (Math.floor(x / C) + 0.5) * C, cy = (Math.floor(y / C) + 0.5) * C, kc = Math.min(h - 1, cy | 0) * w + Math.min(w - 1, cx | 0), sc = Math.sqrt(c01((1 - T[kc]) * gain)) * 0.66 * C;
+      let a = 0; if (sc > 0.2) for (let sy = 0.25; sy < 1; sy += 0.5) for (let sx = 0.25; sx < 1; sx += 0.5) if (inside((x + sx - cx) / sc, (y + sy - cy) / sc)) a += 0.25;
+      put(d, k, ink, paper, a);
+    }
+  }
+  // ---- 149. Word portrait: the picture written in rows of a word you type (a name, a team), each letter's stroke
+  // thicker where the picture is darker. One ink.
+  function ptWords(d, w, h, o) {
+    const n = w * h, T = tone01(d, w, h, 1), word = ((o.text || 'SC PRINTS').toUpperCase().replace(/[^A-Z0-9 \-:.!?'&/#]/g, '').trim() || 'SC PRINTS') + '  ';
+    const size = 5 + o.p * 1.2, lead = size * 1.4, Wd = textWidth(word, size) + (1.6 * size) / 6, maxR = size * 0.17 * (0.5 + 0.7 * o.str), Dm = new Float32Array(n).fill(1e9), [ink, paper] = inkPaper(o.pal);
+    for (let row = 0, y = (lead - size) / 2; y < h; row++, y += lead)
+      for (let x = -((row * 2.3 * size) % Wd); x < w; x += Wd) for (const g of textSegs(word, x, y, size)) distSeg(Dm, w, h, g, maxR + 1.5);
+    for (let k = 0; k < n; k++) put(d, k, ink, paper, c01((1 - T[k]) * maxR + 0.25 + 0.5 - Dm[k]));
+  }
+  // ---- 151. Print proof sheet: the design on a white sheet with crop marks at its corners, registration targets,
+  // a colour bar and a proof line.
+  function mkProof(d, w, h, o) {
+    const n = w * h, src = new Uint8ClampedArray(d), mg = Math.round(Math.min(w, h) * (0.09 + 0.008 * o.p)) + 4, sc = Math.min((w - 2 * mg) / w, (h - 2.6 * mg) / h);
+    const dw = w * sc, dh = h * sc, ox = (w - dw) / 2, oy = mg * 0.85, cov = new Float32Array(n), r = 0.5 + Math.min(w, h) / 1600;
+    for (let k = 0; k < n * 4; k++) d[k] = 255;
+    for (let y = Math.ceil(oy); y < Math.min(h, oy + dh); y++) for (let x = Math.ceil(ox); x < Math.min(w, ox + dw); x++) { const i = (y * w + x) * 4; for (let c = 0; c < 3; c++) d[i + c] = sample(src, w, h, (x - ox) / sc, (y - oy) / sc, c); }
+    const a = mg * 0.7, b = mg * 0.2;
+    for (const [X, Y, sx, sy] of [[ox, oy, -1, -1], [ox + dw, oy, 1, -1], [ox, oy + dh, -1, 1], [ox + dw, oy + dh, 1, 1]]) { strokeSeg(cov, w, h, X + sx * b, Y, X + sx * a, Y, r); strokeSeg(cov, w, h, X, Y + sy * b, X, Y + sy * a, r); }
+    for (const [X, Y] of [[w / 2, oy - mg * 0.45], [ox - mg * 0.45, oy + dh / 2], [ox + dw + mg * 0.45, oy + dh / 2]]) {
+      const R = mg * 0.16; for (let q = 0; q < 32; q++) strokeSeg(cov, w, h, X + R * Math.cos((q * Math.PI) / 16), Y + R * Math.sin((q * Math.PI) / 16), X + R * Math.cos(((q + 1) * Math.PI) / 16), Y + R * Math.sin(((q + 1) * Math.PI) / 16), r);
+      strokeSeg(cov, w, h, X - R * 1.5, Y, X + R * 1.5, Y, r); strokeSeg(cov, w, h, X, Y - R * 1.5, X, Y + R * 1.5, r);
+    }
+    const bars = [[0, 174, 239], [236, 0, 140], [255, 242, 0], [35, 31, 32], [237, 28, 36], [0, 166, 81], [46, 49, 146], [191, 191, 191], [128, 128, 128], [64, 64, 64]], bh = mg * 0.32, by = oy + dh + mg * 0.35;
+    for (let q = 0; q < bars.length; q++) for (let y = Math.max(0, Math.round(by)); y < Math.min(h, Math.round(by + bh)); y++) for (let x = Math.max(0, Math.round(ox + q * bh * 1.05)); x < Math.min(w, Math.round(ox + q * bh * 1.05 + bh)); x++) { const i = (y * w + x) * 4; d[i] = bars[q][0]; d[i + 1] = bars[q][1]; d[i + 2] = bars[q][2]; }
+    const ts = Math.max(5, bh * 0.5); drawText(cov, w, h, 'PROOF - CHECK AND SIGN', ox, by + bh * 1.35, ts, r * 0.9);
+    for (let k = 0; k < n; k++) if (cov[k]) { const i = k * 4; for (let c = 0; c < 3; c++) d[i + c] *= 1 - cov[k]; }
+  }
+  // ---- 152. Exposed screen: the design as a coated screen ready to print. Emulsion where nothing prints, open yellow
+  // mesh where the ink goes through (the picture's dark parts), in an aluminium frame. Intensity: how much the mesh shows.
+  function mkScreen(d, w, h, o) {
+    const s = o.str, T = tone01(d, w, h, 0.7), fr = Math.round(Math.min(w, h) * 0.05) + 3, M = 1.6 + o.p * 0.22, EMU = [92, 58, 156], MESH = [232, 214, 110];
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+      const k = y * w + x, i = k * 4, e = Math.min(x, y, w - 1 - x, h - 1 - y);
+      if (e < fr) { const v = 150 + 70 * Math.sin((Math.PI * e) / fr) + (e < 1 ? -50 : 0); d[i] = v; d[i + 1] = v + 2; d[i + 2] = v + 6; continue; }
+      const th = Math.max(c01((Math.cos((2 * Math.PI * x) / M) - 0.25) * 2), c01((Math.cos((2 * Math.PI * y) / M) - 0.25) * 2)), a = c01((0.5 - T[k]) * 6 + 0.5);
+      for (let c = 0; c < 3; c++) d[i + c] = mix(EMU[c] * (1 - 0.12 * s * th), mix(252, MESH[c], (0.35 + 0.55 * s) * th), a);
+    }
+  }
+  // ---- 153. DTF transfer sheet: the design printed on glossy carrier film before pressing, its ink matte and grainy
+  // with the adhesive powder; clear film all round it with a sheen.
+  function mkDtf(d, w, h, o) {
+    const s = o.str, [, cov] = inkCover(d, w, h, o), pw = noiseField(w, h, 0.5, 0.5, o.rand), pw2 = noiseField(w, h, 1.3, 1.3, o.rand), span = (w + h) * 0.4, FILM = [226, 231, 234];
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+      const k = y * w + x, i = k * 4, gl = 26 * Math.pow(0.5 + 0.5 * Math.sin(((x * 0.7 + y) / span) * 2 * Math.PI), 6), f = 1 + s * (0.07 * pw[k] + 0.05 * pw2[k]), wh = s * 0.1 * c01(pw[k] - 0.3);
+      for (let c = 0; c < 3; c++) d[i + c] = mix(FILM[c] + gl, mix(d[i + c] * f, 255, wh), cov[k]);
+    }
+  }
+
+  // Fit the picture into a frame's window, cropped to fill it: returns a sampler (x, y, c) for points in the window.
+  const coverFit = (src, w, h, X, Y, W, H) => { const sc = Math.max(W / w, H / h), ox = (w - W / sc) / 2, oy = (h - H / sc) / 2; return (x, y, c) => sample(src, w, h, (x - X) / sc + ox, (y - Y) / sc + oy, c); };
+  const sat = (col, f) => { const l = lumOf(col[0], col[1], col[2]); return col.map((v) => l + (v - l) * f); };
+
+  // ---- 154. Polaroid: the picture in an instant-print frame (wide bottom edge), with faded instant-film colours:
+  // lifted blacks, warm highlights, cyan shadows, a soft vignette. Intensity: how faded.
+  function mkPolaroid(d, w, h, o) {
+    const s = o.str, src = new Uint8ClampedArray(d), side = Math.round(Math.min(w, h) * 0.06) + 2, bot = Math.round(Math.min(w, h) * 0.18) + side, PW = w - 2 * side, PH = h - side - bot, at = coverFit(src, w, h, side, side, PW, PH), tex = noiseField(w, h, 1, 1, o.rand);
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+      const k = y * w + x, i = k * 4, inX = x - side, inY = y - side;
+      if (inX < 0 || inY < 0 || inX >= PW || inY >= PH) { const e = Math.min(Math.abs(inX), Math.abs(inX - PW), Math.abs(inY), Math.abs(inY - PH)), f = (1 + 0.012 * tex[k]) * (e < 2 && inX > -2 && inX < PW + 2 && inY > -2 && inY < PH + 2 ? 0.9 : 1); d[i] = 243 * f; d[i + 1] = 240 * f; d[i + 2] = 231 * f; continue; }
+      let col = [at(x, y, 0), at(x, y, 1), at(x, y, 2)]; const t = lumOf(col[0], col[1], col[2]) / 255, r = Math.hypot(inX / PW - 0.5, inY / PH - 0.5) * 1.4, v = 1 - s * 0.35 * r * r;
+      col = sat(col, 1 - 0.3 * s).map((c) => 30 * s + c * (1 - 0.18 * s));
+      d[i] = (col[0] + s * (14 * t - 10 * (1 - t))) * v; d[i + 1] = (col[1] + s * 6) * v; d[i + 2] = (col[2] + s * (-16 * t + 14 * (1 - t))) * v;
+    }
+  }
+  // ---- 155. Tintype: a silvery wet-plate photo, deep warm blacks, fine grain, dark chemical blotches and pour marks
+  // round the edge, a few scratches.
+  function mkTintype(d, w, h, o) {
+    const n = w * h, s = o.str, T = tone01(d, w, h, 0.6), grain = noiseField(w, h, 0.6, 0.6, o.rand), marks = noiseField(w, h, 4 + o.p * 0.8, 4 + o.p * 0.8, o.rand), pour = noiseField(w, h, 1.5, 30, o.rand), E = Math.min(w, h) * 0.1, scr = new Float32Array(n);
+    for (let q = 0; q < 6 + 10 * s; q++) { const x = o.rand() * w, y = o.rand() * h, a = o.rand() * Math.PI, L = (0.1 + 0.3 * o.rand()) * Math.min(w, h); strokeSeg(scr, w, h, x, y, x + Math.cos(a) * L, y + Math.sin(a) * L, 0.35); }
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+      const k = y * w + x, i = k * 4, t = c01((T[k] - 0.5) * 1.35 + 0.5), v = 0.05 + 0.85 * t * t * (3 - 2 * t) + 0.035 * grain[k], band = c01(1 - Math.min(x, y, w - 1 - x, h - 1 - y) / E);
+      const blot = c01(band * (0.7 + 0.6 * marks[k]) + band * 0.4 * c01(pour[k])) * s, f = 1 - 0.8 * blot;
+      d[i] = (30 + 168 * v) * f + 60 * scr[k] * s; d[i + 1] = (27 + 175 * v) * f + 60 * scr[k] * s; d[i + 2] = (23 + 181 * v) * f + 60 * scr[k] * s;
+    }
+  }
+  // ---- 156. Toy camera: punchy cross-processed colours (cyan shadows, yellow highlights), a heavy vignette and a warm
+  // light leak bleeding in from one side.
+  function mkToyCam(d, w, h, o) {
+    const s = o.str, cx = w / 2, cy = h / 2, R = Math.hypot(cx, cy), leakY = noiseField(w, h, 40, 40, o.rand), side = o.rand() < 0.5;
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+      const k = y * w + x, i = k * 4, r = Math.hypot(x - cx, y - cy) / R, v = 1 - s * 0.75 * Math.pow(r, 2.4), lx = side ? x / w : 1 - x / w, leak = s * Math.exp(-((lx / (0.18 + 0.06 * o.p / 6)) ** 2)) * c01(0.6 + 0.5 * leakY[k]);
+      let col = sat([d[i], d[i + 1], d[i + 2]], 1 + 0.35 * s); const t = lumOf(col[0], col[1], col[2]) / 255, sc = (u) => 255 * c01((u / 255 - 0.5) * (1 + 0.4 * s) + 0.5);
+      col = [sc(col[0]) - s * 12 * (1 - t), sc(col[1]) + s * 6 * t, sc(col[2]) + s * (18 * (1 - t) - 26 * t)];
+      d[i] = 255 - (255 - col[0] * v) * (1 - leak); d[i + 1] = 255 - (255 - col[1] * v) * (1 - 0.55 * leak); d[i + 2] = 255 - (255 - col[2] * v) * (1 - 0.15 * leak);
+    }
+  }
+  // ---- 157. Night vision: the picture through an image-intensifier tube: green, grainy, the lights blooming, faint
+  // scan lines, black round the round tube.
+  function mkNightVis(d, w, h, o) {
+    const n = w * h, s = o.str, T = tone01(d, w, h, 0.5), N = noiseField(w, h, 0.5, 0.5, o.rand), V = new Float32Array(n), Rt = Math.min(w, h) * 0.55 + Math.max(w, h) * 0.05 * o.p / 6;
+    for (let k = 0; k < n; k++) V[k] = c01(Math.pow(T[k], 0.6) * 1.2 + 0.13 * s * N[k]);
+    const B = gaussBlur(V.map((v) => c01((v - 0.75) * 4)), w, h, 3 + o.p * 0.4), NV = [[0, [0, 6, 0]], [0.45, [26, 130, 36]], [0.8, [130, 250, 110]], [1, [225, 255, 215]]];
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+      const k = y * w + x, i = k * 4, tube = c01((Rt - Math.hypot(x - w / 2, y - h / 2)) / (Rt * 0.08)), col = ramp(NV, c01(V[k] + 0.5 * s * B[k])), f = tube * (y & 1 ? 1 - 0.1 * s : 1);
+      d[i] = col[0] * f; d[i + 1] = col[1] * f; d[i + 2] = col[2] * f;
+    }
+  }
+  // ---- 158. Security camera: grey, blocky, crushed by compression, with a timestamp, camera number and REC light.
+  function mkCctv(d, w, h, o) {
+    const n = w * h, s = o.str, c = 1 + Math.round(o.p / 3), [cell, cw] = cellMeans(d, w, h, c), N = noiseField(w, h, 0.5, 0.5, o.rand);
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const k = y * w + x, i = k * 4, q = (((y / c) | 0) * cw + ((x / c) | 0)) * 4, l = lumOf(cell[q], cell[q + 1], cell[q + 2]), v = (40 + l * 0.72) * (y & 1 ? 0.94 : 1) + 10 * s * N[k]; d[i] = v; d[i + 1] = v + 3; d[i + 2] = v + 1; }
+    jpegCrush(d, w, h, 40 * (1 - s) + 6);
+    const ts = Math.max(6, Math.round(h * 0.045)), r = Math.max(0.5, ts / 9), out = new Float32Array(n), txt = new Float32Array(n), m = ts * 0.8;
+    const lines = [['2026-12-10  23:41:07', m, m], ['CAM 01', w - m - textWidth('CAM 01', ts), m], ['REC', m + ts * 1.3, h - m - ts]];
+    for (const [t, x, y] of lines) { drawText(out, w, h, t, x, y, ts, r + 1.2); drawText(txt, w, h, t, x, y, ts, r); }
+    disc(txt, w, h, m + ts * 0.5, h - m - ts * 0.5, ts * 0.4);
+    for (let k = 0; k < n; k++) { const i = k * 4, red = k % w < m + ts && ((k / w) | 0) > h - m - ts * 1.2 ? 1 : 0; for (let ch = 0; ch < 3; ch++) d[i + ch] = mix(d[i + ch] * (1 - 0.6 * out[k]), red ? [230, 30, 30][ch] : 245, txt[k]); }
+  }
+  // ---- 159. X-ray: inverted, cold blue, edges glowing.
+  function mkXray(d, w, h, o) {
+    const n = w * h, s = o.str, L = tone01(d, w, h, 0.8), [gx, gy] = slopes(L, w, h), V = new Float32Array(n), G = noiseField(w, h, 0.6, 0.6, o.rand);
+    for (let k = 0; k < n; k++) V[k] = c01((1 - L[k]) * 0.85 + Math.hypot(gx[k], gy[k]) * 5 * s);
+    const B = gaussBlur(V, w, h, 2 + o.p * 0.5), XR = [[0, [2, 6, 16]], [0.4, [18, 58, 108]], [0.75, [118, 188, 230]], [1, [236, 250, 255]]];
+    for (let k = 0; k < n; k++) { const i = k * 4, col = ramp(XR, c01(V[k] * 0.85 + B[k] * 0.4 * s + 0.03 * G[k])); d[i] = col[0]; d[i + 1] = col[1]; d[i + 2] = col[2]; }
+  }
+
+  // ---- 160. Layered paper cut-out: the picture as 5 stacked layers of coloured paper (lighter layers on top), each
+  // casting a soft shadow on the ones below. Intensity: shadow depth. Scale: how smooth the cut edges are.
+  function ssPaperCut(d, w, h, o) {
+    const n = w * h, s = o.str, N = 5, Lb = gaussBlur(lumArr(d, n), w, h, 1.2 + o.p * 0.35), q = [1, 2, 3, 4].map((j) => quantile(Lb, j / N)), li = new Uint8Array(n);
+    for (let k = 0; k < n; k++) { let j = 0; while (j < N - 1 && Lb[k] >= q[j]) j++; li[k] = j; }
+    const sum = Array.from({ length: N }, () => [0, 0, 0, 0]); for (let k = 0; k < n; k++) { const e = sum[li[k]]; e[0] += d[k * 4]; e[1] += d[k * 4 + 1]; e[2] += d[k * 4 + 2]; e[3]++; }
+    const mean = sum.map((e) => (e[3] ? [e[0] / e[3], e[1] / e[3], e[2] / e[3]] : [255, 255, 255])), P = (j) => (o.pal ? closestColor(mean[j][0], mean[j][1], mean[j][2], o.pal) : mean[j]);
+    const off = 1.5 + o.p * 0.3, shade = new Float32Array(n), fib = noiseField(w, h, 0.6, 2.5, o.rand);
+    for (let j = 1; j < N; j++) {
+      const M = new Float32Array(n); for (let k = 0; k < n; k++) M[k] = li[k] >= j ? 1 : 0;
+      const sh = gaussBlur(M, w, h, off * 0.8);
+      for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const k = y * w + x; if (li[k] < j) shade[k] = Math.max(shade[k], fsample(sh, w, h, x - off, y - off)); }
+    }
+    const [gx, gy] = slopes(Float32Array.from(li), w, h);
+    for (let k = 0; k < n; k++) { const i = k * 4, col = P(li[k]), f = (1 - 0.55 * s * shade[k]) * (1 + 0.03 * fib[k]) + (gx[k] < 0 || gy[k] < 0 ? 0.12 * s : 0); d[i] = col[0] * f; d[i + 1] = col[1] * f; d[i + 2] = col[2] * f; }
+  }
+  // ---- 161. Tattoo flash: bold black outlines round flat traditional tattoo colours (red, yellow, green, blue, skin) on
+  // cream flash paper. A picked palette replaces the tattoo colours.
+  function ssTattoo(d, w, h, o) {
+    const n = w * h, s = o.str, [bare] = inkCover(d, w, h, o), FLASH = o.pal || [[200, 36, 36], [238, 186, 38], [36, 128, 66], [34, 78, 150], [234, 196, 160], [24, 22, 22]], PAPER = [245, 235, 212];
+    const pal = inkColours(d, bare, 6), map = pal.map((c) => closestColor(...sat(c, 1.6), [...FLASH, PAPER])), id = quantId(d, w, h, pal, 1.2);
+    for (let k = 0; k < n; k++) if (bare[k]) id[k] = 255;
+    const D = idEdges(id, w, h), lw = 0.8 + o.p * 0.3, tex = noiseField(w, h, 0.8, 0.8, o.rand);
+    for (let k = 0; k < n; k++) {
+      const i = k * 4, line = c01(lw + 0.5 - D[k]) * (bare[k] && D[k] > 0.6 ? 0 : 1), col = id[k] === 255 ? PAPER : map[id[k]], f = (id[k] === 255 ? 1 + 0.03 * tex[k] : 1 - 0.1 * s * c01(1 - (D[k] - lw) / 3));
+      for (let c = 0; c < 3; c++) d[i + c] = mix(col[c] * f, 18, line * (0.6 + 0.4 * s));
+    }
+  }
+  // ---- 162. Chalkboard drawing: the picture's light parts drawn in chalk on a smudged green-black board, hatched and
+  // outlined, the chalk breaking up on the board's grain.
+  function mkChalk(d, w, h, o) {
+    const n = w * h, s = o.str, L = tone01(d, w, h, 0.8), [gx, gy] = slopes(L, w, h), smudge = noiseField(w, h, 22, 22, o.rand), grain = noiseField(w, h, 0.8, 0.8, o.rand), wob = noiseField(w, h, 6, 6, o.rand), P = 2.5 + o.p * 0.5, a0 = 0.5;
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+      const k = y * w + x, i = k * 4, hatch = 0.5 + 0.5 * Math.cos((2 * Math.PI * (x * Math.cos(a0) + y * Math.sin(a0))) / P + wob[k] * 1.5), e = Math.hypot(gx[k], gy[k]) * 6;
+      const a = c01((c01(L[k] * 1.3 - 0.5 - (1 - hatch) * 0.7 * s) + e) * c01(0.5 + 0.7 * grain[k])), bf = 1 + 0.07 * smudge[k];
+      d[i] = mix(40 * bf + 12 * c01(smudge[k]), 232, a); d[i + 1] = mix(55 * bf + 12 * c01(smudge[k]), 238, a); d[i + 2] = mix(48 * bf + 12 * c01(smudge[k]), 232, a);
+    }
+  }
+  // ---- 163. Pop-art grid: the picture four times in a 2 x 2 grid, each flattened to three tones in its own bold colour
+  // set. A picked palette supplies the colours instead.
+  function ssPopArt(d, w, h, o) {
+    const n = w * h, src = new Uint8ClampedArray(d), L = gaussBlur(lumArr(d, n), w, h, 1), q1 = quantile(L, 0.33), q2 = quantile(L, 0.66), tw = w / 2, th = h / 2;
+    let SETS = [[[24, 24, 70], [238, 40, 140], [255, 228, 0]], [[10, 10, 10], [255, 120, 0], [0, 200, 230]], [[64, 0, 96], [150, 225, 0], [255, 110, 190]], [[180, 0, 30], [20, 80, 220], [255, 220, 40]]];
+    if (o.pal && o.pal.length >= 3) { const p = o.pal.slice().sort((a, b) => lumOf(a[0], a[1], a[2]) - lumOf(b[0], b[1], b[2])); SETS = [0, 1, 2, 3].map((t) => [p[0], p[1 + (t % (p.length - 2))], p[p.length - 1]]); }
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+      const i = (y * w + x) * 4, t = (x >= tw ? 1 : 0) + (y >= th ? 2 : 0), sx = (x % tw) * 2, sy = (y % th) * 2, l = fsample(L, w, h, sx, sy), set = SETS[t];
+      const col = Math.abs(x - tw) < 1.5 || Math.abs(y - th) < 1.5 ? [0, 0, 0] : l < q1 ? set[0] : l < q2 ? set[1] : set[2];
+      d[i] = col[0]; d[i + 1] = col[1]; d[i + 2] = col[2];
+    }
+    void src;
+  }
+  // ---- 164. Japanese woodblock print: flat colours pulled towards a woodblock palette (indigo, vermilion, ochre, sage,
+  // cream), black keylines, a slightly loose register, wood grain in the colour and paper fibres.
+  function ssWoodblock(d, w, h, o) {
+    const n = w * h, s = o.str, UK = [[36, 54, 96], [196, 66, 46], [214, 170, 92], [128, 150, 112], [240, 228, 200], [32, 28, 26]], base = o.pal || mainColours(d, 6);
+    const pal = o.pal ? base : base.map((c) => { const u = closestColor(c[0], c[1], c[2], UK); return c.map((v, j) => mix(v, u[j], 0.6 * s)); }), id = quantId(d, w, h, pal, 1.5), D = idEdges(id, w, h);
+    const grain = noiseField(w, h, 10, 0.6, o.rand), fib = noiseField(w, h, 0.4, 3, o.rand), lw = 0.6 + o.p * 0.12;
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+      const k = y * w + x, i = k * 4, kr = Math.min(h - 1, y + 1) * w + Math.min(w - 1, x + 1), col = pal[id[kr]], f = (1 + 0.07 * s * grain[k] + 0.03 * fib[k]) * (1 - 0.1 * s * c01(1 - D[kr] / 2.5));
+      for (let c = 0; c < 3; c++) d[i + c] = mix(col[c] * f, 30, c01(lw + 0.5 - D[k]));
+    }
+  }
+  // ---- 165. Letterpress: the design's ink colours pressed into thick cotton paper, mottled ink darker at its rim, and
+  // the paper dented in round it.
+  function ssLetterpress(d, w, h, o) {
+    const n = w * h, s = o.str, [bare, cov] = inkCover(d, w, h, o), pal = o.pal || inkColours(d, bare, 3), PAPER = [245, 239, 226], mot = noiseField(w, h, 1.2, 1.2, o.rand), fib = noiseField(w, h, 0.5, 0.5, o.rand);
+    const ink = new Uint8Array(n); for (let k = 0; k < n; k++) ink[k] = bare[k] ? 0 : 1;
+    const Dn = distTo(ink, w, h), [gx, gy] = slopes(gaussBlur(cov, w, h, 1 + o.p * 0.2), w, h);
+    for (let k = 0; k < n; k++) {
+      const i = k * 4, a = cov[k], col = closestColor(d[i], d[i + 1], d[i + 2], pal), sh = 1 - s * (gx[k] + gy[k]) * 2.4, rim = ink[k] && Dn[k] < 1.6 ? 0.85 : 1;
+      for (let c = 0; c < 3; c++) d[i + c] = mix(PAPER[c] * (1 + 0.025 * fib[k]), col[c] * rim * (1 + 0.06 * s * mot[k]), a) * sh;
+    }
+  }
+  // ---- 166. Rubber stamp: the picture's dark parts stamped in one ink (its darkest colour, or a picked palette's),
+  // patchy with the rubber's texture, soft-edged, the ink pooling darker at the edges.
+  function ssRubberStamp(d, w, h, o) {
+    const n = w * h, s = o.str, [bare] = inkCover(d, w, h, o), ink = o.pal ? inkPaper(o.pal)[0] : darkest(inkColours(d, bare, 4)), T = tone01(d, w, h, 0.8), rub = noiseField(w, h, 1 + o.p * 0.2, 1 + o.p * 0.2, o.rand), fine = noiseField(w, h, 0.6, 0.6, o.rand), PAPER = [247, 244, 236];
+    const A = new Float32Array(n); for (let k = 0; k < n; k++) A[k] = c01((0.62 - T[k]) * 8);
+    const B = gaussBlur(A, w, h, 0.9);
+    for (let k = 0; k < n; k++) {
+      const i = k * 4, a = c01((B[k] - 0.5 + 0.12 * fine[k]) * 4 + 0.5) * c01(1 + 0.12 * rub[k] - 0.7 * s * c01(-rub[k] - 1.3)), pool = 1 - 0.25 * s * c01(1 - Math.abs(B[k] - 0.5) * 3);
+      for (let c = 0; c < 3; c++) d[i + c] = mix(PAPER[c], ink[c] * pool, a * (0.75 + 0.25 * s));
+    }
+  }
+  // ---- 167. Crayon drawing: waxy hatched strokes in the picture's colours (brighter, the way crayons are), pressed
+  // harder in the darker and stronger colours, skipping over the paper's tooth.
+  function ssCrayon(d, w, h, o) {
+    const s = o.str, [R, G, B] = blurRGB(d, w, h, 1), tooth = noiseField(w, h, 0.7, 0.7, o.rand), dir = noiseField(w, h, 30, 30, o.rand), P = 2.5 + o.p * 0.45, PAPER = [248, 245, 236];
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+      const k = y * w + x, i = k * 4, a = 1.1 + 0.5 * dir[k], hatch = 0.5 + 0.5 * Math.cos((2 * Math.PI * (x * Math.cos(a) + y * Math.sin(a))) / P), col = o.pal ? closestColor(R[k], G[k], B[k], o.pal) : sat([R[k], G[k], B[k]], 1.35);
+      const mx = Math.max(R[k], G[k], B[k]), mn = Math.min(R[k], G[k], B[k]), pr = c01(1 - lumOf(R[k], G[k], B[k]) / 255 + (mx ? (mx - mn) / mx : 0) * 0.6);
+      const cv = c01((pr * 1.5 - 0.15 + 0.4 * hatch - 0.45 + 0.4 * tooth[k]) * (1.2 + s));
+      for (let c = 0; c < 3; c++) d[i + c] = mix(PAPER[c], col[c] * 0.92, cv);
+    }
+  }
+  // ---- 168. Paper marbling: the picture's colours swirled and combed like marbled paper.
+  function ssMarble(d, w, h, o) {
+    const s = o.str, src = new Uint8ClampedArray(d), pal = o.pal || mainColours(d, 6), A = (3 + o.p * 1.6) * (0.3 + s), l1 = (w + h) * 0.045, l2 = l1 * 0.37;
+    const sw = [[0.3, 0.35, 1], [0.7, 0.6, -1], [0.45, 0.8, 1]].map(([u, v, sg]) => [u * w, v * h, sg]), Rs = Math.min(w, h) * 0.18;
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+      let X = x, Y = y;
+      for (const [cx, cy, sg] of sw) { const dx = X - cx, dy = Y - cy, a = sg * 1.1 * s * Math.exp(-(dx * dx + dy * dy) / (Rs * Rs)), ca = Math.cos(a), sa = Math.sin(a); X = cx + dx * ca - dy * sa; Y = cy + dx * sa + dy * ca; }
+      X += A * Math.sin((2 * Math.PI * Y) / l1); Y += A * 0.6 * Math.sin((2 * Math.PI * X) / l1); X += A * 0.35 * Math.sin((2 * Math.PI * Y) / l2);
+      const i = (y * w + x) * 4, col = closestColor(sample(src, w, h, X, Y, 0), sample(src, w, h, X, Y, 1), sample(src, w, h, X, Y, 2), pal);
+      d[i] = col[0]; d[i + 1] = col[1]; d[i + 2] = col[2];
+    }
+  }
+  // ---- 169. Postage stamp: the picture engraved in fine lines of one ink (deep red, or a picked palette's darkest),
+  // in a white border with a perforated, see-through edge.
+  function ssPostage(d, w, h, o) {
+    const n = w * h, s = o.str, src = new Uint8ClampedArray(d), P = Math.round(Math.min(w, h) * 0.045) + 3, hr = P * 0.42, gap = hr * 2.6, inset = P * 2.2;
+    const IW = w - 2 * inset, IH = h - 2 * inset, at = coverFit(src, w, h, inset, inset, IW, IH), ink = o.pal ? inkPaper(o.pal)[0] : [128, 28, 40], S = 2 + o.p * 0.3, PAPER = [248, 245, 236], A = new Float32Array(n);
+    const nx = Math.max(1, Math.round(w / gap)), ny = Math.max(1, Math.round(h / gap));
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+      const k = y * w + x, i = k * 4, hx = (Math.round((x / w) * nx - 0.5) + 0.5) * (w / nx), hy = (Math.round((y / h) * ny - 0.5) + 0.5) * (h / ny);
+      const hole = Math.min(Math.hypot(x - hx, y), Math.hypot(x - hx, h - 1 - y), Math.hypot(x, y - hy), Math.hypot(w - 1 - x, y - hy));
+      A[k] = c01(hole - hr + 0.5);
+      const inX = x - inset, inY = y - inset, frame = Math.min(Math.abs(inX + P * 0.5), Math.abs(inY + P * 0.5), Math.abs(inX - IW - P * 0.5), Math.abs(inY - IH - P * 0.5));
+      let a = 0;
+      if (inX >= 0 && inY >= 0 && inX < IW && inY < IH) { const l = lumOf(at(x, y, 0), at(x, y, 1), at(x, y, 2)) / 255, v = y / S - 0.5, dist = Math.abs(v - Math.round(v)) * S; a = c01((1 - l) * S * 0.55 * (0.6 + 0.6 * s) + 0.2 + 0.5 - dist); }
+      else if (frame < 0.8 && inX > -P && inY > -P && inX < IW + P && inY < IH + P) a = 1;
+      for (let c = 0; c < 3; c++) d[i + c] = mix(PAPER[c], ink[c], a);
+    }
+    for (let k = 0; k < n; k++) d[k * 4 + 3] = 255 * A[k];
+  }
+
+  // ---- 170. Paint by numbers: the picture flattened into a few colours, tidied into areas, drawn as grey outlines with
+  // each area's number, and a numbered colour key along the bottom.
+  function ssPbn(d, w, h, o) {
+    const n = w * h, s = o.str, pal = o.pal || mainColours(d, 6 + Math.round(6 * s)), K = pal.length; let id = quantId(d, w, h, pal, 1.5 + o.p * 0.15);
+    for (let pass = 0; pass < 2; pass++) { // a 3 x 3 majority vote clears the specks
+      const nx = new Uint8Array(n), cnt = new Uint16Array(K);
+      for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+        cnt.fill(0); let best = id[y * w + x], bc = 0;
+        for (let yy = Math.max(0, y - 1); yy <= Math.min(h - 1, y + 1); yy++) for (let xx = Math.max(0, x - 1); xx <= Math.min(w - 1, x + 1); xx++) { const j = id[yy * w + xx]; if (++cnt[j] > bc) { bc = cnt[j]; best = j; } }
+        nx[y * w + x] = best;
+      }
+      id = nx;
+    }
+    const D = idEdges(id, w, h), comp = new Int32Array(n).fill(-1), st = new Int32Array(n), deep = [];
+    for (let k0 = 0; k0 < n; k0++) {
+      if (comp[k0] >= 0) continue;
+      const c = deep.length, me = id[k0]; let top = 0, bk = k0; st[top++] = k0; comp[k0] = c;
+      while (top) { const q = st[--top], x = q % w; if (D[q] > D[bk]) bk = q; for (const p of [x > 0 ? q - 1 : -1, x < w - 1 ? q + 1 : -1, q - w, q + w]) if (p >= 0 && p < n && comp[p] < 0 && id[p] === me) { comp[p] = c; st[top++] = p; } }
+      deep.push([bk, me]);
+    }
+    const ts = Math.max(6, 4 + o.p * 0.7), r = Math.max(0.45, ts / 14), num = new Float32Array(n), kh = Math.max(14, Math.round(h * 0.08));
+    for (const [bk, me] of deep) if (D[bk] >= ts * 0.75) { const t = String(me + 1), x = (bk % w) - textWidth(t, ts) / 2, y = ((bk / w) | 0) - ts / 2; if (y + ts < h - kh) drawText(num, w, h, t, x, y, ts, r); }
+    for (let k = 0; k < n; k++) { const i = k * 4, line = c01(1.3 - D[k]) * 0.55, v = 255 * (1 - line); d[i] = mix(v, 90, num[k]); d[i + 1] = mix(v, 110, num[k]); d[i + 2] = mix(v, 150, num[k]); }
+    // the key: a white strip with a numbered swatch for each colour
+    const sw = kh * 0.55, ks = Math.max(6, kh * 0.4), key = new Float32Array(n);
+    for (let y = h - kh; y < h; y++) for (let x = 0; x < w; x++) { const i = (y * w + x) * 4; d[i] = d[i + 1] = d[i + 2] = y === h - kh ? 160 : 255; }
+    for (let j = 0; j < K; j++) {
+      const x0 = Math.round(kh * 0.3 + j * (sw + ks * 1.8 + kh * 0.3)), y0 = Math.round(h - kh + (kh - sw) / 2);
+      for (let y = y0; y < Math.min(h, y0 + sw); y++) for (let x = x0; x < Math.min(w, x0 + sw); x++) { const i = (y * w + x) * 4; d[i] = pal[j][0]; d[i + 1] = pal[j][1]; d[i + 2] = pal[j][2]; }
+      drawText(key, w, h, String(j + 1), x0 + sw + ks * 0.3, h - kh + (kh - ks) / 2, ks, Math.max(0.5, ks / 12));
+    }
+    for (let k = 0; k < n; k++) if (key[k]) { const i = k * 4; for (let c = 0; c < 3; c++) d[i + c] *= 1 - key[k] * 0.85; }
+  }
+  // ---- 171. Jigsaw puzzle: the picture cut into interlocking pieces with knobs, each piece bevelled, and a few missing.
+  // Scale: piece size. Intensity: how deep the bevels are and how many pieces are missing.
+  function mkJigsaw(d, w, h, o) {
+    const n = w * h, s = o.str, P = 24 + o.p * 6, seed = (o.rand() * 1e9) | 0, rk = 0.17 * P, off = 0.13 * P, cols = Math.ceil(w / P), own = new Int32Array(n);
+    const tabH = (i, j) => (hrand(i, j, seed) < 0.5 ? 1 : -1), tabV = (i, j) => (hrand(j, i, seed ^ 77) < 0.5 ? 1 : -1); // +1: the knob of (i, j) goes right / down
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+      const i = Math.floor(x / P), j = Math.floor(y / P), mx = (i + 0.5) * P, my = (j + 0.5) * P; let oi = i, oj = j;
+      if (tabH(i - 1, j) === 1 && Math.hypot(x - (i * P + off), y - my) < rk) oi = i - 1;
+      else if (tabH(i, j) === -1 && Math.hypot(x - ((i + 1) * P - off), y - my) < rk) oi = i + 1;
+      else if (tabV(i, j - 1) === 1 && Math.hypot(x - mx, y - (j * P + off)) < rk) oj = j - 1;
+      else if (tabV(i, j) === -1 && Math.hypot(x - mx, y - ((j + 1) * P - off)) < rk) oj = j + 1;
+      own[y * w + x] = oj * (cols + 2) + oi + 1;
+    }
+    const D = idEdges(own, w, h), Dc = new Float32Array(n); for (let k = 0; k < n; k++) Dc[k] = Math.min(D[k], 3);
+    const [gx, gy] = slopes(gaussBlur(Dc, w, h, 0.7), w, h);
+    for (let k = 0; k < n; k++) {
+      const i = k * 4, pi = own[k], gone = hrand(pi, 3, seed) < 0.035 * s;
+      if (gone) { d[i] = 44; d[i + 1] = 38; d[i + 2] = 34; continue; }
+      const f = (1 + s * (gx[k] + gy[k]) * 0.35) * (1 - 0.65 * c01(1.1 - D[k]));
+      for (let c = 0; c < 3; c++) d[i + c] *= f;
+    }
+  }
+  // ---- 172. Dot-to-dot: numbered dots round the main shape's outline, in order, ready to join up: a logo's own outline
+  // (its background is bare all round the edge), or a photo's darker half. One ink. Intensity: how many dots.
+  function ptDots(d, w, h, o) {
+    const n = w * h, s = o.str, bare = bareMask(d, w, h, o), [ink, paper] = inkPaper(o.pal), m0 = new Float32Array(n); let rim = 0;
+    for (let x = 0; x < w; x++) rim += bare[x] + bare[(h - 1) * w + x];
+    for (let y = 0; y < h; y++) rim += bare[y * w] + bare[y * w + w - 1];
+    const logo = rim > 0.8 * 2 * (w + h);
+    if (logo) for (let k = 0; k < n; k++) m0[k] = bare[k] ? 0 : 1; else { const T = tone01(d, w, h, 1.2), th = quantile(T, 0.5); for (let k = 0; k < n; k++) m0[k] = T[k] < th ? 1 : 0; }
+    const mb = gaussBlur(m0, w, h, logo ? 1 : 3), m = new Uint8Array(n), edge = new Uint8Array(n), seen = new Uint8Array(n), walks = [];
+    for (let k = 0; k < n; k++) m[k] = mb[k] > 0.5 ? 1 : 0;
+    for (let y = 1; y < h - 1; y++) for (let x = 1; x < w - 1; x++) { const k = y * w + x; edge[k] = m[k] && (!m[k - 1] || !m[k + 1] || !m[k - w] || !m[k + w]) ? 1 : 0; }
+    const NB = [[1, 0], [1, 1], [0, 1], [-1, 1], [-1, 0], [-1, -1], [0, -1], [1, -1]];
+    for (let k0 = 0; k0 < n; k0++) { // follow each outline pixel by pixel
+      if (!edge[k0] || seen[k0]) continue;
+      const path = []; let k = k0, dir = 0;
+      for (;;) { seen[k] = 1; path.push(k); const x = k % w, y = (k / w) | 0; let nx = -1;
+        for (let t = 0; t < 8; t++) { const q = (dir + 6 + t) % 8, xx = x + NB[q][0], yy = y + NB[q][1]; if (xx < 0 || yy < 0 || xx >= w || yy >= h) continue; const kk = yy * w + xx; if (edge[kk] && !seen[kk]) { nx = kk; dir = q; break; } }
+        if (nx < 0) break; k = nx; }
+      if (path.length > 12) walks.push(path);
+    }
+    walks.sort((a, b) => b.length - a.length);
+    const total = walks.reduce((a, p) => a + p.length, 0), want = 30 + 120 * s, step = Math.max(4, total / want), pts = [];
+    for (const p of walks) { if (p.length < step * 3) continue; for (let t = 0; t < p.length; t += step) pts.push([p[Math.floor(t)] % w, (p[Math.floor(t)] / w) | 0]); }
+    const cov = new Float32Array(n), dr = Math.max(1, Math.min(w, h) / 320), ts = Math.max(5, Math.min(step * 0.5, Math.min(w, h) / 40));
+    pts.forEach(([x, y], q) => { disc(cov, w, h, x, y, dr); drawText(cov, w, h, String(q + 1), x + dr + 1.5, q & 1 ? y + 2 : y - ts - 1, ts, Math.max(0.4, ts / 13)); }); // labels alternate above and below
+    for (let k = 0; k < n; k++) put(d, k, ink, paper, cov[k]);
+  }
+  // ---- 173. Pixel-art sprite: clean chunky pixels in a small palette (its own 8 main colours, or a picked palette), with
+  // a dark outline round the design and its edges shaded, like a game sprite. Scale: pixel size.
+  function ssSprite(d, w, h, o) {
+    const n = w * h, c = 2 + o.p, bare = bareMask(d, w, h, o), [cell, cw, ch] = cellMeans(d, w, h, c), pal = o.pal || mainColours(cell, 8), out = mix(0, 1, 0), dk = darkest(pal).map((v) => v * 0.35 + 8);
+    const cb = new Uint8Array(cw * ch), cc = [];
+    for (let j = 0; j < ch; j++) for (let i = 0; i < cw; i++) { let b = 0, t = 0; for (let y = j * c; y < Math.min(h, (j + 1) * c); y++) for (let x = i * c; x < Math.min(w, (i + 1) * c); x++) { b += bare[y * w + x]; t++; } cb[j * cw + i] = b * 2 > t ? 1 : 0; const q = (j * cw + i) * 4; cc.push(closestColor(cell[q], cell[q + 1], cell[q + 2], pal)); }
+    const L = cc.map((v) => lumOf(v[0], v[1], v[2])), col = (i, j) => {
+      const q = j * cw + i; if (cb[q]) return null;
+      const nb = [[i - 1, j], [i + 1, j], [i, j - 1], [i, j + 1]].map(([a, b]) => (a < 0 || b < 0 || a >= cw || b >= ch ? -1 : b * cw + a));
+      if (nb.some((p) => p >= 0 && cb[p])) return dk;
+      return nb.some((p) => p >= 0 && L[p] - L[q] > 70) ? cc[q].map((v) => v * 0.72) : cc[q];
+    };
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const v = col((x / c) | 0, (y / c) | 0); if (v) { const i = (y * w + x) * 4; d[i] = v[0]; d[i + 1] = v[1]; d[i + 2] = v[2]; } }
+    void out;
+  }
+
+  // ---- 174. Frozen in ice: the picture chilled blue behind the ice, frost crystals growing in from the edges (six-way
+  // branching feathers) and a frosted haze round the border. Scale: crystal size.
+  function mkIce(d, w, h, o) {
+    const n = w * h, s = o.str, [R, G, B] = blurRGB(d, w, h, 0.8 + 0.8 * s), cov = new Float32Array(n), E = Math.min(w, h);
+    const branch = (x, y, a, L, dep, r) => { const x2 = x + Math.cos(a) * L, y2 = y + Math.sin(a) * L; strokeSeg(cov, w, h, x, y, x2, y2, r); if (dep > 0) for (const f of [0.3, 0.55, 0.8]) for (const sg of [-1, 1]) branch(x + (x2 - x) * f, y + (y2 - y) * f, a + sg * Math.PI / 3, L * 0.42 * (1 - f * 0.5), dep - 1, r * 0.7); };
+    const seeds = Math.round(((w * h) / 9000) * (0.4 + s));
+    for (let q = 0; q < seeds; q++) {
+      const side = (o.rand() * 4) | 0, t = o.rand(), dep = o.rand() ** 2 * E * 0.3, x = side === 0 ? dep : side === 1 ? w - 1 - dep : t * w, y = side === 2 ? dep : side === 3 ? h - 1 - dep : t * h;
+      branch(x, y, o.rand() * 2 * Math.PI, (8 + o.p * 3) * (0.5 + o.rand()), 2, 0.5 + 0.03 * o.p);
+    }
+    const glow = gaussBlur(cov, w, h, 1.4);
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+      const k = y * w + x, i = k * 4, l = lumOf(R[k], G[k], B[k]), haze = 0.45 * s * Math.pow(c01(1 - Math.min(x, y, w - 1 - x, h - 1 - y) / (E * 0.25)), 2), a = c01(cov[k] * 0.85 + glow[k] * 0.6 + haze);
+      const col = [mix(R[k], l * 0.82, 0.4 * s), mix(G[k], l * 0.95, 0.4 * s), mix(B[k], Math.min(255, l * 1.12 + 20), 0.4 * s)];
+      d[i] = mix(col[0], 232, a); d[i + 1] = mix(col[1], 244, a); d[i + 2] = mix(col[2], 252, a);
+    }
+  }
+  // ---- 175. Rain on a window: the view behind fogged and soft, drops on the glass each showing a sharp, upside-down
+  // little view (as real drops do), with a dark rim and a catch-light, and a few clear trails where drops ran down.
+  // Scale: drop size. Intensity: how many.
+  function mkRain(d, w, h, o) {
+    const n = w * h, s = o.str, src = new Uint8ClampedArray(d), [R, G, B] = blurRGB(d, w, h, 3 + o.p * 0.4);
+    for (let k = 0; k < n; k++) { const i = k * 4; d[i] = R[k] * 0.86 + 20; d[i + 1] = G[k] * 0.88 + 22; d[i + 2] = B[k] * 0.9 + 28; }
+    for (let q = 0; q < Math.round(3 + 10 * s); q++) { // trails wiped clear by running drops
+      const x0 = o.rand() * w, y0 = o.rand() * h * 0.6, y1 = y0 + (0.2 + 0.5 * o.rand()) * h, tw = 1 + o.p * 0.3;
+      for (let y = Math.max(0, y0 | 0); y < Math.min(h, y1); y++) { const xc = x0 + Math.sin(y * 0.05 + q) * 3; for (let x = Math.max(0, Math.floor(xc - tw)); x <= Math.min(w - 1, Math.ceil(xc + tw)); x++) { const a = c01(tw + 0.5 - Math.abs(x - xc)) * 0.85, i = (y * w + x) * 4; for (let c = 0; c < 3; c++) d[i + c] = mix(d[i + c], src[i + c], a); } }
+    }
+    const drops = Math.round(((w * h) / (60 * (1 + o.p * 0.5) ** 2)) * (0.15 + s));
+    for (let q = 0; q < drops; q++) {
+      const cx = o.rand() * w, cy = o.rand() * h, r = (1 + o.p * 0.45) * (0.4 + 1.6 * o.rand() ** 2), ry = r * 1.12;
+      for (let y = Math.max(0, Math.floor(cy - ry - 1)); y <= Math.min(h - 1, Math.ceil(cy + ry + 1)); y++) for (let x = Math.max(0, Math.floor(cx - r - 1)); x <= Math.min(w - 1, Math.ceil(cx + r + 1)); x++) {
+        const ux = (x - cx) / r, uy = (y - cy) / ry, rho = Math.hypot(ux, uy), a = c01((1 - rho) * r + 0.5); if (a <= 0) continue;
+        const i = (y * w + x) * 4, sx = cx - ux * r * 4, sy = cy - uy * ry * 4, f = 1 - 0.45 * Math.pow(c01(rho), 3) * c01(0.3 + uy), hl = 230 * Math.exp(-((ux + 0.35) ** 2 + (uy + 0.45) ** 2) / 0.012);
+        for (let c = 0; c < 3; c++) d[i + c] = mix(d[i + c], sample(src, w, h, sx, sy, c) * f + hl, a);
+      }
+    }
+  }
+  // ---- 176. Frosted glass etching: the picture sandblasted into a sheet of clear glass, its dark parts frosted white in
+  // fine sandblast grain over dark glass with a reflection. Scale: grain size.
+  function mkEtch(d, w, h, o) {
+    const n = w * h, s = o.str, px = new Uint8ClampedArray(d), gn = noiseField(w, h, 0.5 + o.p * 0.08, 0.5 + o.p * 0.08, o.rand), span = (w + h) * 0.35;
+    for (let k = 0; k < n; k++) { const i = k * 4, l = lumOf(px[i], px[i + 1], px[i + 2]) + gn[k] * 30 * (o.p / 24); px[i] = px[i + 1] = px[i + 2] = l; }
+    diffuse(px, w, h, KERNELS.ed_floyd, [[0, 0, 0], [255, 255, 255]], 1, o.rand);
+    const F = new Float32Array(n); for (let k = 0; k < n; k++) F[k] = px[k * 4] < 128 ? 1 : 0;
+    const Fs = gaussBlur(F, w, h, 0.55);
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+      const k = y * w + x, i = k * 4, t = y / h, refl = 30 * s * Math.pow(0.5 + 0.5 * Math.sin(((x * 0.6 - y) / span) * 2 * Math.PI), 10), g = [mix(20, 44, t) + refl, mix(36, 64, t) + refl, mix(38, 66, t) + refl], fr = 0.88 + 0.12 * gn[k];
+      d[i] = mix(g[0], 226 * fr, Fs[k]); d[i + 1] = mix(g[1], 234 * fr, Fs[k]); d[i + 2] = mix(g[2], 234 * fr, Fs[k]);
+    }
+  }
+  // ---- 177. Voxel blocks: the picture as a field of cubes, each the colour under it and standing taller where the
+  // picture is brighter, seen from above and in front. Scale: cube size. Intensity: how tall they stand.
+  function mkVoxel(d, w, h, o) {
+    const c = 4 + o.p, [cell, cw, ch] = cellMeans(d, w, h, c), Hm = c * 2.4 * (0.25 + o.str);
+    for (let k = 0; k < w * h; k++) { const i = k * 4; d[i] = 16; d[i + 1] = 16; d[i + 2] = 20; }
+    for (let j = 0; j < ch; j++) for (let i = 0; i < cw; i++) {
+      const q = (j * cw + i) * 4, col = [cell[q], cell[q + 1], cell[q + 2]], H = Math.round((lumOf(col[0], col[1], col[2]) / 255) * Hm), x0 = i * c, top = j * c - H;
+      for (let y = Math.max(0, top); y < Math.min(h, j * c + c); y++) for (let x = x0; x < Math.min(w, x0 + c); x++) {
+        const face = y < top + c ? 1 : 0.58, edge = x === x0 || y === top || y === top + c ? 0.8 : 1, p = (y * w + x) * 4;
+        d[p] = col[0] * face * edge; d[p + 1] = col[1] * face * edge; d[p + 2] = col[2] * face * edge;
+      }
+    }
+  }
+  // ---- 178. Pin art: the pinscreen toy, its pins pushed out by the picture (further where brighter), each a shiny
+  // round head casting a shadow that grows with how far it sticks out. Scale: pin size. Intensity: how far they push.
+  function mkPinArt(d, w, h, o) {
+    const s = o.str, D = 4 + o.p * 0.6, vy = D * 0.866, r = D * 0.4, T = tone01(d, w, h, D / 3);
+    const pin = (ii, j) => { const x = ii * D + (j & 1) * D / 2, y = j * vy; return [x, y, T[Math.min(h - 1, Math.max(0, Math.round(y))) * w + Math.min(w - 1, Math.max(0, Math.round(x)))]]; };
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+      const i = (y * w + x) * 4, j0 = Math.round(y / vy); let v = 52, shadow = 0;
+      for (let j = Math.max(0, j0 - 2); j <= j0 + 1; j++) { const ox = (j & 1) * D / 2, i0 = Math.round((x - ox) / D);
+        for (let ii = Math.max(0, i0 - 2); ii <= i0 + 1; ii++) { const [px, py, t] = pin(ii, j), L = t * D * 1.4 * s;
+          const sd = Math.hypot(x - px - L * 0.55, y - py - L * 0.55); if (sd < r * 1.1) shadow = Math.max(shadow, c01((r * 1.1 - sd) / 1.5) * (0.35 + 0.4 * c01(L / D)));
+          const e = Math.hypot(x - px, y - py); if (e < r) { const ux = (x - px) / r, uy = (y - py) / r; v = 1000 + (110 + 120 * t) * (0.75 + 0.35 * (-ux - uy) * 0.5) + 255 * Math.exp(-((ux + 0.35) ** 2 + (uy + 0.35) ** 2) / 0.03); } } }
+      const val = v >= 1000 ? v - 1000 : v * (1 - shadow); d[i] = val; d[i + 1] = val; d[i + 2] = val + 4;
+    }
+  }
+
+  // ---- 179. Constellations: the picture's brightest points as stars joined into constellations (a spanning tree of
+  // near neighbours) on a night sky, with a faint ghost of the picture. Intensity: how many stars.
+  function mkStars(d, w, h, o) {
+    const n = w * h, s = o.str, T = tone01(d, w, h, 2), g = Math.max(6, (10 + o.p * 2) * Math.sqrt(n) / 700), cand = [], seed = (o.rand() * 1e9) | 0, Lo = gaussBlur(T, w, h, g * 2), Q = new Float32Array(n);
+    for (let k = 0; k < n; k++) Q[k] = T[k] - Lo[k] + 0.25 * T[k];
+    for (let cy = 0; cy < h; cy += g) for (let cx = 0; cx < w; cx += g) { let bk = -1, bv = -1; for (let y = Math.floor(cy); y < Math.min(h, cy + g); y++) for (let x = Math.floor(cx); x < Math.min(w, cx + g); x++) if (Q[y * w + x] > bv) { bv = Q[y * w + x]; bk = y * w + x; } cand.push([bk % w, (bk / w) | 0, T[bk]]); }
+    cand.sort((a, b) => Q[b[1] * w + b[0]] - Q[a[1] * w + a[0]]);
+    const P = cand.slice(0, Math.round(20 + 100 * s)), N = P.length, line = new Float32Array(n), star = new Float32Array(n);
+    const inT = new Uint8Array(N), best = new Float64Array(N).fill(Infinity), from = new Int32Array(N).fill(-1); best[0] = 0;
+    for (let it = 0; it < N; it++) { let u = -1; for (let j = 0; j < N; j++) if (!inT[j] && (u < 0 || best[j] < best[u])) u = j; inT[u] = 1;
+      if (from[u] >= 0 && best[u] < (g * 4) ** 2) strokeSeg(line, w, h, P[u][0], P[u][1], P[from[u]][0], P[from[u]][1], Math.max(0.4, g / 18));
+      for (let j = 0; j < N; j++) if (!inT[j]) { const e = (P[j][0] - P[u][0]) ** 2 + (P[j][1] - P[u][1]) ** 2; if (e < best[j]) { best[j] = e; from[j] = u; } } }
+    P.forEach(([x, y, v], q) => { const r = Math.max(1, g * (0.08 + 0.12 * v)); disc(star, w, h, x, y, r); if (q < N * 0.15) { strokeSeg(star, w, h, x - r * 4, y, x + r * 4, y, 0.4); strokeSeg(star, w, h, x, y - r * 4, x, y + r * 4, 0.4); } });
+    const glow = gaussBlur(star, w, h, g * 0.2);
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+      const k = y * w + x, i = k * 4, t = y / h, tiny = hrand(x, y, seed) < 0.0015 ? 120 * hrand(y, x, seed) : 0, ghost = 26 * T[k];
+      const base = [mix(6, 18, t) + ghost * 0.6 + tiny, mix(10, 26, t) + ghost * 0.75 + tiny, mix(30, 62, t) + ghost + tiny];
+      const a = c01(star[k] + glow[k] * 0.8), l = line[k] * 0.55;
+      for (let c = 0; c < 3; c++) d[i + c] = mix(mix(base[c], [120, 160, 230][c], l), [255, 250, 235][c], a);
+    }
+  }
+  // ---- 180. Spirograph: the picture drawn as small spirograph rosettes in its colours, bigger and loopier where it's
+  // darker, on white. Scale: rosette size.
+  function ssSpiro(d, w, h, o) {
+    const n = w * h, s = o.str, C = 8 + o.p * 1.8, [R, G, B] = blurRGB(d, w, h, C / 3), cov = new Float32Array(n), seed = (o.rand() * 1e9) | 0;
+    for (let cy = C / 2, j = 0; cy < h; cy += C, j++) for (let cx = C / 2, i = 0; cx < w; cx += C, i++) {
+      const kc = Math.min(h - 1, cy | 0) * w + Math.min(w - 1, cx | 0), t = c01(1 - lumOf(R[kc], G[kc], B[kc]) / 255); if (t < 0.06) continue;
+      const q = 3 + Math.floor(hrand(i, j, seed) * 5), Rr = 1, rr = Rr / q, dd = rr * (0.4 + 1.3 * t), sc = (C * 0.48 * (0.55 + 0.45 * t)) / (Rr - rr + dd), M = 140, lw = 0.5 + 0.9 * t * s;
+      let px = cx + sc * (Rr - rr + dd), py = cy;
+      for (let m = 1; m <= M; m++) { const th = (m / M) * 2 * Math.PI, x = cx + sc * ((Rr - rr) * Math.cos(th) + dd * Math.cos(((Rr - rr) / rr) * th)), y = cy + sc * ((Rr - rr) * Math.sin(th) - dd * Math.sin(((Rr - rr) / rr) * th)); strokeSeg(cov, w, h, px, py, x, y, lw); px = x; py = y; }
+    }
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+      const k = y * w + x, i = k * 4, kc = Math.min(h - 1, Math.floor(y / C) * C + C / 2 | 0) * w + Math.min(w - 1, Math.floor(x / C) * C + C / 2 | 0), raw = [R[kc], G[kc], B[kc]], col = o.pal ? closestColor(raw[0], raw[1], raw[2], o.pal) : sat(raw, 1.3).map((v) => v * 0.85);
+      for (let c = 0; c < 3; c++) d[i + c] = mix(250, col[c], Math.min(1, cov[k] * 1.4));
+    }
+  }
+  // ---- 181. Circle packing: the picture filled with touching circles, big where it's plain and small where there's
+  // detail, each the colour under it, on charcoal. Scale: the biggest circle.
+  function ssCircles(d, w, h, o) {
+    const n = w * h, s = o.str, rmax = 3 + o.p * 1.2, rmin = Math.max(1.2, rmax * 0.14), [R, G, B] = blurRGB(d, w, h, 1.5), T = tone01(d, w, h, 1.5), [gx, gy] = slopes(T, w, h), occ = new Uint8Array(n);
+    const lim = new Float32Array(n); for (let k = 0; k < n; k++) lim[k] = Math.max(rmin, rmax * (1 - c01(Math.hypot(gx[k], gy[k]) * (20 + 40 * s))));
+    for (let k = 0; k < n; k++) { const i = k * 4; d[i] = 22; d[i + 1] = 22; d[i + 2] = 26; }
+    const free = (x, y, r) => { if (x < 0 || y < 0 || x >= w || y >= h || occ[(y | 0) * w + (x | 0)]) return false; for (let q = 0; q < 16; q++) { const a = (q * Math.PI) / 8; for (const f of [1, 0.55]) { const sx = (x + Math.cos(a) * r * f) | 0, sy = (y + Math.sin(a) * r * f) | 0; if (sx >= 0 && sy >= 0 && sx < w && sy < h && occ[sy * w + sx]) return false; } } return true; };
+    for (let rho = rmax; rho >= rmin * 0.999; rho /= 1.45) {
+      const tries = Math.round(((w * h) / (rho * rho)) * 1.6);
+      for (let q = 0; q < tries; q++) {
+        const x = o.rand() * w, y = o.rand() * h, k = (y | 0) * w + (x | 0), r = rho * (0.8 + 0.2 * o.rand()); if (lim[k] < r || !free(x, y, r + 0.8)) continue;
+        const col = [R[k], G[k], B[k]];
+        for (let yy = Math.max(0, Math.floor(y - r - 1)); yy <= Math.min(h - 1, Math.ceil(y + r + 1)); yy++) for (let xx = Math.max(0, Math.floor(x - r - 1)); xx <= Math.min(w - 1, Math.ceil(x + r + 1)); xx++) {
+          const e = Math.hypot(xx - x, yy - y), a = c01(r + 0.5 - e), p = yy * w + xx; if (e < r + 1.3) occ[p] = 1; if (a > 0) { const i = p * 4; d[i] = mix(d[i], col[0], a); d[i + 1] = mix(d[i + 1], col[1], a); d[i + 2] = mix(d[i + 2], col[2], a); }
+        }
+      }
+    }
+  }
+
+  // ---- 182. RGB light dots: the picture as light, like a screen seen up close. One tilted grid of soft dots on black,
+  // the dots taking turns red, green and blue, each as big as its colour is bright there. Intensity: how much the dots
+  // take over from the picture. Scale: dot spacing.
+  function patRgb(d, w, h, o) {
+    const n = w * h, C = 3 + o.p, src = new Uint8ClampedArray(d), ch = blurRGB(d, w, h, C / 2), soft = 0.5 + C * 0.15, mx = w / 2, my = h / 2;
+    const co = Math.cos(Math.PI / 6), si = Math.sin(Math.PI / 6), L = [0, 1, 2].map(() => new Float32Array(n));
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+      const X = x - mx, Y = y - my, u = X * co + Y * si, v = -X * si + Y * co, i = Math.round(u / C), j = Math.round(v / C), c = (((i + 2 * j) % 3) + 3) % 3;
+      const cx = Math.min(w - 1, Math.max(0, Math.round(mx + C * (i * co - j * si)))), cy = Math.min(h - 1, Math.max(0, Math.round(my + C * (i * si + j * co))));
+      const r = C * 0.5 * Math.sqrt(ch[c][cy * w + cx] / 255);
+      L[c][y * w + x] = 255 * c01((r - Math.hypot(u - i * C, v - j * C)) / soft + 0.5);
+    }
+    const B = L.map((f) => gaussBlur(f, w, h, C * 0.14)); // a touch out of focus
+    for (let k = 0; k < n; k++) {
+      const i = k * 4, grey = (B[0][k] + B[1][k] + B[2][k]) / 3;
+      // each colour lights only a third of the dots, so they shine brighter to keep the picture's light; some spills
+      // into the other colours and glows between the dots, as through the glass of a real screen
+      for (let c = 0; c < 3; c++) d[i + c] = mix(src[i + c], 1.4 * (0.55 * B[c][k] + 0.45 * grey) + ch[c][k] * 0.35, o.str);
+    }
+  }
+
+
+
+  // Effects that make a whole object (a garment, a patch, a sheet): the page doesn't put a see-through source's outline
+  // back afterwards, so the garment or sheet shows round the logo. Those that cut a shape out set their own see-through.
+  const OWN_ALPHA = new Set(['mk_tee', 'mk_tote', 'mk_darktee', 'mk_discharge', 'mk_tiedye', 'ss_patch', 'mk_leather', 'ss_pvc', 'ss_pin', 'mk_sticker', 'mk_proof', 'mk_screen', 'mk_dtf', 'mk_polaroid', 'ss_popart', 'ss_postage', 'mk_cctv', 'ss_pbn', 'mk_etch']);
+  Object.assign(EFFECTS, {
+    mk_tee: mkTee, mk_tote: mkTote, mk_darktee: mkDarkTee, mk_discharge: mkDischarge, ss_flock: ssFlock, ss_foil: ssFoil, ss_glow: ssGlow,
+    ss_reflect: ssReflect, ss_htv: ssHtv, ss_rhine: ssRhine, ss_sequin: ssSequin, ss_stencil: ssStencil, mk_tiedye: mkTieDye,
+    ss_patch: ssPatch, ss_puff3d: ssPuff3d, ss_chain: ssChain, ss_twill: ssTwill, ss_chenille: ssChenille, mk_leather: mkLeather, ss_pvc: ssPvc, ss_pin: ssPin, mk_sticker: mkSticker,
+    pt_spiral: ptSpiral, pt_wavy: ptWavy, pat_heart: (d, w, h, o) => patShape(d, w, h, o, HEART), pat_star: (d, w, h, o) => patShape(d, w, h, o, STAR), pt_words: ptWords,
+    mk_proof: mkProof, mk_screen: mkScreen, mk_dtf: mkDtf,
+    mk_polaroid: mkPolaroid, mk_tintype: mkTintype, mk_toycam: mkToyCam, mk_nightvis: mkNightVis, mk_cctv: mkCctv, mk_xray: mkXray,
+    ss_papercut: ssPaperCut, ss_tattoo: ssTattoo, mk_chalk: mkChalk, ss_popart: ssPopArt, ss_woodblock: ssWoodblock, ss_letterpress: ssLetterpress, ss_rubberstamp: ssRubberStamp, ss_crayon: ssCrayon, ss_marble: ssMarble, ss_postage: ssPostage,
+    ss_pbn: ssPbn, mk_jigsaw: mkJigsaw, pt_dots: ptDots, ss_sprite: ssSprite, mk_ice: mkIce, mk_rain: mkRain, mk_etch: mkEtch, mk_voxel: mkVoxel, mk_pinart: mkPinArt,
+    mk_stars: mkStars, ss_spiro: ssSpiro, ss_circles: ssCircles,
+    pat_rgb: patRgb,
+  });
+
   return { clamp, lumOf, closestColor, KERNELS, diffuse, printPx, INKS, CMYK_ANGLES, plates, radiusFor, screen, screenMask, screenSvg, tracePath, svgDoc, withPrintSize,
-    rng, seedOf, lumArr, gaussBlur, noiseField, OSTRO, edgeChar, cellSlope, blockChar, textArt, jpegCrush, delaunay, mainColours, EFFECTS };
+    rng, seedOf, lumArr, gaussBlur, noiseField, OSTRO, edgeChar, cellSlope, blockChar, textArt, jpegCrush, delaunay, mainColours, EFFECTS, OWN_ALPHA };
 });

@@ -46,6 +46,7 @@
   .btns { display: flex; gap: 4px; flex-wrap: wrap; }
   .btns button { padding: 3px 7px; font-size: 11px; }
   .btns button.on { border-color: var(--accent); background: #2c2550; }
+  .word-box { width: 100%; box-sizing: border-box; background: var(--panel-2); color: var(--text); border: 1px solid var(--border); border-radius: 6px; padding: 4px 6px; font-size: 12px; }
   input[type="number"] { width: 70px; background: var(--panel-2); color: var(--text); border: 1px solid var(--border); border-radius: 6px; padding: 4px 6px; font-size: 12px; }
   [hidden] { display: none !important; }
   .stack-item {
@@ -194,7 +195,7 @@
             <option value="ed_serpentine">14. Serpentine Floyd-Steinberg</option>
             <option value="ed_random_ed">15. Stochastic Error Diffusion</option>
           </optgroup>
-          <optgroup label="Ordered, Halftone & Pattern (14)">
+          <optgroup label="Ordered, Halftone & Pattern (15)">
             <option value="ord_bayer2">16. Bayer 2×2</option>
             <option value="ord_bayer4">17. Bayer 4×4</option>
             <option value="ord_bayer8">18. Bayer 8×8</option>
@@ -202,6 +203,7 @@
             <option value="ord_bluenoise">20. Blue Noise (IGN)</option>
             <option value="pat_halftone">21. Dot pattern (look only)</option>
             <option value="pat_cmyk">22. CMY colour dots (look only)</option>
+            <option value="pat_rgb">182. RGB light dots (look only)</option>
             <option value="pat_diamond">23. Diamond dots (look only)</option>
             <option value="pat_lines">24. Horizontal Line Screen</option>
             <option value="pat_diag">25. Diagonal Engraving</option>
@@ -299,6 +301,13 @@
             <option value="pm_fluted">97. Fluted glass</option>
             <option value="pm_anaglyph">98. Red / cyan 3D anaglyph</option>
           </optgroup>
+          <optgroup label="Garment print looks (5)">
+            <option value="ss_distress">119. Distressed vintage print</option>
+            <option value="ss_index">120. Index separations (screen print)</option>
+            <option value="ss_satin">121. Embroidery (satin + fill)</option>
+            <option value="ss_knit">122. Knitted jumper</option>
+            <option value="ss_puff">123. Puff print</option>
+          </optgroup>
           <optgroup label="Retro hardware &amp; signal (6)">
             <option value="hw_gbcam">99. Game Boy Camera</option>
             <option value="hw_teletext">100. Teletext</option>
@@ -322,6 +331,82 @@
             <option value="pt_stringart">113. String art</option>
             <option value="pt_life">114. Game of Life</option>
             <option value="pt_daynight">115. Day &amp; Night automaton</option>
+          </optgroup>
+          <optgroup label="Prints on garments (13)">
+            <option value="mk_tee">124. Printed on a tee</option>
+            <option value="mk_tote">125. Printed on a canvas tote</option>
+            <option value="mk_darktee">126. Screen print on a dark tee</option>
+            <option value="mk_discharge">127. Discharge print</option>
+            <option value="ss_flock">128. Flock print</option>
+            <option value="ss_foil">129. Metallic foil</option>
+            <option value="ss_glow">130. Glow in the dark</option>
+            <option value="ss_reflect">131. Reflective print</option>
+            <option value="ss_htv">132. Heat-transfer vinyl (gloss or glitter)</option>
+            <option value="ss_rhine">133. Rhinestones</option>
+            <option value="ss_sequin">134. Sequins</option>
+            <option value="ss_stencil">135. Spray-paint stencil</option>
+            <option value="mk_tiedye">136. Tie-dye under the print</option>
+          </optgroup>
+          <optgroup label="Embroidery, patches &amp; merch (8)">
+            <option value="ss_patch">137. Embroidered patch</option>
+            <option value="ss_puff3d">138. 3D puff embroidery</option>
+            <option value="ss_chain">139. Chain-stitch embroidery</option>
+            <option value="ss_twill">140. Tackle twill / appliqué</option>
+            <option value="ss_chenille">141. Chenille patch</option>
+            <option value="mk_leather">142. Leather patch (laser-burned)</option>
+            <option value="ss_pvc">143. PVC rubber patch</option>
+            <option value="ss_pin">144. Enamel pin</option>
+          </optgroup>
+          <optgroup label="Print-ready line art (5)">
+            <option value="pt_spiral">145. Spiral line art</option>
+            <option value="pt_wavy">146. Wavy line art</option>
+            <option value="pat_heart">147. Heart halftone</option>
+            <option value="pat_star">148. Star halftone</option>
+            <option value="pt_words">149. Word portrait</option>
+          </optgroup>
+          <optgroup label="Shop tools (4)">
+            <option value="mk_sticker">150. Die-cut sticker</option>
+            <option value="mk_proof">151. Print proof sheet</option>
+            <option value="mk_screen">152. Exposed screen</option>
+            <option value="mk_dtf">153. DTF transfer sheet</option>
+          </optgroup>
+          <optgroup label="Photo &amp; camera (6)">
+            <option value="mk_polaroid">154. Polaroid</option>
+            <option value="mk_tintype">155. Tintype</option>
+            <option value="mk_toycam">156. Toy camera</option>
+            <option value="mk_nightvis">157. Night vision</option>
+            <option value="mk_cctv">158. Security camera</option>
+            <option value="mk_xray">159. X-ray</option>
+          </optgroup>
+          <optgroup label="Art &amp; craft (10)">
+            <option value="ss_papercut">160. Layered paper cut-out</option>
+            <option value="ss_tattoo">161. Tattoo flash</option>
+            <option value="mk_chalk">162. Chalkboard drawing</option>
+            <option value="ss_popart">163. Pop-art grid</option>
+            <option value="ss_woodblock">164. Japanese woodblock print</option>
+            <option value="ss_letterpress">165. Letterpress</option>
+            <option value="ss_rubberstamp">166. Rubber stamp</option>
+            <option value="ss_crayon">167. Crayon drawing</option>
+            <option value="ss_marble">168. Paper marbling</option>
+            <option value="ss_postage">169. Postage stamp</option>
+          </optgroup>
+          <optgroup label="Games &amp; puzzles (4)">
+            <option value="ss_pbn">170. Paint by numbers</option>
+            <option value="mk_jigsaw">171. Jigsaw puzzle</option>
+            <option value="pt_dots">172. Dot-to-dot</option>
+            <option value="ss_sprite">173. Pixel-art sprite</option>
+          </optgroup>
+          <optgroup label="Materials &amp; 3D (5)">
+            <option value="mk_ice">174. Frozen in ice</option>
+            <option value="mk_rain">175. Rain on a window</option>
+            <option value="mk_etch">176. Frosted glass etching</option>
+            <option value="mk_voxel">177. Voxel blocks</option>
+            <option value="mk_pinart">178. Pin art</option>
+          </optgroup>
+          <optgroup label="Generative (3)">
+            <option value="mk_stars">179. Constellations</option>
+            <option value="ss_spiro">180. Spirograph</option>
+            <option value="ss_circles">181. Circle packing</option>
           </optgroup>
         </select>
         <button class="primary" onclick="addEffect()">+ Add to Stack</button>
@@ -373,7 +458,7 @@
   <div class="bd"><div id="helpText"></div><div id="helpEx"></div></div>
 </dialog>
 
-<script src="dither-lab.js?v=7"></script>
+<script src="dither-lab.js?v=11"></script>
 <script>
 if (!window.DitherLab) document.body.innerHTML = '<p style="padding:24px;color:#fff">dither-lab.js is missing. Keep index.html and dither-lab.js in the same folder.</p>';
 const { clamp, lumOf, closestColor, KERNELS: ED_KERNELS } = DitherLab;
@@ -450,6 +535,7 @@ function renderStackUI() {
       <input type="range" min="1" max="100" value="${fx.strength}" oninput="stack[${i}].strength=+this.value; this.previousElementSibling.lastChild.textContent=this.value+'%'; render()">
       <div class="row"><span>Scale<button class="qm" data-help="fxp:${i}" title="What does this do?">?</button></span><span>${fx.param}</span></div>
       <input type="range" min="1" max="24" value="${fx.param}" oninput="stack[${i}].param=+this.value; this.previousElementSibling.lastChild.textContent=this.value; render()">
+      ${fx.type === 'pt_words' ? `<div class="row"><span>Word</span></div><input type="text" class="word-box" maxlength="40" value="${String(fx.text ?? 'SC PRINTS').replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;')}" oninput="stack[${i}].text=this.value; render()">` : ''}
     `;
     c.appendChild(div);
   });
@@ -533,7 +619,7 @@ function renderNow() {
   for (const fx of stack) {
     if (!fx.enabled) continue;
     const str = fx.strength / 100, p = fx.param, more = DitherLab.EFFECTS[fx.type];
-    if (more) { more(d, w, h, { str, p, pal: fx.type.startsWith('ss_') ? rawPal : usePal, rand: DitherLab.rng(DitherLab.seedOf(fx.type)) }); continue; }
+    if (more) { more(d, w, h, { str, p, pal: fx.type.startsWith('ss_') ? rawPal : usePal, rand: DitherLab.rng(DitherLab.seedOf(fx.type)), alpha, text: fx.text }); continue; }
 
     if (fx.type.startsWith('ed_')) {
       DitherLab.diffuse(d, w, h, ED_KERNELS[fx.type], usePal, str, Math.random);
@@ -822,7 +908,9 @@ function renderNow() {
     }
   }
 
-  if (alpha) for (let k = 0; k < alpha.length; k++) d[k * 4 + 3] = alpha[k];
+  // an effect may wear holes in the ink (distressed print): those stay see-through too. An effect that makes a whole
+  // object (a garment, a patch, a sheet) keeps what it drew: the garment shows round the logo, a patch sets its own cut.
+  if (alpha && !stack.some((fx) => fx.enabled && DitherLab.OWN_ALPHA.has(fx.type))) for (let k = 0; k < alpha.length; k++) d[k * 4 + 3] = Math.min(alpha[k], d[k * 4 + 3]);
   gridCtx.putImageData(imgData, 0, 0);
   printStage();
   show();
@@ -1021,6 +1109,7 @@ const FX_INFO = {
   ord_bayer16: ['Ordered dither on a 16 × 16 grid: the most tones of the Bayer patterns.', ORD_I, null],
   ord_bluenoise: ['An even, random-looking pattern with no grid and no worms.', ORD_I, null],
   pat_halftone: PAT('A round dot in each cell, bigger where the picture is lighter, in the palette colours, on black. A look only: for real print dots, use Print screen.'),
+  pat_rgb: ['RGB light dots: the picture as light, like a screen seen up close. One tilted grid of soft dots on black, taking turns red, green and blue, each as big as its colour is bright there, with a little glow between them. A look only: it is not colour separations.', 'How much the dots take over from the picture.', 'Dot spacing.'],
   pat_cmyk: PAT('Cyan, magenta and yellow dots side by side on white, like a magnified comic. A look only: it is not colour separations.'),
   pat_diamond: PAT('Like Dot pattern but with diamonds, bigger where lighter, on black. A look only.'),
   pat_lines: LINES('Black horizontal lines on white, thicker where the picture is darker.'),
@@ -1098,6 +1187,69 @@ const FX_INFO = {
   ss_stitch: ['Cross-stitch: each square of the grid an X of thread in that square\'s colour, with a sheen, a twist and a small shadow, over the cloth\'s weave. Near-white squares stay bare cloth. Uses the palette colours if one is picked: a small palette looks like real thread colours.', 'How round and shiny the threads look (sheen, shadow and twist).', 'Stitch size, in grid pixels.'],
   ss_weave: ['A woven tapestry (jacquard): the picture woven in a few thread colours as a diagonal twill, each thread lying over three cross threads and dipping under one. In-between colours come out as two threads mixed, like gold flecks in brown. Threads: the picture\'s own 8 main colours, or the palette colours if one is picked.', 'How raised the weave looks: the thread rounding, the grooves and the sheen.', 'Thread size, in grid pixels.'],
   pm_litho: ['A lithophane: the picture carved into a thin translucent plate (porcelain or 3D-printed plastic), thicker where the picture is darker, then lit from behind. Thin parts glow warm white, thick parts go deep amber, and the light spreads softly inside the plate. A look only: it does not make a 3D file.', 'How much light is behind it. 100% is lit from behind in a dark room; lower adds room light; near 1% the plate is unlit, a white carved relief.', 'How far the light spreads inside the plate: higher is softer.'],
+  ss_distress: ['A distressed, vintage print: the ink worn away like a tee washed fifty times, with worn patches, cracks and fine speckle, and the ink that is left a little faded. The worn-away parts are see-through: on a transfer the garment shows through there, and the films put no ink there.', 'How worn: from a few specks to about a third of the ink gone, with more cracks.', 'Size of the wear, from fine speckle to big worn patches.'],
+  ss_index: ['Index separations, the way screen printers put a photo on a tee: a few spot colours printed as square dots side by side, never on top of each other, so each colour gets its own screen. Colours: the picture\'s own main colours, or the palette colours if one is picked. This shows the look; the films below are still one colour or CMYK.', 'How many spot colours: 3 at 1%, up to 8 at 100% (not used when a palette is picked).', 'Dot size, 1 to 8 grid pixels.'],
+  ss_satin: ['Embroidery, stitched the way a design is digitised. Narrow shapes (rings, letters, strokes) are satin: straight threads from edge to edge, rounded and shining along the middle. Wide shapes are tatami fill: rows of short stitches with the needle points staggered, one angle per colour. Every shape has a raised, shaded edge. Threads: the picture\'s own 8 main colours, or the palette colours if one is picked. Best on a logo with a few flat colours.', 'How raised and glossy the stitches look.', 'Thread size. A shape up to about 16 threads wide is satin; anything wider is filled.'],
+  ss_knit: ['A knitted jumper: the picture knitted in a few yarn colours, one colour per stitch like a Christmas jumper, each stitch a V of two plump yarn legs. Yarns: the picture\'s own 6 main colours, or the palette colours if one is picked.', 'How deep the stitches look; near 1% it is a flat stitch chart.', 'Stitch size.'],
+  ss_puff: ['Puff print: ink that rises as it cures, soft and rubbery. Every inked part stands up from the garment with rounded edges, lit from the top left, with a soft shadow and a fine foam texture. White parts stay flat, as the garment. Ink colours: the picture\'s own, or the palette colours if one is picked.', 'How raised the ink looks.', 'How rounded the edges are.'],
+  mk_tee: ["The design printed on a white jersey tee: its background becomes the shirt, the ink takes the knit (thinner in the grooves, so the fabric shows through) and the shirt has soft folds. Round a see-through logo, the garment shows.", "How much the knit and folds show.", "Knit size."],
+  mk_tote: ["The design printed on a natural canvas tote: its background becomes the canvas, a plain weave with slubby threads, and the ink sits on the threads. Round a see-through logo, the garment shows.", "How much the weave shows.", "Weave size."],
+  mk_darktee: ["A screen print on a black tee: its background becomes the shirt, and the colours print on a white underbase slightly out of register, so a sliver of underbase shows on one side and colour hits the bare shirt on the other, as on a real press. Round a see-through logo, the garment shows.", "How far out of register the colours are.", "Knit size, and how far out of register."],
+  mk_discharge: ["A discharge print: the dye bleached out of a black tee and recoloured. Soft, a little muted and blotchy, with the knit showing right through. Round a see-through logo, the garment shows.", "How faded and uneven it is.", "Knit and blotch size."],
+  ss_flock: ["Flock print: velvety raised ink. Darker face-on, catching the light at its edges, with a fine fuzz and a soft shadow round it.", "How strong the velvet look is.", "How wide the lit edge and the shadow are."],
+  ss_foil: ["Metallic foil: each ink turns to foil of its own colour (yellows and browns go gold, greys and blacks silver, other colours their own coloured foil), with brushed streaks and broad bands of shine.", "How shiny it is.", "Length of the brushed streaks."],
+  ss_glow: ["Glow-in-the-dark ink. Intensity turns the lights off: at 1% the ink has a pale green tint in daylight; at 100% the room goes dark and the ink glows green, lighter inks brighter, with a soft bloom.", "Lights on (left) to lights off (right).", "How far the glow spreads."],
+  ss_reflect: ["Reflective print: the ink is a dull grey in daylight. Intensity fires the camera flash, and it shines bright silver with a glittery bead texture while the rest goes darker.", "Daylight (left) to camera flash (right).", null],
+  ss_htv: ["Heat-transfer vinyl: the ink flattened to a few vinyl colours (the design's own 6, or the palette's), with a thin bevelled edge and a glossy sheen.", "How strong the bevel and the shine are.", "1 or 2 is plain gloss vinyl; higher is glitter vinyl, with bigger flakes as it goes up."],
+  ss_rhine: ["Rhinestones: crystals on a hex grid, each the colour under it, cut with facets, a bright top and a catch-light, some sparkling. Between the stones is the garment.", "How strong the facets and sparkle are.", "Stone size."],
+  ss_sequin: ["Sequins: overlapping shiny discs in rows, each the colour under it, each tipped at its own angle so some flash bright, with a hole in the middle.", "How much the sequins flash.", "Sequin size."],
+  ss_stencil: ["Spray-paint stencil: a few flat paint colours (the design's own 4, or the palette's) with hard stencil edges, overspray misting and speckling past them, and paint drips from the bottom edges. The lightest colour is the wall.", "How much overspray and how many drips.", "Overspray spread and drip length."],
+  mk_tiedye: ["The design printed over a spiral tie-dyed tee: rainbow arms with white crinkle lines where the folds held the dye off. Round a see-through logo, the garment shows.", "How strong the dye colours are.", "How tightly the spiral twists."],
+  ss_patch: ["An embroidered sew-on patch: the design stitched (satin and fill, as effect 121), cut to its outline, with a thick merrowed border in its darkest thread. Outside the patch is see-through, with a soft shadow. A photo becomes a rounded-rectangle patch.", "How raised and glossy the stitches look.", "Thread size and border width."],
+  ss_puff3d: ["3D puff embroidery, the cap look: every shape satin-stitched over foam, so it stands up rounded and casts a shadow; the background stays as fabric.", "How raised it looks and how dark the shadow is.", "Thread size."],
+  ss_chain: ["Chain-stitch embroidery, the vintage looped stitch: rows that follow each shape's edge round and in towards its middle, a chain of loops along every row. Threads: the design's own 7 main colours, or the palette's. The background stays as fabric.", "How raised the loops look.", "Row width (thread size)."],
+  ss_twill: ["Tackle twill / appliqué: each colour cut from twill fabric (a fine diagonal weave) and zigzag-stitched round its edge, like jersey numbers.", "How strong the weave and stitching look.", "Weave size and zigzag width."],
+  ss_chenille: ["A chenille patch, like varsity letters: the design in fuzzy looped yarn, rounded down at each colour's edge, set on a cream felt border.", "How fuzzy and rounded the yarn looks.", "Felt border width and loop size."],
+  mk_leather: ["A leather patch, like a cap patch: the picture laser-burned into tan leather (dark where the picture is dark, sunk in), on a rounded patch with a burnished edge. Outside the patch is see-through, with a soft shadow.", "How deep the burn is.", "How wide the burnished edge is."],
+  ss_pvc: ["A PVC rubber patch: the design's flat colours as soft raised rubber with rounded edges, on a base layer in its darkest colour, cut to the outline. Outside is see-through, with a soft shadow.", "How raised the rubber looks.", "Base border width and how rounded the edges are."],
+  ss_pin: ["An enamel pin: gold metal lines raised between the colours and round the outline, glossy enamel between them. Outside is see-through, with a soft shadow.", "How shiny the metal and enamel are.", "Width of the metal lines and border."],
+  pt_spiral: ["Spiral line art: one continuous spiral from the middle out, thicker where the picture is darker. One ink (the palette's darkest colour on its lightest), ready for film.", "How thick the line gets in the darks.", "Gap between the turns."],
+  pt_wavy: ["Wavy line art: rows of gently waving lines that swell where the picture is darker. One ink, ready for film.", "How thick the lines get in the darks.", "Gap between the lines."],
+  pat_heart: ["A halftone made of hearts instead of dots, bigger where the picture is darker. One ink, ready for film.", "How big the hearts get.", "Grid size."],
+  pat_star: ["A halftone made of stars instead of dots, bigger where the picture is darker. One ink, ready for film.", "How big the stars get.", "Grid size."],
+  pt_words: ["Word portrait: the picture written in rows of a word you type in the box (a name, a team), each letter's stroke thicker where the picture is darker. One ink, ready for film. Capitals, numbers and - : . ! ? ' & / # are drawn; other characters are left out.", "How bold the letters get in the darks.", "Letter size."],
+  mk_sticker: ["A die-cut sticker: the design on white vinyl cut round its outline with a white border, a thin cut line and a soft shadow; outside is see-through. A photo becomes a rounded-corner sticker.", "How strong the shadow is.", "Border width."],
+  mk_proof: ["A print proof sheet: the design on a white sheet with crop marks at its corners, registration targets, a colour bar and a \"proof - check and sign\" line.", null, "Margin size."],
+  mk_screen: ["An exposed screen, ready to print: purple emulsion where nothing prints, open yellow mesh where the ink goes through (the picture's dark parts), in an aluminium frame.", "How much the mesh shows.", "Mesh size."],
+  mk_dtf: ["A DTF transfer sheet before pressing: the design on glossy carrier film, its ink matte and grainy with the adhesive powder, clear film all round with a sheen.", "How grainy the powder looks.", null],
+  mk_polaroid: ["A Polaroid: the picture in an instant-print frame with the wide bottom edge, in faded instant-film colours: lifted blacks, warm highlights, cyan shadows, a soft vignette.", "How faded.", null],
+  mk_tintype: ["A tintype: a silvery wet-plate photo with deep warm blacks and fine grain, dark chemical blotches and pour marks round the edge, and a few scratches.", "How many marks and scratches.", "Size of the chemical blotches."],
+  mk_toycam: ["A toy-camera photo: punchy cross-processed colours (cyan shadows, yellow highlights), a heavy vignette and a warm light leak from one side.", "How strong the look is.", "How wide the light leak is."],
+  mk_nightvis: ["Night vision: the picture through an image-intensifier tube, green and grainy, lights blooming, faint scan lines, black round the round tube.", "How grainy and blooming.", "Bloom size and tube width."],
+  mk_cctv: ["A security-camera frame: grey, blocky and crushed by compression, with a timestamp, a camera number and a REC light.", "How crushed by compression.", "Block size."],
+  mk_xray: ["An X-ray: the picture inverted in cold blue with its edges glowing.", "How strong the edge glow is.", "Glow size."],
+  ss_papercut: ["Layered paper cut-out: the picture as 5 stacked layers of coloured paper, lighter layers on top, each casting a soft shadow on the ones below. Colours: each layer's own average, or the nearest palette colour.", "How deep the shadows are.", "How smooth the cut edges are, and the shadow size."],
+  ss_tattoo: ["Tattoo flash: bold black outlines round flat traditional tattoo colours (red, yellow, green, blue, skin) on cream flash paper. A picked palette replaces the tattoo colours.", "How dark the outlines are and how much the colour pools.", "Outline thickness."],
+  mk_chalk: ["A chalkboard drawing: the picture's light parts hatched and outlined in chalk on a smudged green-black board, the chalk breaking up on the board's grain.", "How strong the hatching is.", "Hatching gap."],
+  ss_popart: ["A pop-art grid: the picture four times in a 2 x 2 grid, each flattened to three tones in its own bold colour set. A palette of 3 or more colours supplies the colours instead.", null, null],
+  ss_woodblock: ["A Japanese woodblock print: flat colours pulled towards a woodblock palette (indigo, vermilion, ochre, sage, cream), black keylines, a slightly loose register, wood grain in the colour and paper fibres.", "How far the colours move to the woodblock palette, and how much grain shows.", "Keyline thickness."],
+  ss_letterpress: ["Letterpress: the design's ink colours (its own 3, or the palette's) pressed into thick cotton paper, mottled ink darker at its rim, the paper dented in round it.", "How deep the dent looks.", "How wide the dent is."],
+  ss_rubberstamp: ["A rubber stamp: the picture's dark parts stamped in one ink (its darkest colour, or the palette's darkest), patchy with the rubber's texture, soft-edged, pooling darker at the edges.", "How patchy.", "Size of the patches."],
+  ss_crayon: ["A crayon drawing: waxy hatched strokes in the picture's colours (brighter, the way crayons are), pressed harder in the darker and stronger colours, skipping over the paper's tooth.", "How heavily it is coloured in.", "Stroke gap."],
+  ss_marble: ["Paper marbling: the picture's colours (its own 6, or the palette's) swirled and combed like marbled paper.", "How much it is swirled.", "How far the combing pulls."],
+  ss_postage: ["A postage stamp: the picture engraved in fine lines of one ink (deep red, or the palette's darkest), in a white border with a perforated, see-through edge.", "How heavy the engraving is.", "Line gap."],
+  ss_pbn: ["Paint by numbers: the picture flattened into a few colours, tidied into areas, drawn as grey outlines with each area's number, and a numbered colour key along the bottom. A picked palette sets the colours.", "How many colours (6 to 12).", "How much the picture is smoothed first, and the number size."],
+  mk_jigsaw: ["A jigsaw puzzle: the picture cut into interlocking pieces with knobs, each piece bevelled, and a few missing.", "How deep the bevels are and how many pieces are missing.", "Piece size."],
+  pt_dots: ["Dot-to-dot: numbered dots round the main shape's outline, in order, ready to join up: a logo's own outline, or a photo's darker half. One ink.", "How many dots.", null],
+  ss_sprite: ["A pixel-art sprite: clean chunky pixels in a small palette (the picture's own 8 main colours, or the palette's), a dark outline round the design and its edges shaded.", null, "Pixel size."],
+  mk_ice: ["Frozen in ice: the picture chilled blue behind the ice, frost crystals growing in from the edges in six-way branching feathers, and a frosted haze round the border.", "How much frost.", "Crystal size."],
+  mk_rain: ["Rain on a window: the view behind fogged and soft, drops on the glass each showing a sharp, upside-down little view (as real drops do), and a few clear trails where drops ran down.", "How many drops.", "Drop size."],
+  mk_etch: ["Frosted glass etching: the picture sandblasted into clear glass, its dark parts frosted white in fine sandblast grain, over dark glass with a reflection.", "How strong the reflection is.", "Grain size."],
+  mk_voxel: ["Voxel blocks: the picture as a field of cubes, each the colour under it and standing taller where the picture is brighter, seen from above and in front.", "How tall the cubes stand.", "Cube size."],
+  mk_pinart: ["Pin art, the pinscreen toy: its pins pushed out by the picture (further where brighter), each a shiny round head casting a shadow that grows with how far it sticks out.", "How far the pins push out.", "Pin size."],
+  mk_stars: ["Constellations: the picture's brightest points as stars joined into constellations on a night sky, with a faint ghost of the picture.", "How many stars.", "Spacing between stars."],
+  ss_spiro: ["Spirograph: the picture drawn as small spirograph rosettes in its colours, bigger and loopier where it's darker, on white. A picked palette sets the pen colours.", "How heavy the pen lines are.", "Rosette size."],
+  ss_circles: ["Circle packing: the picture filled with touching circles, big where it's plain and small where there's detail, each the colour under it, on charcoal.", "How quickly the circles shrink near detail.", "The biggest circle."],
   pm_fluted: ['Fluted (reeded) glass: upright ribs, each showing a mirrored, squeezed strip of the picture behind it, with a highlight down each rib.', 'How strongly each rib bends the picture.', 'Rib width.'],
   pm_anaglyph: ['Red / cyan 3D: through red / cyan 3D glasses (red over the left eye), brighter parts pop out of the page and darker parts sink back. Mid grey sits on the page.', 'How far it pops out: how far apart the red and cyan views are pulled.', 'How smooth the depth is: higher blurs the brightness more before it is used as depth, so shapes pop as a whole.'],
   hw_gbcam: ['Game Boy Camera: the picture at the camera\'s 128 × 112 pixels in 4 greens, with its harsh contrast, sharpened edges and checkerboard dither, inside a border frame.', 'How blown-out the contrast and sharpening are.', 'Picks the frame: 1 dotted, 2 checks, 3 film strip, 4 stripes (then they repeat).'],
@@ -1121,8 +1273,8 @@ const FX_INFO = {
 };
 const SOFT = ['fx_glow', 'fx_flare', 'fx_starburst', 'fx_aurora', 'fx_sky', 'fx_particles', 'fx_vignette', 'fx_emboss',
   'op_halation', 'op_prism', 'op_chrome', 'pt_kuwahara', 'pr_cyanotype', 'pr_riso', 'hw_ntsc', 'hw_jpeg',
-  'pm_xerox', 'ss_stitch', 'ss_weave', 'pm_litho', 'pm_fluted', 'pm_anaglyph', 'hw_scope', 'hw_radar', 'hw_eink', 'hw_sonar', 'op_oilslick', 'op_diffract6', 'op_diffract4',
-  'op_tiltshift', 'op_heathaze', 'op_darkfield', 'pt_quadtree', 'pt_stringart'];
+  'pm_xerox', 'ss_stitch', 'ss_weave', 'pm_litho', 'ss_distress', 'ss_satin', 'ss_knit', 'ss_puff', 'pm_fluted', 'pm_anaglyph', 'hw_scope', 'hw_radar', 'hw_eink', 'hw_sonar', 'op_oilslick', 'op_diffract6', 'op_diffract4',
+  'op_tiltshift', 'op_heathaze', 'op_darkfield', 'pt_quadtree', 'pt_stringart', 'mk_tee', 'mk_tote', 'mk_darktee', 'mk_discharge', 'ss_flock', 'ss_foil', 'ss_glow', 'ss_reflect', 'ss_htv', 'ss_rhine', 'ss_sequin', 'ss_stencil', 'mk_tiedye', 'ss_patch', 'ss_puff3d', 'ss_chain', 'ss_twill', 'ss_chenille', 'mk_leather', 'ss_pvc', 'ss_pin', 'mk_sticker', 'mk_proof', 'mk_screen', 'mk_dtf', 'mk_polaroid', 'mk_tintype', 'mk_toycam', 'mk_nightvis', 'mk_cctv', 'mk_xray', 'ss_papercut', 'ss_tattoo', 'mk_chalk', 'ss_woodblock', 'ss_letterpress', 'ss_rubberstamp', 'ss_crayon', 'ss_marble', 'ss_postage', 'mk_jigsaw', 'mk_ice', 'mk_rain', 'mk_etch', 'mk_voxel', 'mk_pinart', 'mk_stars', 'ss_spiro', 'ss_circles', 'pat_rgb'];
 const SOFT_NOTE = 'For print, this adds soft tones. Put a dither after it, or use a Print screen, if the job needs solid ink.';
 const usesPalette = (t) => /^(ed_|ord_|ss_)/.test(t) || t === 'pat_halftone' || t === 'pat_diamond';
 

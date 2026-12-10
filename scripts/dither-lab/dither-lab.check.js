@@ -118,7 +118,8 @@ for (const k of Object.keys(L.EFFECTS)) {
   const a = busy(96, 64), before = Uint8ClampedArray.from(a), b = busy(96, 64);
   run(k, a, 96, 64); run(k, b, 96, 64);
   let diff = 0;
-  for (let i = 0; i < a.length; i += 4) { assert.strictEqual(a[i + 3], 255, `${k}: alpha changed`); diff += Math.abs(a[i] - before[i]) + Math.abs(a[i + 1] - before[i + 1]) + Math.abs(a[i + 2] - before[i + 2]); }
+  for (let i = 0; i < a.length; i += 4) { if (k !== "ss_distress" && !L.OWN_ALPHA.has(k)) assert.strictEqual(a[i + 3], 255, `${k}: alpha changed`); // distressed: worn-away parts are see-through on purpose (check 19); whole objects cut themselves out (check 25)
+    diff += Math.abs(a[i] - before[i]) + Math.abs(a[i + 1] - before[i + 1]) + Math.abs(a[i + 2] - before[i + 2]); }
   assert(diff > 0, `${k} changed nothing`);
   assert.deepStrictEqual(a, b, `${k}: not the same twice`);
 }
@@ -342,6 +343,110 @@ assert.deepStrictEqual([[1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, -1]].map(
   for (const x of [10, 100]) { const c = px(d, x, 20); assert(lum(c) > 200 && c[0] - c[2] < 20, `litho unlit: not a white relief at x ${x}: ${c}`); }
   d = img(w, h, () => [128, 128, 128]); run("pm_litho", d, w, h, { str: 0.8, p: 6, pal: undefined });
   for (let i = 0; i < d.length; i++) assert(Number.isFinite(d[i]), "litho: flat picture gave NaN");
+}
+
+// 19. The picture's main colours: a small but different colour keeps its own (green dots on a red and yellow badge
+//     came out blue, red and yellow one orange, when started from evenly spaced tones).
+{
+  const w = 200, h = 100, d = img(w, h, (x, y) => (Math.hypot(x - 20, y - 20) < 6 ? [30, 140, 70] : x < 70 ? [200, 30, 45] : x < 120 ? [245, 180, 20] : [255, 255, 255]));
+  const pal = L.mainColours(d, 4), near = (c) => Math.min(...pal.map((p) => Math.hypot(p[0] - c[0], p[1] - c[1], p[2] - c[2])));
+  for (const c of [[30, 140, 70], [200, 30, 45], [245, 180, 20], [255, 255, 255]]) assert(near(c) < 20, `main colours lost ${c}: got ${JSON.stringify(pal)}`);
+}
+
+// 20. Distressed print: worn holes are see-through (white underneath), more of them at a higher Intensity; the ink
+//     left is the picture a little faded, never darker.
+{
+  const w = 120, h = 90, holes = (str) => { const d = img(w, h, () => [200, 30, 30]); run("ss_distress", d, w, h, { str, pal: undefined }); let n = 0;
+    for (let i = 0; i < d.length; i += 4) { if (d[i + 3] === 0) { n++; assert.deepStrictEqual([d[i], d[i + 1], d[i + 2]], [255, 255, 255], "distress: a hole is not white"); } else { assert.strictEqual(d[i + 3], 255, "distress: half see-through"); assert(d[i] >= 200 && d[i] <= 215 && d[i + 1] >= 30 && d[i + 1] <= 80, `distress: ink not lightly faded: ${d[i]},${d[i + 1]}`); } }
+    return n / (w * h); };
+  const lo = holes(0.2), hi = holes(1);
+  assert(lo > 0.02 && hi > lo + 0.15 && hi < 0.7, `distress: worn ${(100 * lo).toFixed(0)}% at 20%, ${(100 * hi).toFixed(0)}% at 100%`);
+}
+
+// 21. Index separations: only spot colours, 3 at the lowest Intensity, up to 8 at the highest, or the palette's;
+//     square dots (Scale 6: 2 x 2 px), each one colour.
+{
+  const w = 120, h = 90, cols = (d) => { const s = new Set(); for (let i = 0; i < d.length; i += 4) s.add(`${d[i]},${d[i + 1]},${d[i + 2]}`); return s; };
+  let d = busy(w, h); run("ss_index", d, w, h, { str: 0, pal: undefined }); assert(cols(d).size <= 3, `index: ${cols(d).size} colours at 1%`);
+  d = busy(w, h); run("ss_index", d, w, h, { str: 1, pal: undefined }); assert(cols(d).size > 3 && cols(d).size <= 8, `index: ${cols(d).size} colours at 100%`);
+  d = busy(w, h); run("ss_index", d, w, h, { str: 1, pal: BW }); assert(only(d, [0, 255]), "index: not the palette's colours");
+  for (let y = 0; y < h; y += 2) for (let x = 0; x < w; x += 2) { const i = (y * w + x) * 4, j = i + 4, k = i + w * 4; assert(d[i] === d[j] && d[i] === d[k], `index: dot at ${x}, ${y} not one colour`); }
+}
+
+// 22. Embroidery: a narrow shape is satin, stitched across (a tall bar gets level stitches); a wide area is tatami
+//     fill in straight rows at its colour's angle (45 degrees for the first); the thread keeps its colour.
+{
+  const w = 120, h = 120, step = (d, x, y, dx, dy) => Math.abs(d[(y * w + x) * 4] - d[((y + dy) * w + x + dx) * 4]);
+  let d = img(w, h, (x) => (x >= 54 && x < 66 ? [40, 60, 200] : [250, 250, 250])); run("ss_satin", d, w, h, { str: 1, pal: undefined });
+  let along = 0, across = 0; for (let y = 20; y < 100; y++) for (let x = 56; x < 63; x++) { along += step(d, x, y, 1, 0); across += step(d, x, y, 0, 1); }
+  assert(along * 1.5 < across, `satin: stitches not across the bar (${along} along, ${across} across)`);
+  for (let y = 20; y < 100; y++) { const i = (y * w + 60) * 4; assert(d[i + 2] > d[i] + 40, `satin: blue thread lost its colour at row ${y}`); }
+  d = img(w, h, () => [150, 150, 150]); run("ss_satin", d, w, h, { str: 1, pal: [[150, 150, 150]] });
+  let diag = 0, anti = 0; for (let y = 10; y < 100; y++) for (let x = 10; x < 100; x++) { diag += step(d, x, y, 1, 1); anti += step(d, x + 1, y, -1, 1); }
+  assert(diag * 1.5 < anti, `satin: no 45 degree stitches on a plain area (${diag} vs ${anti})`);
+}
+
+// 23. Knitted jumper: one yarn colour per stitch from the palette; near 1% a flat stitch chart, at 100% the same V
+//     stitch in every stitch (Scale 6: 8 x 6 px), its gaps darker than its legs.
+{
+  const w = 96, h = 72, Y = [[200, 40, 40], [240, 240, 230]];
+  let d = img(w, h, (x) => (x < 48 ? [200, 40, 40] : [240, 240, 230])); run("ss_knit", d, w, h, { str: 0, pal: Y });
+  assert(only(d, [200, 40, 240, 230]), "knit: flat chart not in the yarn colours");
+  d = img(w, h, () => [240, 240, 230]); run("ss_knit", d, w, h, { str: 1, pal: Y });
+  const col = (x) => { let s = 0; for (let y = 0; y < h; y++) s += d[(y * w + x) * 4]; return s / h; };
+  for (let x = 0; x < w - 8; x++) assert(Math.abs(col(x) - col(x + 8)) < 6, `knit: stitch at column ${x} differs from the next`);
+  const prof = Array.from({ length: 8 }, (_, x) => col(x));
+  assert(Math.min(...prof) < Math.max(...prof) * 0.75, `knit: no V shape across a stitch: ${prof.map(Math.round)}`);
+}
+
+// 24. Puff print: inked parts stand up lit from the top left (that edge brighter than the bottom right one) with a
+//     shadow on the garment to the bottom right; white far from the ink stays white.
+{
+  const w = 80, h = 80, lum = (x, y) => { const i = (y * w + x) * 4; return 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2]; };
+  const d = img(w, h, (x, y) => (x >= 25 && x < 55 && y >= 25 && y < 55 ? [30, 60, 150] : [255, 255, 255])); run("ss_puff", d, w, h, { str: 1, pal: undefined });
+  assert(lum(27, 40) > lum(52, 40) + 15 && lum(40, 27) > lum(40, 52) + 15, `puff: not lit from the top left (${lum(27, 40)} vs ${lum(52, 40)})`);
+  assert(lum(57, 57) < lum(23, 23) - 15, `puff: no shadow to the bottom right (${lum(57, 57)} vs ${lum(23, 23)})`);
+  assert(lum(5, 5) > 250, "puff: the garment far from the ink is not white");
+}
+
+// 25. The 58 shop effects (Dec 2026). Stickers, patches, pins and stamps cut themselves out: see-through in the
+//     corners round a logo, solid in its middle, and only effects listed in OWN_ALPHA may do that.
+{
+  const w = 96, h = 72, logo = () => img(w, h, (x, y) => (Math.hypot(x - 48, y - 36) < 22 ? [200, 30, 30] : [255, 255, 255]));
+  for (const k of ["mk_sticker", "ss_patch", "ss_pvc", "ss_pin", "mk_leather"]) {
+    const d = logo(); run(k, d, w, h, { pal: undefined });
+    assert(L.OWN_ALPHA.has(k), `${k}: makes its own see-through but is not in OWN_ALPHA`);
+    assert(d[3] < 30 && d[(h * w - 1) * 4 + 3] < 30, `${k}: a corner is not see-through (${d[3]})`);
+    assert.strictEqual(d[(36 * w + 48) * 4 + 3], 255, `${k}: the middle is not solid`);
+  }
+  // the line art is one ink (black on white with the black & white palette), with more ink on a darker picture
+  for (const k of ["pt_spiral", "pt_wavy", "pat_heart", "pat_star", "pt_words", "pt_dots"]) {
+    const ink = (v) => { const d = img(w, h, (x, y) => (Math.hypot(x - 48, y - 36) < 20 ? [v, v, v] : [255, 255, 255])); run(k, d, w, h); let s = 0;
+      for (let i = 0; i < d.length; i += 4) { assert(d[i] === d[i + 1] && d[i] === d[i + 2], `${k}: not one ink`); s += 255 - d[i]; } return s; };
+    if (k !== "pt_dots") assert(ink(20) > ink(160) * 1.15, `${k}: a darker picture does not take more ink`);
+    else ink(20);
+  }
+  // the word portrait writes the typed word: another word draws differently, and a word with no drawable letters falls back to SC PRINTS
+  const word = (text) => { const d = greyRamp(w, h); run("pt_words", d, w, h, { text }); return d; };
+  assert.notDeepStrictEqual(word("HELLO"), word("SC PRINTS"), "word portrait: the typed word is ignored");
+  assert.deepStrictEqual(word("@@@"), word(undefined), "word portrait: no fallback for a word it cannot draw");
+  assert.deepStrictEqual(word("sc prints"), word("SC PRINTS"), "word portrait: small letters are not drawn as capitals");
+  // paint by numbers: the key along the bottom shows every palette colour
+  const P = [[200, 40, 40], [40, 160, 60], [40, 60, 200]], d = img(160, 120, (x) => P[Math.min(2, (x / 54) | 0)]); run("ss_pbn", d, 160, 120, { pal: P });
+  for (const c of P) { let hit = false; for (let k = 160 * 100; k < 160 * 120 && !hit; k++) hit = d[k * 4] === c[0] && d[k * 4 + 1] === c[1] && d[k * 4 + 2] === c[2]; assert(hit, `paint by numbers: ${c} missing from the key`); }
+}
+
+// 26. RGB light dots (182): black stays dark; white becomes separate red, green and blue dots (each colour leads
+//     somewhere); a red picture lights only red dots.
+{
+  const w = 90, h = 90, mean = (d, c) => { let t = 0; for (let i = c; i < d.length; i += 4) t += d[i]; return t / (w * h); };
+  let d = img(w, h, () => [0, 0, 0]); run("pat_rgb", d, w, h, { str: 1 });
+  assert(Math.max(mean(d, 0), mean(d, 1), mean(d, 2)) < 3, "RGB light dots: black is not dark");
+  d = img(w, h, () => [255, 255, 255]); run("pat_rgb", d, w, h, { str: 1 });
+  for (let c = 0; c < 3; c++) { let lead = 0; for (let i = 0; i < d.length; i += 4) if (d[i + c] > 1.6 * d[i + (c + 1) % 3] && d[i + c] > 1.6 * d[i + (c + 2) % 3] && d[i + c] > 150) lead++;
+    assert(lead > w * h * 0.05, `RGB light dots: no ${["red", "green", "blue"][c]} dots on white (${lead})`); }
+  d = img(w, h, () => [220, 0, 0]); run("pat_rgb", d, w, h, { str: 1 });
+  assert(mean(d, 0) > 3 * mean(d, 1) && mean(d, 0) > 3 * mean(d, 2), `RGB light dots: a red picture lights other colours (${mean(d, 0) | 0}, ${mean(d, 1) | 0}, ${mean(d, 2) | 0})`);
 }
 
 console.log("dither-lab: all checks passed");

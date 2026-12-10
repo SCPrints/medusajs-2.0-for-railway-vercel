@@ -64,7 +64,7 @@ const problems = [];
 {
   const corners = [[1, 1], [100, 1], [1, 24], [100, 24], [80, 6]];
   const runs = [["photo", corners], ...["white", "black", "clear", "sliver", "wide", "tiny"].map((k) => [k, [[80, 6], [100, 24]]])];
-  const blank = [];
+  const blank = [], own = new Set(await page.evaluate(() => [...DitherLab.OWN_ALPHA]));
   let n = 0;
   for (const [kind, sets] of runs) {
     await page.evaluate((k) => T.use(k), kind);
@@ -73,7 +73,8 @@ const problems = [];
       n++;
       if (r.err) problems.push(`${type} ${s}%/${p} on ${kind}: ${r.err}`);
       else {
-        if (r.lost && kind !== "clear") problems.push(`${type} ${s}%/${p} on ${kind}: ${r.lost} pixels went see-through`);
+        // the distressed print wears see-through holes in the ink on purpose; stickers, patches and pins cut themselves out
+        if (r.lost && kind !== "clear" && type !== "ss_distress" && !own.has(type)) problems.push(`${type} ${s}%/${p} on ${kind}: ${r.lost} pixels went see-through`);
         if (r.ms > 5000) problems.push(`${type} ${s}%/${p} on ${kind}: ${Math.round(r.ms)} ms`);
         if (kind === "photo" && r.flat) blank.push(`${type} ${s}%/${p}`);
       }
@@ -210,9 +211,11 @@ const problems = [];
       return x.getImageData(0, 0, c.width, c.height).data;
     })();
     for (const o of document.querySelectorAll("#effectPicker option")) {
+      if (DitherLab.OWN_ALPHA.has(o.value)) continue; // a garment, patch or sheet round the logo: its outside is meant to show
       T.run(o.value, 80, 6);
       const d = gridCtx.getImageData(0, 0, gridCanvas.width, gridCanvas.height).data;
-      for (let i = 3; i < d.length; i += 4) if (d[i] !== want[i]) { out.outline.push(o.value); break; }
+      // never ink where the logo is see-through; only the distressed print may wear holes inside it
+      for (let i = 3; i < d.length; i += 4) if (d[i] > want[i] || (d[i] < want[i] && o.value !== "ss_distress")) { out.outline.push(o.value); break; }
     }
     T.run("hw_sonar", 80, 6); // fills the whole picture with water, so it would put ink everywhere
     const w = gridCanvas.width, h = gridCanvas.height, a = gridCtx.getImageData(0, 0, w, h).data, p = gridOnPaper();
