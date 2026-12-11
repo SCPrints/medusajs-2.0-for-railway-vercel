@@ -538,3 +538,73 @@ console.log("ok: faint pixels take the colour of the art round them");
   assert.strictEqual(b[1].body.readUInt32BE(0), 19685);
   console.log("ok: print size (art box", disc.join(","), "· PNG stamped and re-stamped)");
 }
+
+{ // Finishing steps: pure black and white, thicker thin lines, white outline, and the print-size name
+  const { spread, pure, thicken, addOutline, printSize, process, removeOutside, thinLines } = require("./edge-clean.js");
+  const blank = (w, h) => ({ width: w, height: h, data: new Uint8ClampedArray(w * h * 4) });
+  const fill = (img, x0, y0, x1, y1, c) => { for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) img.data.set([c[0], c[1], c[2], 255], (y * img.width + x) * 4); };
+  const solidAt = (img, x, y) => img.data[(y * img.width + x) * 4 + 3] === 255;
+  const count = (img, x0, y0, x1, y1) => { let n = 0; for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) if (solidAt(img, x, y)) n++; return n; };
+
+  // spread: a round reach, not a square one
+  const from = spread(41, 41, [20 * 41 + 20], 10), hit = (dx, dy) => from[(20 + dy) * 41 + 20 + dx] >= 0;
+  const reached = from.filter((v) => v >= 0).length;
+  assert(hit(10, 0) && hit(0, -10) && hit(7, 7) && !hit(8, 8) && !hit(11, 0), "spread reaches 10 px in every direction, and no further on the diagonal");
+  assert(Math.abs(reached - Math.PI * 100) < 12, "spread covers a disc, got " + reached + " px");
+
+  // pure: Illustrator's black and a JPEG's white snap, real colours and empty pixels don't
+  const mix = blank(5, 1);
+  [[35, 31, 32, 255], [250, 249, 251, 255], [60, 10, 10, 255], [240, 250, 250, 255], [20, 20, 20, 0]].forEach((c, i) => mix.data.set(c, i * 4));
+  const snapped = [...pure(mix).data];
+  assert.deepStrictEqual(snapped, [0, 0, 0, 255, 255, 255, 255, 255, 60, 10, 10, 255, 240, 250, 250, 255, 20, 20, 20, 0], "pure black and white only for near-black and off-white");
+  assert.strictEqual(mix.data[0], 35, "pure works on a copy");
+
+  // thicken: a 1 px line and a 2 px line grow until the thin-line check passes them (11 px for a 6 px minimum),
+  // in their own colour; a block and a dot don't change
+  const art = blank(120, 80), RED = [200, 30, 40], BLUE = [20, 60, 200];
+  fill(art, 4, 20, 116, 21, RED);   // 1 px line, 112 long
+  fill(art, 90, 26, 92, 78, BLUE);  // 2 px line, 52 long
+  fill(art, 20, 40, 48, 68, BLUE);  // 28 px block
+  fill(art, 106, 4, 108, 6, RED);   // 2 px dot
+  const flagged = thinLines(art, 6).length, blockBefore = count(art, 14, 34, 54, 74), added = thicken(art, 6);
+  assert(flagged >= 1 && added > 0, "the check flags the long thin line, and thin lines get thicker");
+  const lineH = [...Array(30)].map((_, k) => solidAt(art, 70, 6 + k)).filter(Boolean).length, lineV = [...Array(30)].map((_, k) => solidAt(art, 76 + k, 60)).filter(Boolean).length;
+  assert(lineH >= 11 && lineH <= 12, "the 1 px line is now about 11 px, got " + lineH);
+  assert(lineV >= 11 && lineV <= 13, "the 2 px line is now about 11 px, got " + lineV);
+  assert.strictEqual(thinLines(art, 6).length, 0, "and the thin-line check no longer flags anything");
+  assert.deepStrictEqual([...art.data.slice((17 * 120 + 70) * 4, (17 * 120 + 70) * 4 + 3)], RED, "new pixels take the line's own colour");
+  assert.strictEqual(count(art, 14, 34, 54, 74), blockBefore, "a thick block is left alone, corners included");
+  assert.strictEqual(count(art, 100, 0, 114, 12), 4, "a small dot is left alone");
+  assert.strictEqual(thicken(art, 6), 0, "nothing left to thicken the second time");
+
+  // outline: round, outside only, and whole even where the art touches the edge of the file
+  const ring = blank(20, 20);
+  fill(ring, 0, 5, 12, 17, BLUE);
+  for (let y = 9; y < 13; y++) for (let x = 1; x < 5; x++) ring.data.set([0, 0, 0, 0], (y * 20 + x) * 4); // a hole behind a wall 1 px thick, like the inside of an outlined letter
+  const lined = addOutline(ring, 3, [255, 255, 255]), o = lined.image, white = (x, y) => solidAt(o, x, y) && o.data[(y * o.width + x) * 4] === 255 && o.data[(y * o.width + x) * 4 + 1] === 255;
+  assert.deepStrictEqual([lined.pad, o.width, o.height], [3, 26, 26], "the picture gets room for the outline on every side");
+  assert(white(0, 12) && white(2, 12), "art on the edge of the file still gets its outline on that side");
+  assert(white(15 + 2, 12) && !solidAt(o, 15 + 4, 12), "the outline is 3 px wide");
+  assert(white(14 + 2, 19 + 2) && !solidAt(o, 14 + 3, 19 + 3), "the outline is round at a corner");
+  assert(!solidAt(o, 3 + 1, 3 + 10) && !solidAt(o, 3 + 2, 3 + 11), "a gap inside the art is not filled, even behind a 1 px wall");
+  assert.deepStrictEqual([...o.data.slice((10 * 26 + 12) * 4, (10 * 26 + 12) * 4 + 4)], [...BLUE, 255], "the art itself is untouched");
+
+  // print size: the pricing boxes, either way up
+  assert.deepStrictEqual([[14, 4], [10, 15], [15.1, 10], [29, 42], [42, 29], [30, 30], [48, 38], [50, 20]].map(([a, b]) => (printSize(a, b) || { name: "bigger" }).name),
+    ["A6", "A6", "A4", "A3", "A3", "Oversize", "Oversize", "bigger"]);
+
+  // pure black stops the pinholes: Illustrator's black disc with fades-to-dots on
+  const page = blank(60, 60); fill(page, 0, 0, 60, 60, [255, 255, 255]);
+  for (let y = 0; y < 60; y++) for (let x = 0; x < 60; x++) if (Math.hypot(x - 30, y - 30) < 20) page.data.set([35, 31, 32, 255], (y * 60 + x) * 4);
+  const cut = removeOutside(page, 40), opts = { scale: 2, cutFrom: cut.ref, halftone: { dot: 6, angle: 22.5, shape: "round", scope: "edges" } };
+  const holes = (img) => { let n = 0; for (let y = 0; y < img.height; y++) for (let x = 0; x < img.width; x++) if (Math.hypot(x - 60, y - 60) < 30 && !img.data[(y * img.width + x) * 4 + 3]) n++; return n; };
+  const dotted = holes(process(cut.image, opts).image), clean = process(cut.image, { ...opts, pure: true });
+  assert(dotted > 20, "left as it is, near-black is screened and gets holes, got " + dotted);
+  assert.strictEqual(holes(clean.image), 0, "with pure black it prints solid");
+  assert.deepStrictEqual([...clean.image.data.slice((60 * 120 + 60) * 4, (60 * 120 + 60) * 4 + 3)], [0, 0, 0]);
+  // the outline rides on process, after the thin-line check, and the art box takes it in
+  const withLine = process(cut.image, { scale: 2, cutFrom: cut.ref, outline: { px: 4 } }), bare = process(cut.image, { scale: 2, cutFrom: cut.ref });
+  assert.strictEqual(withLine.pad, 4);
+  assert.strictEqual(withLine.box[2] - withLine.box[0], bare.box[2] - bare.box[0] + 8, "the outline adds its width on both sides");
+  console.log("ok: finishing (pure black fixed " + dotted + " pinholes, lines " + lineH + " and " + lineV + " px, outline round)");
+}

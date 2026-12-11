@@ -870,7 +870,7 @@
     }
   }
 
-  var DEFAULTS = { scale: 4, matte: "auto", smooth: 5, threshold: 128, choke: 1, defringe: 6, specks: 20, cutFrom: null, thin: true };
+  var DEFAULTS = { scale: 4, matte: "auto", smooth: 5, threshold: 128, choke: 1, defringe: 6, specks: 20, cutFrom: null, thin: true, thicken: 0 };
 
   // opts.matte: "auto" | "none" | [r, g, b]
   // opts.cutFrom: [r, g, b] when this tool cut the art off a flat background of that colour (and the file
@@ -912,6 +912,7 @@
       if (m[i]) d[i * 4 + 3] = 255;
       else d[i * 4] = d[i * 4 + 1] = d[i * 4 + 2] = d[i * 4 + 3] = 0;
     }
+    if (o.thicken >= 2) thicken(img, o.thicken);
     return { image: img, matte: matte };
   }
 
@@ -1014,11 +1015,150 @@
     return out;
   }
 
+  // ---- Finishing steps for flat-background art.
+
+  // The nearest seed for every pixel within r px of one (-1 elsewhere). Seeds spread outwards one ring of
+  // distance at a time and each pixel keeps the closest seed a neighbour offers, which gives round
+  // distances; growing square by square would give boxy corners. ok(i) limits where it may spread.
+  function spread(w, h, seeds, r, ok) {
+    var from = new Int32Array(w * h).fill(-1), rings = [], lim = r * r, k, q;
+    var gap = function (a, b) { var dx = a % w - b % w, dy = Math.floor(a / w) - Math.floor(b / w); return dx * dx + dy * dy; };
+    for (k = 0; k <= Math.ceil(r); k++) rings.push([]);
+    for (k = 0; k < seeds.length; k++) { from[seeds[k]] = seeds[k]; rings[0].push(seeds[k]); }
+    for (k = 0; k < rings.length; k++) for (q = 0; q < rings[k].length; q++) {
+      var i = rings[k][q], s = from[i], x = i % w, y = (i - x) / w;
+      for (var dy = -1; dy <= 1; dy++) for (var dx = -1; dx <= 1; dx++) {
+        var X = x + dx, Y = y + dy, j = Y * w + X;
+        if ((!dx && !dy) || X < 0 || Y < 0 || X >= w || Y >= h || (ok && !ok(j))) continue;
+        var nd = gap(j, s);
+        if (nd > lim || (from[j] >= 0 && gap(j, from[j]) <= nd)) continue;
+        from[j] = s; rings[Math.max(k, Math.floor(Math.sqrt(nd)))].push(j);
+      }
+    }
+    return from;
+  }
+
+  // Near-black becomes pure black and off-white pure white (a copy; the picture passed in is untouched).
+  // JPEGs and CMYK exports rarely hold either: Illustrator's black arrives as 35, 31, 32. Left alone it
+  // prints with colour in it, and with fades-to-dots on it counts as an 86% tone and gets pinholes.
+  var PURE_DARK = 40, PURE_LIGHT = 248;
+  function pureColour(c) {
+    return Math.max(c[0], c[1], c[2]) <= PURE_DARK ? [0, 0, 0] : Math.min(c[0], c[1], c[2]) >= PURE_LIGHT ? [255, 255, 255] : c;
+  }
+  function pure(img) {
+    var d = new Uint8ClampedArray(img.data);
+    for (var p = 0; p < d.length; p += 4) {
+      if (!d[p + 3]) continue;
+      if (d[p] <= PURE_DARK && d[p + 1] <= PURE_DARK && d[p + 2] <= PURE_DARK) d[p] = d[p + 1] = d[p + 2] = 0;
+      else if (d[p] >= PURE_LIGHT && d[p + 1] >= PURE_LIGHT && d[p + 2] >= PURE_LIGHT) d[p] = d[p + 1] = d[p + 2] = 255;
+    }
+    return { width: img.width, height: img.height, data: d };
+  }
+
+  // Thicken lines too thin to print, in place. minPx = the narrowest width that prints, in pixels, as given
+  // to thinLines. Only long, thin parts change: their centre line is grown out in the line's own colour.
+  // Thick art, corners and small dots are left as they are. Returns how many pixels were added.
+  // "Thin" and the width they grow to are both `pass`: the width at which thinLines stops flagging a line.
+  // It works on a coarse grid and so flags up to about half as wide again as minPx; growing lines only to
+  // minPx would leave every one of them still flagged.
+  function thicken(img, minPx) {
+    var cell = Math.max(1, Math.floor(minPx / 3)), pass = (2 * Math.max(1, Math.round(minPx / cell / 2)) + 1) * cell + 1;
+    var w = img.width, h = img.height, n = w * h, d = img.data, r = pass / 2, i, j, x, y;
+    var solid = function (p) { return d[p * 4 + 3] > 0; };
+    var far = function (a, b) { var ex = a % w - b % w, ey = Math.floor(a / w) - Math.floor(b / w); return Math.sqrt(ex * ex + ey * ey); };
+    var around = function (p, fn) { // the 8 pixels round p that are inside the picture
+      var px = p % w, py = (p - px) / w;
+      for (var dy = -1; dy <= 1; dy++) for (var dx = -1; dx <= 1; dx++) {
+        if ((dx || dy) && px + dx >= 0 && py + dy >= 0 && px + dx < w && py + dy < h) fn(p + dy * w + dx);
+      }
+    };
+    // 1. How deep each solid pixel sits: its distance to the nearest empty pixel, read as far in as r + 1.
+    var rim = [];
+    for (i = 0; i < n; i++) {
+      if (solid(i)) continue;
+      x = i % w;
+      if ((x > 0 && solid(i - 1)) || (x < w - 1 && solid(i + 1)) || (i >= w && solid(i - w)) || (i < n - w && solid(i + w))) rim.push(i);
+    }
+    if (!rim.length) return 0;
+    var out = spread(w, h, rim, r + 1, solid);
+    var depth = function (p) { return out[p] < 0 || out[p] === p ? Infinity : far(p, out[p]); };
+    // 2. A part is thick where a disc `pass` across fits: within r of a pixel deeper than r. The rest is thin.
+    var deep = [], edge;
+    var shallow = function (q) { if (solid(q) && depth(q) <= r) edge = true; };
+    for (i = 0; i < n; i++) {
+      if (!solid(i) || depth(i) <= r) continue;
+      edge = false; around(i, shallow);
+      if (edge) deep.push(i);
+    }
+    var thick = spread(w, h, deep, r, function (p) { return solid(p) && depth(p) <= r; });
+    var thin = new Uint8Array(n);
+    for (i = 0; i < n; i++) if (solid(i) && depth(i) <= r && thick[i] < 0) thin[i] = 1;
+    // 3. Keep the long thin parts (3 x pass or more across): a corner's tip and a small dot are short.
+    var seeds = [], group, head, top, at;
+    var join = function (q) { if (thin[q] === 1) { thin[q] = 2; group.push(q); } };
+    var lower = function (q) { if (thin[q] && depth(q) > at) top = false; };
+    for (var st = 0; st < n; st++) {
+      if (thin[st] !== 1) continue;
+      var x0 = w, y0 = h, x1 = 0, y1 = 0;
+      group = [st]; thin[st] = 2;
+      for (head = 0; head < group.length; head++) {
+        i = group[head]; x = i % w; y = (i - x) / w;
+        if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y;
+        around(i, join);
+      }
+      if (Math.max(x1 - x0, y1 - y0) + 1 < 3 * pass) continue;
+      // 4. Its centre line: the pixels no shallower than any thin neighbour.
+      for (j = 0; j < group.length; j++) {
+        top = true; at = depth(group[j]); around(group[j], lower);
+        if (top) seeds.push(group[j]);
+      }
+    }
+    if (!seeds.length) return 0;
+    var grown = spread(w, h, seeds, Math.ceil((pass - 1) / 2), null), added = 0;
+    for (i = 0; i < n; i++) {
+      if (grown[i] < 0 || d[i * 4 + 3]) continue;
+      j = grown[i] * 4;
+      d[i * 4] = d[j]; d[i * 4 + 1] = d[j + 1]; d[i * 4 + 2] = d[j + 2]; d[i * 4 + 3] = 255; added++;
+    }
+    return added;
+  }
+
+  // A solid outline px wide round the outside of the art. Gaps inside the art are left alone. The picture
+  // first gets px of room on every side (pad says how much), so art that touches the edge of the file
+  // still gets its whole outline.
+  function addOutline(img, px, colour) {
+    var pad = Math.ceil(px), w = img.width + 2 * pad, h = img.height + 2 * pad, n = w * h, d = new Uint8ClampedArray(n * 4), i;
+    for (var y = 0; y < img.height; y++) d.set(img.data.subarray(y * img.width * 4, (y + 1) * img.width * 4), ((y + pad) * w + pad) * 4);
+    var outside = flood(w, n, [0], function (p) { return !d[p * 4 + 3]; }), seeds = [];
+    for (i = 0; i < n; i++) if (d[i * 4 + 3] && (outside[i - 1] || outside[i + 1] || outside[i - w] || outside[i + w])) seeds.push(i);
+    var from = spread(w, h, seeds, px, function (p) { return outside[p] === 1; });
+    for (i = 0; i < n; i++) if (from[i] >= 0 && outside[i]) { d[i * 4] = colour[0]; d[i * 4 + 1] = colour[1]; d[i * 4 + 2] = colour[2]; d[i * 4 + 3] = 255; }
+    return { image: { width: w, height: h, data: d }, pad: pad };
+  }
+
+  // Which print size a job is, by the same boxes the pricing uses (SCP_PRINT_SIZE_TRUE_CM in
+  // backend/src/lib/scp-dtf-print-pricing.ts: keep the two in step). A size fits either way up.
+  var PRINT_SIZES = [["A6", 10, 15], ["A4", 21, 30], ["A3", 29, 42], ["Oversize", 38, 48]];
+  function printSize(wCm, hCm) {
+    var short = Math.min(wCm, hCm), long = Math.max(wCm, hCm);
+    for (var i = 0; i < PRINT_SIZES.length; i++) if (short <= PRINT_SIZES[i][1] && long <= PRINT_SIZES[i][2]) return { name: PRINT_SIZES[i][0], short: PRINT_SIZES[i][1], long: PRINT_SIZES[i][2] };
+    return null; // bigger than Oversize
+  }
+
   // What the page runs for every change: the right clean-up for the artwork type, plus the thin-line check
-  // when opts.minLinePx is set (solid-shape results only; halftone dots are thin on purpose).
+  // when opts.minLinePx is set (solid-shape results only; halftone dots are thin on purpose). Flat art also
+  // takes opts.pure (true), opts.thicken (px) and opts.outline ({ px, colour }).
   function process(img, opts) {
+    if (opts.pure && !opts.dark) {
+      img = pure(img);
+      if (opts.cutFrom) { var same = {}; for (var key in opts) same[key] = opts[key]; same.cutFrom = pureColour(opts.cutFrom); opts = same; }
+    }
     var out = (opts.dark ? darkArt : opts.halftone ? flatHalftone : clean)(img, opts);
     if (opts.minLinePx && !out.thin) out.thin = thinLines(out.image, opts.minLinePx);
+    if (opts.outline && opts.outline.px >= 1 && !opts.dark) {
+      var lined = addOutline(out.image, opts.outline.px, opts.outline.colour || [255, 255, 255]);
+      out.image = lined.image; out.pad = lined.pad;
+    }
     out.box = artBox(out.image);
     return out;
   }
@@ -1063,6 +1203,6 @@
     return out;
   }
 
-  var api = { process: process, artBox: artBox, withPrintSize: withPrintSize,flatHalftone: flatHalftone, thinLines: thinLines, clean: clean, removeOutside: removeOutside, removeAt: removeAt, removeGaps: removeGaps, findGaps: findGaps, removeRegions: removeRegions, fillScraps: fillScraps, darkArt: darkArt, darkSizes: darkSizes, borderColour: borderColour, DARK_DEFAULTS: DARK_DEFAULTS, removeBackground: removeBackground, restoreAt: restoreAt, selectAt: selectAt, selectSimilar: selectSimilar, eraseMask: eraseMask, estimateMatte: estimateMatte, upscale: upscale, DEFAULTS: DEFAULTS };
+  var api = { process: process, artBox: artBox, withPrintSize: withPrintSize, pure: pure, thicken: thicken, addOutline: addOutline, printSize: printSize, spread: spread, flatHalftone: flatHalftone, thinLines: thinLines, clean: clean, removeOutside: removeOutside, removeAt: removeAt, removeGaps: removeGaps, findGaps: findGaps, removeRegions: removeRegions, fillScraps: fillScraps, darkArt: darkArt, darkSizes: darkSizes, borderColour: borderColour, DARK_DEFAULTS: DARK_DEFAULTS, removeBackground: removeBackground, restoreAt: restoreAt, selectAt: selectAt, selectSimilar: selectSimilar, eraseMask: eraseMask, estimateMatte: estimateMatte, upscale: upscale, DEFAULTS: DEFAULTS };
   return api;
 });

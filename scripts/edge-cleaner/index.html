@@ -81,7 +81,9 @@
   .row .btns { margin: 4px 0; }
   .row .btns button { padding: 5px 9px; }
   #dotBtns { gap: 4px; flex-wrap: nowrap; } #dotBtns button { padding: 5px 7px; font-size: 13px; white-space: nowrap; }
-  #printW { width: 80px; font: inherit; padding: 5px 8px; border: 1px solid var(--line); border-radius: 6px; }
+  .sizerow { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-bottom: 4px; font-size: 13px; }
+  .sizerow b { flex-basis: 100%; display: flex; align-items: center; gap: 6px; }
+  .sizerow input { width: 64px; font: inherit; padding: 5px 6px; border: 1px solid var(--line); border-radius: 6px; }
   details.adv { margin-top: 18px; border-top: 1px solid var(--line); padding-top: 10px; }
   details.adv > summary { cursor: pointer; font-size: 12px; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); font-weight: 700; margin-bottom: 10px; }
   .chk { display: flex; gap: 8px; align-items: baseline; font-size: 13px; margin: 0 0 6px; }
@@ -108,10 +110,8 @@
   </div>
   <small id="kindInfo"></small>
 
-  <h2>Print size <button class="qm" data-help="print" title="What is this for?">?</button></h2>
-  <label class="row"><span>Print width <button class="qm" data-help="print" title="What is this for?">?</button></span>
-    <input id="printW" type="number" min="3" max="120" step="0.5" value="28"> cm <i id="printH" style="font-style:normal;color:var(--muted);font-size:12px"></i>
-    <small>How wide the artwork will print. The file is saved at exactly this size, with the empty space round it trimmed off. Sets the dot size and the checks below.</small></label>
+  <h2>Print checks <button class="qm" data-help="print" title="What is this for?">?</button></h2>
+  <small style="display:block;color:var(--muted);font-size:12px;margin-bottom:8px">Judged at the <b>Export size</b> set beside the Download button.</small>
   <div id="checks"></div>
 
   <div id="flat1">
@@ -161,6 +161,11 @@
   <label class="row" id="strengthRow" hidden><span>Dot strength <output id="dotStrV"></output></span><input id="dotStr" type="range" min="0" max="100" step="5" value="70">
     <small>How much of every colour prints, as dots. 100% prints the picture solid; lower lets more of the shirt show through.</small></label>
   <div id="flatDotRows"></div>
+  <h2>Finishing <button class="qm" data-help="finish" title="What are these?">?</button></h2>
+  <label style="display:block;margin:0 0 6px"><input type="checkbox" id="pure" checked> Pure black and pure white <button class="qm" data-help="pure" title="What does this do?">?</button></label>
+  <label style="display:block;margin:0 0 6px"><input type="checkbox" id="thicken"> Thicken lines too thin to print <button class="qm" data-help="thicken" title="What does this do?">?</button></label>
+  <label style="display:block;margin:0 0 6px"><input type="checkbox" id="outlineOn"> Add a white outline <button class="qm" data-help="outline" title="What does this do?">?</button></label>
+  <label class="row" id="outlineRow" hidden><span>Outline width <output id="outlineV"></output></span><input id="outlineMm" type="range" min="0.5" max="6" step="0.5" value="2"><small>How far the white reaches out from the art, in millimetres at the Export size.</small></label>
   </div>
 
   <div id="darkBox" hidden>
@@ -216,9 +221,13 @@
   </details>
  </div>
  <div class="save">
+  <div class="sizerow"><b>Export size <button class="qm" data-help="print" title="What is this for?">?</button></b>
+    <input id="printW" type="number" min="3" max="120" step="0.5" value="28" aria-label="Width in centimetres"> cm wide ×
+    <input id="printH" type="number" min="1" max="200" step="0.5" aria-label="Height in centimetres" disabled> cm tall</div>
+  <small id="sizeBand"></small>
   <div class="saverow"><button class="primary" id="download" disabled>Download clean PNG</button><button class="qm" data-help="save" title="What do I get?">?</button></div>
   <small id="saveInfo">Load artwork to start.</small>
-  <small id="saveNote" hidden>Saved at print size. Print it at 100%: don't resize it in the print software, or the dots and edges blur. For another size, change Print width and download again.</small>
+  <small id="saveNote" hidden>Saved at print size. Print it at 100%: don't resize it in the print software, or the dots and edges blur. For another size, change Export size and download again.</small>
  </div>
 </aside>
 <main>
@@ -240,7 +249,7 @@
   <div class="bd"><div id="helpText"></div><div id="helpEx"></div></div>
 </dialog>
 
-<script src="edge-clean.js?v=20"></script><!-- bump v when edge-clean.js changes, so browsers don't run a stale copy -->
+<script src="edge-clean.js?v=21"></script><!-- bump v when edge-clean.js changes, so browsers don't run a stale copy -->
 <script>
 "use strict";
 if (!window.EdgeClean) { // opened from inside a zip, or copied without its partner file
@@ -372,6 +381,7 @@ function placeRows() { // show this type's controls: the main ones up front, the
   const px = $("dotUnit").value === "px", on = kind !== "flat" || flatDots();
   $("darkAdv").hidden = !on; $("outlineNote").hidden = kind === "flat"; $("scopeRow").hidden = !flatDots(); $("strengthRow").hidden = !flatDots() || $("halftoneScope").value !== "whole";
   $("scopeInfo").textContent = SCOPE_INFO[$("halftoneScope").value];
+  $("outlineRow").hidden = !$("outlineOn").checked;
   for (const r in ROWS) {
     const el = document.querySelector(`[data-row=${r}]`), main = MAIN[kind].includes(r);
     el.hidden = !on || !ROWS[r].includes(kind) || (r === "lpi" && px) || (r === "dotpx" && !px);
@@ -388,6 +398,15 @@ const SCOPE_INFO = {
 $("halftoneScope").onchange = () => { placeRows(); schedule(); };
 $("dotStr").oninput = () => { $("dotStrV").textContent = $("dotStr").value + "%"; schedule(); };
 $("dotStrV").textContent = $("dotStr").value + "%";
+for (const id of ["pure", "thicken", "outlineOn"]) $(id).onchange = () => { placeRows(); schedule(); };
+$("outlineMm").oninput = () => { $("outlineV").textContent = $("outlineMm").value + " mm"; schedule(); };
+$("outlineV").textContent = $("outlineMm").value + " mm";
+$("printH").oninput = () => { // setting the height sets the width that goes with it
+  const h = +$("printH").value;
+  if (!saved || !(h > 0)) return;
+  $("printW").value = +(h * saved.w / saved.h).toFixed(1);
+  showValues(); schedule();
+};
 $("kindInfo").textContent = KIND_INFO.flat;
 
 function autoRemove() {
@@ -617,6 +636,8 @@ $("scale").addEventListener("change", () => (wantScale = +$("scale").value));
 function settings() {
   if (kind !== "flat") return darkSettings();
   return { ...flatOpts(flatNow(), +$("scale").value), minLinePx: MIN_LINE_MM / 25.4 * outPpi(),
+    pure: $("pure").checked, thicken: $("thicken").checked ? MIN_LINE_MM / 25.4 * outPpi() : 0,
+    outline: $("outlineOn").checked ? { px: +$("outlineMm").value / 25.4 * outPpi() } : null,
     halftone: flatDots() ? { dot: darkDot(), angle: +$("angle").value, shape: $("shape").value, scope: $("halftoneScope").value, strength: +$("dotStr").value / 100 } : null };
 }
 const matteOf = (m) => (m === "black" ? [0, 0, 0] : m === "white" ? [255, 255, 255] : m === "custom" ? hexRgb($("matteColour").value) : m);
@@ -635,7 +656,7 @@ function flatOpts(v, scale) {
 }
 // Print size turns dots-per-inch into output pixels, and feeds the checks.
 const printIn = () => Math.min(120, Math.max(3, +$("printW").value || 28)) / 2.54;
-// Print width is the width of the ART, not of the file: the empty space round it is trimmed off on
+// The export width (#printW) is the width of the ART, not of the file: the empty space round it is trimmed off on
 // download, and the PNG is stamped with its print size so nobody resizes it afterwards (shrinking a file
 // once the dots are made blurs them away). The art's width in source px is guessed here from the picture
 // going in, and run() corrects it from the result when the guess was out.
@@ -698,8 +719,12 @@ function renderChecks() {
     if (!thin.length) return add("ok", `No lines thinner than ${MIN_LINE_MM} mm.`);
     const d = add("warn", `${thin.length}${thin.length === 200 ? "+" : ""} line${thin.length === 1 ? "" : "s"} thinner than about ${MIN_LINE_MM} mm may not print.`);
     const b = document.createElement("button"); b.textContent = "Show"; d.firstChild.append(b);
+    if (kind === "flat" && !$("thicken").checked) {
+      const t = document.createElement("button"); t.textContent = "Thicken them"; t.style.marginLeft = "4px"; d.firstChild.append(t);
+      t.onclick = () => { $("thicken").checked = true; schedule(); };
+    }
     b.onclick = () => { // outline them all on the picture and zoom to the biggest
-      const k = result.width / source.width, p = new Path2D(), pad = 4;
+      const k = $("after").width / source.width, p = new Path2D(), pad = 4;
       for (const [x0, y0, x1, y1] of thin) p.rect(x0 / k - pad, y0 / k - pad, (x1 - x0) / k + 2 * pad, (y1 - y0) / k + 2 * pad);
       antsPath = p;
       const [x0, y0, x1, y1] = thin[0]; focusBox([x0 / k, y0 / k, x1 / k, y1 / k]);
@@ -756,22 +781,31 @@ function setBusy(b) {
 function syncSave() { // never save a result that's about to change, or before the gap check is applied
   $("download").disabled = busy || !result || !!review;
   if (review) $("saveInfo").textContent = "Apply the gap check before saving.";
-  else if (result) $("saveInfo").textContent = `${fileName}-clean.png · ${saved.cm[0]} × ${saved.cm[1]} cm · ${saved.w} × ${saved.h} px`;
+  else if (result) $("saveInfo").textContent = `${saveName()} · ${saved.w} × ${saved.h} px`;
   $("saveNote").hidden = !result || !!review;
-  $("printH").textContent = result ? `wide × ${saved.cm[1]} cm tall` : "";
+  $("printH").disabled = !result;
+  if (result && document.activeElement !== $("printH")) $("printH").value = saved.cm[1];
+  $("sizeBand").textContent = result ? sizeName() : "";
 }
-// What the download will be: the result trimmed to the art and exactly Print width wide. The dots were
+// The print width goes in the file name, so whoever prints it sees the size even if the print software
+// ignores the one stored in the file.
+const saveName = () => `${fileName}-clean-${+saved.cm[0]}cm.png`;
+function sizeName() { // which print size the job is, by the pricing's sizes
+  const b = EdgeClean.printSize(+saved.cm[0], +saved.cm[1]);
+  return b ? `An ${b.name} print (up to ${b.short} × ${b.long} cm, either way up).` : "Bigger than Oversize (38 × 48 cm): too big for one print.";
+}
+// What the download will be: the result trimmed to the art and exactly the export width wide. The dots were
 // sized from the guessed art width, which run() keeps within 1% of this, so they stay the size asked for.
-let saved = null;
+let saved = null, pad = 0; // pad: room process() added round the picture for an outline
 function show(out, inches) {
-  result = out.image; thin = out.thin || null;
+  result = out.image; thin = out.thin || null; pad = out.pad || 0;
   const [x0, y0, x1, y1] = out.box || [0, 0, result.width - 1, result.height - 1], w = x1 - x0 + 1, h = y1 - y0 + 1;
   const ppi = w / inches;
   saved = { x0, y0, w, h, ppi, cm: [w, h].map((px) => (px / ppi * 2.54).toFixed(1)) };
   renderChecks();
   const c = $("after");
-  c.width = result.width; c.height = result.height;
-  c.getContext("2d").putImageData(new ImageData(result.data, result.width, result.height), 0, 0);
+  c.width = result.width - 2 * pad; c.height = result.height - 2 * pad; // the same frame as Before
+  c.getContext("2d").putImageData(new ImageData(result.data, result.width, result.height), -pad, -pad);
   const auto = $("matte").value === "auto";
   $("matteInfo").textContent = auto ? (out.matte ? "Found " + rgbHex(out.matte) : "None found") : "";
   $("matteInfo").style.borderLeft = auto && out.matte ? "14px solid " + rgbHex(out.matte) : "";
@@ -897,7 +931,7 @@ $("download").onclick = () => {
   c.toBlob(async (blob) => {
     const a = document.createElement("a");
     a.href = URL.createObjectURL(new Blob([EdgeClean.withPrintSize(new Uint8Array(await blob.arrayBuffer()), s.ppi)], { type: "image/png" }));
-    a.download = fileName + "-clean.png";
+    a.download = saveName();
     a.click();
     setTimeout(() => URL.revokeObjectURL(a.href), 1000);
   }, "image/png");
@@ -925,7 +959,7 @@ const HELP = {
   lpi: { title: "Dots", zoom: 14, lo: 20, hi: 60, text: [
     "Fades and shadows can't print as see-through ink, so they become a pattern of solid dots. This sets how many dots fit in an inch of the print.",
     "<b>Coarse (25)</b> prints most reliably and holds on rough fabric, but the dots show up close. <b>Standard (35)</b> suits most jobs. <b>Fine (45)</b> looks smoother on big smooth fades. <b>Extra fine (55)</b> is smoothest but the dots may be too small to hold: test first.",
-    "The dot size follows the <b>Print width</b>, so the same setting gives the same dots at any size. The exact number is under Advanced.",
+    "The dot size follows the <b>Export size</b>, so the same setting gives the same dots at any size. The exact number is under Advanced.",
   ] },
   angle: { title: "Dot angle", zoom: 14, text: [
     "The direction the rows of dots run. It changes how the pattern looks, not how much ink prints.",
@@ -946,11 +980,33 @@ const HELP = {
     "Painted areas stay solid: no halftone dots, and none of the sliders change them. Painting stays when you switch between the On black types, so you can compare them. Undo stroke (" + UNDO_KEY + ") takes back the last stroke; Clear painting removes it all.",
     "Hold <b>Space</b> and drag to move around while a brush is on. Pick <b>Off</b> to go back to dragging normally.",
   ] },
-  print: { title: "Print width", text: [
-    "How wide the <b>artwork</b> will be printed on the garment, in centimetres, measured across the design itself. Empty space round the design doesn't count: it is trimmed off when you download. The height that goes with it shows next to the box.",
-    "The downloaded file is <b>saved at exactly this size</b>, so the print software opens it at the right size. <b>Don't resize it there.</b> The dots are made for this size, and shrinking the file afterwards blurs them into a pale patch. For another size, change this number and download again.",
-    "It does two things. It sets the <b>dot size</b>, so dots come out the same real size whether the print is a pocket logo or a full back. And it runs the <b>checks</b> under it: whether the file has enough pixels to look sharp at that size, whether the dots are a safe size, and whether any lines are too thin to print.",
-    "Common sizes: pocket or left chest about 10 cm, A4 about 20 cm, A3 about 28 cm, oversize back about 35 cm.",
+  print: { title: "Export size", text: [
+    "The size the artwork will be printed on the garment, in centimetres: <b>wide × tall</b>, measured across the design itself. Type either one and the other follows. Empty space round the design doesn't count: it is trimmed off when you download.",
+    "The downloaded file is <b>saved at exactly this size</b>, so the print software opens it at the right size. <b>Don't resize it there.</b> The dots are made for this size, and shrinking the file afterwards blurs them into a pale patch. For another size, change it here and download again.",
+    "It also sets the <b>dot size</b>, so dots come out the same real size whether the print is a pocket logo or a full back, and it runs the <b>Print checks</b> at the top: whether the file has enough pixels to look sharp at that size, whether the dots are a safe size, and whether any lines are too thin to print.",
+    "The line under it names the <b>print size</b> the job falls in, by the same sizes the prices use: A6 up to 10 × 15 cm, A4 up to 21 × 30 cm, A3 up to 29 × 42 cm, Oversize up to 38 × 48 cm. A design fits a size either way up.",
+  ] },
+  finish: { title: "Finishing", text: [
+    "Three last touches for art on a flat background. Each has its own <b>?</b>.",
+    "<b>Pure black and pure white</b> is on to start with. <b>Thicken lines too thin to print</b> and <b>Add a white outline</b> are off until you tick them.",
+  ] },
+  pure: { title: "Pure black and pure white", text: [
+    "Artwork saved as a JPG, or exported from Illustrator in CMYK, rarely holds a true black or a true white. Its black arrives as a very dark grey and its white as an off-white.",
+    "Ticked, anything that close to black prints as <b>pure black</b>, and anything that close to white as <b>pure white</b>. Other colours aren't touched.",
+    "It matters most with <b>Turn soft fades into halftone dots</b> ticked: a nearly-black area counts as a faded colour there and prints with pinholes in it. With this ticked it prints solid.",
+    "Untick it for a design that uses a dark charcoal next to black, or a cream next to white, on purpose.",
+  ] },
+  thicken: { title: "Thicken lines too thin to print", text: [
+    "Lines thinner than about 0.3 mm often don't hold on a DTF transfer. The <b>Print checks</b> count them, and <b>Show</b> outlines them on the picture.",
+    "Ticked, those lines are fattened in their own colour until the check passes them, which is about 0.5 mm. Only long, thin parts change: thick shapes, corners and small dots stay as they are.",
+    "Look at the result where thin lines sit close together, like hatching or small lettering: fattening them can close the gaps between them. If it does, untick it and print the design bigger instead.",
+    "It follows the <b>Export size</b>: the same line may be fine on a full back and too thin on a pocket print.",
+  ] },
+  outline: { title: "Add a white outline", text: [
+    "Puts a solid white border round the outside of the design, like the edge of a sticker. It helps a design stand off a dark or busy shirt.",
+    "<b>Outline width</b> is in millimetres at the Export size. The outline counts towards that size, so the design itself prints a little smaller.",
+    "Gaps inside the design are left alone, so the shirt still shows through them. With fades turned into dots, the outline fills in behind the dots at the edge.",
+    "If the design touches the edge of the file, the After picture cuts the outline off there. The downloaded file has all of it.",
   ] },
   artLevel: { title: "Art starts at", zoom: 3, lo: 12, hi: 100, text: [
     "When drawing the outline round the design, only pixels brighter than this count as art.",
@@ -973,7 +1029,7 @@ Object.assign(HELP, {
   start: { title: "How to use Edge Cleaner", text: [
     "Turns customer artwork into a print-ready PNG for DTF: background gone, clean edges, and no see-through pixels.",
     "<b>1. Load the artwork.</b> Drop a PNG or JPG on the box, or click it to choose a file. The tool picks the <b>Artwork type</b> for you: art on a plain black background goes to <i>On black: keep dark detail</i>, everything else to <i>Flat background</i>. Change it if it picked wrong.",
-    "<b>2. Set the Print width</b> to the size the artwork will be printed. The file is saved at that size, and the dots are made for it, so set it before you download. The checks under it warn about a file that's too small and lines too thin to print.",
+    "<b>2. Set the Export size</b>, beside the Download button, to the size the artwork will be printed. The file is saved at that size, and the dots are made for it, so set it before you download. The <b>Print checks</b> at the top warn about a file that's too small and lines too thin to print.",
     "<b>3. Check the result.</b> Before is on the left, After on the right. Use <b>Preview on</b> to see it on different shirt colours, and zoom in on the edges.",
     "<b>4. Fix what's wrong.</b> For a flat background, click the picture to erase leftovers or bring art back. For art on black, use Paint fixes. The settings under <b>Advanced</b> rarely need touching.",
     "<b>5. Download clean PNG.</b>",
@@ -1054,7 +1110,7 @@ Object.assign(HELP, {
   ] },
   dotUnit: { title: "Set dot size by", text: [
     "Chooses which of the two dot sliders is used: <b>Dots per inch</b> or <b>Dot size</b> in pixels. Only one shows at a time.",
-    "<b>Dots per inch at print size</b> (the usual choice) keeps the dots the same real size on the shirt whatever the Print width. Change the print width and the dots are re-sized to match.",
+    "<b>Dots per inch at print size</b> (the usual choice) keeps the dots the same real size on the shirt whatever the Export size. Change the export size and the dots are re-sized to match.",
     "<b>Pixels of the file</b> ties the dots to the file. The same file then prints bigger dots on a bigger print. Use it only to match a file that was screened somewhere else, such as in Photoshop.",
     "Each of those two sliders has its own ? with pictures.",
   ] },
@@ -1076,10 +1132,10 @@ Object.assign(HELP, {
     "Check on a dark colour and a light one before downloading. A pale ring only shows on dark; a dark ring only shows on light.",
   ] },
   save: { title: "Download clean PNG", text: [
-    "Saves the After picture as a PNG with a transparent background, trimmed to the artwork. The file is named after the original with <i>-clean</i> on the end, and the line under the button shows its size in centimetres and pixels.",
-    "The print size is stored in the file, so it opens at the <b>Print width</b> you set. Print it at 100%. Resizing it in the print software blurs the dots and the edges: change Print width here and download again instead. If your print software ignores the stored size, type in the centimetres shown under the button.",
+    "Saves the After picture as a PNG with a transparent background, trimmed to the artwork. The file is named after the original with <i>-clean</i> and the print width on the end, like <i>logo-clean-28cm.png</i>, and the line under the button shows its size in centimetres and pixels.",
+    "The print size is stored in the file, so it opens at the <b>Export size</b> you set. Print it at 100%. Resizing it in the print software blurs the dots and the edges: change Export size here and download again instead. If your print software ignores the stored size, type in the centimetres shown under the button.",
     "Every pixel in it is either solid or empty. There are no see-through pixels, which DTF can't print cleanly.",
-    "Before downloading, read the checks under <b>Print width</b> and look at the After picture on the shirt colour it will be printed on.",
+    "Before downloading, read the <b>Print checks</b> and look at the After picture on the shirt colour it will be printed on.",
     "While the gap check is open the button waits: press Apply first.",
   ] },
 });
@@ -1167,6 +1223,11 @@ Object.assign(PATTERNS, {
     if (r < 34) { const t = 0.5 * Math.max(0, 1 - Math.hypot(x - 88, y - 60) / 18); return [255 - 25 * t, 255 - 215 * t, 255 - 215 * t]; } // pink glow on the white inside
     if (r >= 40 && r < 68) { const t = 0.85 * (1 - (r - 40) / 28); return [255 - 25 * t, 255 - 215 * t, 255 - 215 * t]; }
   }),
+  ink: () => onWhite(200, 140, (x, y) => { // Illustrator's black (35, 31, 32) with a red glow fading out into the white
+    const r = Math.hypot(x - 100, y - 70);
+    if (r < 36) return [35, 31, 32];
+    if (r < 64) { const t = 0.85 * (1 - (r - 36) / 28); return [255 - 25 * t, 255 - 215 * t, 255 - 215 * t]; }
+  }),
   clicks: () => onWhite(160, 120, (x, y) => { // blue block with a white cloud inside it, and a grey shadow underneath
     if (Math.hypot((x - 85) / 46, (y - 100) / 7) < 1) return [150, 150, 150];
     if (Math.hypot(x - 78, y - 58) < 10 || Math.hypot(x - 92, y - 56) < 13) return null;
@@ -1192,6 +1253,13 @@ const DEMOS = {
         { cap: "Edges only", sub: "the glow outside prints as red dots", img: EdgeClean.process(cut.image, o).image },
         { cap: "Faded colours only", sub: "the pink inside is dots, black and white stay solid", img: EdgeClean.process(cut.image, { ...o, halftone: { ...o.halftone, scope: "soft" } }).image },
         { cap: "The whole picture", sub: "everything is dots, black and white too (70%)", img: EdgeClean.process(cut.image, { ...o, halftone: { ...o.halftone, scope: "whole", strength: 0.7 } }).image }]; } },
+  pure: { pat: "ink", bg: "#e2661e", note: "A disc in the nearly-black that Illustrator exports, with a red glow fading out round it, cut off white and shown on an orange shirt with fades turned into dots.",
+    tiles: (src) => { const cut = EdgeClean.removeOutside(src, 40), o = { ...flatOpts({ ...CUT, cutFrom: cut.ref }, 2), halftone: { dot: 6, angle: 22.5, shape: "round" } };
+      return [{ cap: "Box off", sub: "the black counts as a faded colour: pinholes", img: EdgeClean.process(cut.image, o).image }, { cap: "Box ticked", sub: "pure black, printed solid", img: EdgeClean.process(cut.image, { ...o, pure: true }).image }]; } },
+  thicken: { pat: "badge", bg: "#1e2a4a", note: "A small file on a navy shirt, with a 2 px line, a 1 px line and a row of small squares at the bottom right.",
+    tiles: (src) => { const cut = cutOut(src), o = flatOpts(CUT, 4); return [{ cap: "Box off", sub: "the thin lines may not print", img: EdgeClean.clean(cut, o).image }, { cap: "Box ticked", sub: "the lines are fattened, the rest is unchanged", img: EdgeClean.clean(cut, { ...o, thicken: 14 }).image }]; } },
+  outline: { pat: "badge", bg: "#1e2a4a", note: "The same small file on a navy shirt.",
+    tiles: (src) => { const cut = cutOut(src), o = flatOpts(CUT, 4); return [0, 4, 10].map((px, i) => ({ cap: ["Box off", "Thin outline", "Wide outline"][i], img: EdgeClean.process(cut, { ...o, outline: px ? { px } : null }).image })); } },
   paint: { pat: "design", bg: "#1e2a4a", note: "A bright ring with a black middle and a dim orange glow, done as <i>On black: black shirts</i> on a navy shirt. The black middle has gone see-through, so navy shows there.",
     tiles: paintTiles([["No painting", "", null], ["Paint art back", "over the middle: it now prints solid black", (x, y) => (Math.hypot(x - 160, y - 75) < 41 ? 1 : 0)], ["Paint away", "over the right-hand side", (x, y) => (x > 196 ? 2 : 0)]]) },
   brush: { pat: "design", bg: "#1e2a4a", note: "The same test picture with one stroke of <i>Paint away</i> across it.",
