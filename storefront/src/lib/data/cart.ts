@@ -3,8 +3,6 @@
 import { MEDUSA_BACKEND_URL, sdk } from "@lib/config"
 import medusaError from "@lib/util/medusa-error"
 import { leadRelayHeaders } from "@lib/util/lead-relay"
-import { restoreArchivedSideLayouts } from "@lib/util/restore-side-layouts"
-import type { CustomizerMetadata } from "@modules/customizer/lib/types"
 import {
   SCP_PRINT_PRICING_VERSION,
   type ScpPrintSizeId,
@@ -74,18 +72,6 @@ function assertLineItemsLookHealthy(cart: unknown, source: string) {
   }
 }
 
-/**
- * A line's design from the shopper's own cart with its full layouts (big
- * vector designs keep them in R2). Takes only the line id, so nothing outside
- * the cart's stored link is ever fetched.
- */
-export async function getCartLineCustomizerDesign(lineId: string): Promise<CustomizerMetadata | null> {
-  const cart = await retrieveCart()
-  const line = cart?.items?.find((i) => i.id === lineId)
-  const design = (line?.metadata as { customizerDesign?: CustomizerMetadata } | null | undefined)?.customizerDesign
-  return design && typeof design === "object" ? restoreArchivedSideLayouts(design) : null
-}
-
 export async function retrieveCart() {
   const cartId = await getCartId()
   cartDebug("retrieveCart:start", { cartId: cartId ?? null })
@@ -153,6 +139,11 @@ export async function retrieveCart() {
   }
 
   return null
+}
+
+/** The cart id, making the cart if there's none: the Studio posts big designs straight to the backend. */
+export async function getOrSetCartId(countryCode: string): Promise<string> {
+  return (await getOrSetCart(countryCode)).id
 }
 
 export async function getOrSetCart(countryCode: string) {

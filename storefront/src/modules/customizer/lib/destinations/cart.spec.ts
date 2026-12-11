@@ -1,14 +1,15 @@
 jest.mock("@lib/data/cart", () => ({
   addScpLineItemToCartSafe: jest.fn(async () => ({ ok: true })),
   addScpLineItemsBatchSafe: jest.fn(async () => ({ ok: true })),
+  getOrSetCartId: jest.fn(async () => "cart_1"),
   deleteLineItem: jest.fn(async (id: string) => {
     if (id === "bad") throw new Error("nope")
   }),
 }))
 
-import { addScpLineItemsBatchSafe, addScpLineItemToCartSafe } from "@lib/data/cart"
+import { addScpLineItemsBatchSafe, addScpLineItemToCartSafe, getOrSetCartId } from "@lib/data/cart"
 
-import { addCartBatch, buildCartBatchItems, removeReplacedLines, shareSideLayouts } from "./cart"
+import { addCartBatch, buildCartBatchItems, DIRECT_LAYOUTS_CHARS, loadCartLineDesign, removeReplacedLines, shareSideLayouts } from "./cart"
 
 const IMG = `data:image/png;base64,${"A".repeat(400)}`
 
@@ -114,5 +115,58 @@ describe("removeReplacedLines", () => {
     expect(await removeReplacedLines({ editGroupId: "g", editGroupLineIds: ["a", "b"], siblingLineIds: ["c"], editLineItemId: "d" })).toEqual({ attempted: 2, failed: [] })
     expect(await removeReplacedLines({ editGroupLineIds: [], siblingLineIds: ["c", "bad"], editLineItemId: "d" })).toEqual({ attempted: 2, failed: ["bad"] })
     expect(await removeReplacedLines({ editGroupLineIds: [], siblingLineIds: [], editLineItemId: "d" })).toEqual({ attempted: 1, failed: [] })
+  })
+})
+
+describe("big designs go to the backend direct", () => {
+  const big = [{ side: "front", objects: [{ type: "Path", path: "M".repeat(DIRECT_LAYOUTS_CHARS) }] }]
+  const light = [{ side: "front", objects: [{ type: "Path" }] }]
+  const item = (variantId: string, sideLayouts: unknown[]): any => ({
+    variantId, quantity: 1, printSizeId: "up_to_a4", metadata: { customizerDesign: { type: "fabric_customizer", sideLayouts } },
+  })
+  const fetchMock = jest.fn()
+  beforeEach(() => {
+    jest.clearAllMocks()
+    process.env.NEXT_PUBLIC_MEDUSA_BACKEND_URL = "https://api.x/"
+    process.env.NEXT_PUBLIC_MEDUSA_PUBLISHABLE_KEY = "pk_1"
+    global.fetch = fetchMock as any
+  })
+
+  it("posts the layouts once for every size and sends only the light copy through the storefront", async () => {
+    fetchMock.mockResolvedValueOnce({ ok: true, json: async () => ({ side_layouts: light, side_layouts_archived_url: "https://pub-a.r2.dev/l.json" }) })
+    await addCartBatch([item("var_M", big), item("var_L", big)], "au")
+
+    expect(getOrSetCartId).toHaveBeenCalledTimes(1)
+    expect(fetchMock).toHaveBeenCalledTimes(1)
+    const [url, init] = fetchMock.mock.calls[0]
+    expect(url).toBe("https://api.x/store/carts/cart_1/design-layouts")
+    expect(init.headers).toMatchObject({ "x-publishable-api-key": "pk_1" })
+    expect(JSON.parse(init.body).side_layouts).toEqual(big)
+
+    const sent = (addScpLineItemsBatchSafe as jest.Mock).mock.calls[0][0]
+    expect(sent.sharedSideLayouts).toEqual(light)
+    for (const it of sent.items) {
+      expect(it.metadata.customizerDesign).toMatchObject({ sideLayouts_archived_url: "https://pub-a.r2.dev/l.json", sideLayouts_light: true })
+    }
+  })
+
+  it("leaves small designs alone", async () => {
+    await addCartBatch([item("var_M", light)], "au")
+    expect(fetchMock).not.toHaveBeenCalled()
+    expect((addScpLineItemToCartSafe as jest.Mock).mock.calls[0][0].metadata.customizerDesign.sideLayouts).toEqual(light)
+  })
+
+  it("stops the add with the backend's message when the layouts can't be stored", async () => {
+    fetchMock.mockResolvedValueOnce({ ok: false, json: async () => ({ message: "Couldn't store this design right now. Please try again." }) })
+    await expect(addCartBatch([item("var_M", big)], "au")).rejects.toThrow("Couldn't store this design right now")
+    expect(addScpLineItemToCartSafe).not.toHaveBeenCalled()
+  })
+
+  it("loads a cart line's full design for editing, or null", async () => {
+    fetchMock.mockResolvedValueOnce({ ok: true, json: async () => ({ customizer_design: { sideLayouts: big } }) })
+    expect(await loadCartLineDesign("cart_1", "cali_1")).toEqual({ sideLayouts: big })
+    expect(fetchMock.mock.calls[0][0]).toBe("https://api.x/store/carts/cart_1/design-layouts?line_id=cali_1")
+    fetchMock.mockResolvedValueOnce({ ok: false, json: async () => ({}) })
+    expect(await loadCartLineDesign("cart_1", "cali_1")).toBeNull()
   })
 })

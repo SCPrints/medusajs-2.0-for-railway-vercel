@@ -157,6 +157,19 @@ export default defineMiddlewares({
       bodyParser: { sizeLimit: CUSTOMIZER_BODY_LIMIT },
     },
     {
+      // Studio "Save changes" on a cart line sends the whole design. Without a limit here
+      // Medusa's 100kb default refused every design over ~100 KB with a 413 (found 11 Dec 2026).
+      matcher: "/store/carts/:id/scp-update-design",
+      methods: ["POST"],
+      bodyParser: { sizeLimit: CUSTOMIZER_BODY_LIMIT },
+    },
+    {
+      // A big Studio design's layouts, straight from the browser (api/store/carts/[id]/design-layouts).
+      matcher: "/store/carts/:id/design-layouts",
+      methods: ["POST"],
+      bodyParser: { sizeLimit: CUSTOMIZER_BODY_LIMIT },
+    },
+    {
       // Checkout PO document (PDF / image, ≤10MB decoded; lib/po-document.ts).
       matcher: "/store/carts/:id/po-document",
       methods: ["POST"],

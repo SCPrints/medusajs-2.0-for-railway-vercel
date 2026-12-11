@@ -1,6 +1,6 @@
 "use client"
 
-import { addToCartSafe, deleteLineItem, getCartLineCustomizerDesign, getScpCartAggregate, retrieveCart, updateScpDesignInCart } from "@lib/data/cart"
+import { addToCartSafe, deleteLineItem, getScpCartAggregate, retrieveCart, updateScpDesignInCart } from "@lib/data/cart"
 import { createMyDesign, getMyDesign, updateMyDesign } from "@lib/data/designs"
 import { createArtwork, listMyArtwork } from "@lib/data/artwork"
 import { getOrderLineCustomizerMetadata } from "@lib/data/orders"
@@ -58,6 +58,8 @@ import { sanitizeCustomizerDesignForCart } from "@modules/customizer/lib/sanitiz
 import {
   addCartBatch,
   buildCartBatchItems,
+  loadCartLineDesign,
+  offloadBigLayouts,
   removeReplacedLines,
 } from "@modules/customizer/lib/destinations/cart"
 import {
@@ -2133,7 +2135,7 @@ export default function CustomizerTemplate({
         const meta = (line.metadata ?? {}) as { customizerDesign?: CustomizerMetadata }
         // Big vector designs keep their full layouts in R2: fetch them back to edit.
         const design = meta.customizerDesign?.sideLayouts_archived_url
-          ? (await getCartLineCustomizerDesign(line.id)) ?? meta.customizerDesign
+          ? (await loadCartLineDesign(cart.id, line.id)) ?? meta.customizerDesign
           : meta.customizerDesign
         if (cancelled) return
         if (design && Array.isArray(design.sizes) && design.sizes.length > 0) {
@@ -2254,7 +2256,7 @@ export default function CustomizerTemplate({
         }
         // Big vector designs keep their full layouts in R2: fetch them back to edit.
         const design = firstMeta.customizerDesign?.sideLayouts_archived_url
-          ? (await getCartLineCustomizerDesign(siblings[0].id)) ?? firstMeta.customizerDesign
+          ? (await loadCartLineDesign(cart.id, siblings[0].id)) ?? firstMeta.customizerDesign
           : firstMeta.customizerDesign
         if (cancelled) return
         if (design && Array.isArray(design.sizes) && design.sizes.length > 0) {
@@ -5405,9 +5407,13 @@ export default function CustomizerTemplate({
         // and rebuilds the pricing.server block per line.
         const sharedDesignMetadata: Omit<CustomizerMetadata, "variantId"> =
           metadataBase
-        const sanitizedDesign = sanitizeCustomizerDesignForCart(
-          sharedDesignMetadata as CustomizerMetadata,
-          dataUrlToHostedUrlForEdit
+        // A big vector design goes to the backend direct (over Vercel's limit).
+        const sanitizedDesign = await offloadBigLayouts(
+          sanitizeCustomizerDesignForCart(
+            sharedDesignMetadata as CustomizerMetadata,
+            dataUrlToHostedUrlForEdit
+          ),
+          countryCode
         )
         const updateResult = await updateScpDesignInCart({
           lineIds: editGroupLineIds,

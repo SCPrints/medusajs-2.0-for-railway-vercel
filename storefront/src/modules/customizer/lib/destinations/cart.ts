@@ -4,7 +4,7 @@
  * turns it into cart lines, sends them, and swaps out the lines being edited.
  * Quote / POS / proof keep their own branches in templates/index.tsx for now.
  */
-import { addScpLineItemsBatchSafe, addScpLineItemToCartSafe, deleteLineItem } from "@lib/data/cart"
+import { addScpLineItemsBatchSafe, addScpLineItemToCartSafe, deleteLineItem, getOrSetCartId } from "@lib/data/cart"
 
 import { sanitizeCustomizerDesignForCart } from "../sanitize-cart-metadata"
 import type { ScpPrintSizeId } from "../scp-dtf-print-pricing"
@@ -80,6 +80,7 @@ export function buildCartBatchItems(input: {
  */
 export async function addCartBatch(items: CartBatchItem[], countryCode: string): Promise<void> {
   if (items.length === 0) return
+  items = await offloadItemsLayouts(items, countryCode)
   if (items.length === 1) {
     const [only] = items
     const result = await addScpLineItemToCartSafe({ ...only, countryCode })
@@ -88,6 +89,63 @@ export async function addCartBatch(items: CartBatchItem[], countryCode: string):
   }
   const result = await addScpLineItemsBatchSafe({ countryCode, ...shareSideLayouts(items) })
   if (!result.ok) throw new Error(result.error)
+}
+
+/** Layouts over this go to the backend direct: Vercel takes 4.5 MB a request, the batch carries more than the layouts. */
+export const DIRECT_LAYOUTS_CHARS = 1_000_000
+
+const backendUrl = () => (process.env.NEXT_PUBLIC_MEDUSA_BACKEND_URL ?? "").trim().replace(/\/+$/, "")
+const keyHeader = (): Record<string, string> => {
+  const key = process.env.NEXT_PUBLIC_MEDUSA_PUBLISHABLE_KEY?.trim()
+  return key ? { "x-publishable-api-key": key } : {}
+}
+
+/**
+ * A design whose layouts are too big to pass through Vercel: post them
+ * straight to the backend, which stores them in R2 and hands back the light
+ * copy the cart line carries (it prices the same). Small designs come back as is.
+ */
+export async function offloadBigLayouts<T extends { sideLayouts?: unknown }>(design: T, countryCode: string): Promise<T> {
+  const layouts = design.sideLayouts
+  if (!Array.isArray(layouts) || JSON.stringify(layouts).length <= DIRECT_LAYOUTS_CHARS) return design
+  const cartId = await getOrSetCartId(countryCode)
+  const res = await fetch(`${backendUrl()}/store/carts/${cartId}/design-layouts`, {
+    method: "POST",
+    headers: { "content-type": "application/json", ...keyHeader() },
+    body: JSON.stringify({ side_layouts: layouts }),
+  })
+  const body = (await res.json().catch(() => ({}))) as { side_layouts?: unknown[]; side_layouts_archived_url?: string; message?: string }
+  if (!res.ok || !Array.isArray(body.side_layouts) || !body.side_layouts_archived_url) {
+    throw new Error(body.message || "Couldn't save this design. Please try again.")
+  }
+  return { ...design, sideLayouts: body.side_layouts, sideLayouts_archived_url: body.side_layouts_archived_url, sideLayouts_light: true }
+}
+
+/** Every size line of one design has the same layouts: offload them once, in order (the first call may make the cart). */
+async function offloadItemsLayouts(items: CartBatchItem[], countryCode: string): Promise<CartBatchItem[]> {
+  const done = new Map<string, Record<string, unknown>>()
+  const out: CartBatchItem[] = []
+  for (const it of items) {
+    const design = it.metadata.customizerDesign as Record<string, unknown> | undefined
+    const key = JSON.stringify(design?.sideLayouts ?? null)
+    if (!design || key.length <= DIRECT_LAYOUTS_CHARS) {
+      out.push(it)
+      continue
+    }
+    if (!done.has(key)) done.set(key, await offloadBigLayouts({ sideLayouts: design.sideLayouts }, countryCode))
+    out.push({ ...it, metadata: { ...it.metadata, customizerDesign: { ...design, ...done.get(key) } } })
+  }
+  return out
+}
+
+/** Edit-from-cart: the line's design with its full layouts, straight from the backend (it can be over Vercel's limit). */
+export async function loadCartLineDesign(cartId: string, lineId: string): Promise<CustomizerMetadata | null> {
+  const res = await fetch(
+    `${backendUrl()}/store/carts/${cartId}/design-layouts?line_id=${encodeURIComponent(lineId)}`,
+    { headers: keyHeader() }
+  ).catch(() => null)
+  if (!res?.ok) return null
+  return ((await res.json().catch(() => null)) as { customizer_design?: CustomizerMetadata } | null)?.customizer_design ?? null
 }
 
 /**

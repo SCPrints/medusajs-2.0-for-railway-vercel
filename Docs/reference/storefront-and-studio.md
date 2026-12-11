@@ -160,6 +160,16 @@ pdpStep  done flag       Step
 2. Customer picks a print size → `setScpPrintSizeBySide` records it for the current side and `setScpPrintSizeChosen(true)` marks the choice as made.
 3. "Add to cart" → `buildCustomizerMetadataBase()` serialises all sides from `sideLayoutsRef` + the per-side print size + `activeSide` into a `CustomizerMetadata` v2 object, which is stored on the cart line's `metadata`.
 
+### Big designs: layouts kept in R2 (Dec 2026)
+
+Vector designs carry big `sideLayouts` (real cart lines reach 3.9 MB, order lines 5.6 MB). Any over 256 KB go to R2 (`backend/src/lib/side-layouts-archive.ts`). The cart line keeps a **light copy** (every object with its box, `src` and `text`, no vector paths), flagged `sideLayouts_light: true` with `sideLayouts_archived_url`. It prices exactly the same, because cart lines are re-priced on every change.
+- **Writing:** every cart write route archives after pricing: `scp-line-items`, batch, `scp-update-design`. The multi-size batch sends the layouts once (`shared_side_layouts`).
+- **Restoring:** `restoreSideLayouts` fetches only our own bucket (https, `*.r2.dev` or the `MINIO_PUBLIC_URL` host), since shoppers write line metadata.
+- **Over Vercel's 4.5 MB limit:** the Studio posts layouts over 1 MB straight from the browser to `POST /store/carts/:id/design-layouts` and sends only the light copy through Vercel (`offloadBigLayouts` in `modules/customizer/lib/destinations/cart.ts`, on add and on Save changes). Edit-from-cart loads the full design back from `GET …/design-layouts?line_id=`. R2 sends no CORS headers, so the browser can't read the archive itself.
+- **Body limits:** `scp-update-design` needs its own limit in `middlewares.ts`. Without it, Medusa's 100 KB default refused every Save changes over ~100 KB with a 413 (fixed 11 Dec 2026).
+
+Portal check: `scripts/portal-e2e/t23-studio-big-designs.mjs`.
+
 ## Seasonal themes (Halloween, Christmas)
 
 Date-driven site looks with a "<Theme> look" switch in the footer. One theme runs at a time, picked before first paint by an inline head script: `?theme=<name>` > the visitor's saved choice for this season > the Sydney-time date window > classic. Products, Studio and checkout stay classic (`.theme-neutral`), so garment colours never shift.
