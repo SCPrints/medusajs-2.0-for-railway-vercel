@@ -220,11 +220,20 @@ export async function readImageSize(
   )
 }
 
-/** Bound on stamped size entries per product (thumbnail first, then gallery order). */
+/** Bound on stamped size entries per product. */
 export const SIZES_STAMP_CAP = 60
 
 /**
- * Next `sizes` map for a product: live URLs only, in product order, capped.
+ * The URLs that get a size slot: all of them up to the cap, else the first
+ * (the thumbnail) plus the NEWEST. A picture appended to a full gallery (the
+ * 1024px Comfort Colors 1566 photo, Dec 2026, was number 81) must still be
+ * measured, or the Merchant feed never learns it is big enough to lead.
+ */
+export const sizedUrls = <T>(urls: ReadonlyArray<T>): T[] =>
+  urls.length <= SIZES_STAMP_CAP ? [...urls] : [urls[0], ...urls.slice(-(SIZES_STAMP_CAP - 1))]
+
+/**
+ * Next `sizes` map for a product: live URLs only, capped by {@link sizedUrls}.
  * Known sizes are reused (an image URL's pixels don't change), so only URLs
  * missing from `prev` need measuring — `measured` supplies those.
  */
@@ -235,8 +244,7 @@ export function buildImageSizes(
 ): ImageSizes {
   const old = isSizes(prev) ? prev : {}
   const out: ImageSizes = {}
-  for (const url of liveUrls) {
-    if (Object.keys(out).length >= SIZES_STAMP_CAP) break
+  for (const url of sizedUrls(liveUrls)) {
     const size = old[url] ?? measured.get(url)
     if (size) out[url] = size
   }

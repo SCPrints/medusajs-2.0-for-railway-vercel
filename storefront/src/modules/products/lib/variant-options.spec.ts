@@ -526,3 +526,19 @@ describe("generic back drawing when a top has no back photo (Legend Life, 2026-1
     expect(getGarmentImageUrlForPrintSide(p, v, "back", null)).toBe(ll("ST2000-BLO_back"))
   })
 })
+
+describe("brand photos named by colour CODE stay out of every colour's gallery (Comfort Colors, 2026-12-12)", () => {
+  // Added only so Google Merchant Center gets a >=500px main picture; the
+  // product page must keep showing the colour-named photos for each colour.
+  const cc = (file: string) => `https://cdn11.bigcommerce.com/s-25plmff032/products/6366/images/107853361/${file}`
+  const colours = ["Black", "Blue Jean", "Blue Spruce", "Butter", "Chalky Mint", "Crimson", "Denim", "Espresso", "Grey", "Hydrangea", "Ivory", "Neon Violet", "Orchid", "Peachy", "Pepper", "Seafoam", "True Navy", "White"]
+
+  it.each(["1466-34P-alt1__78571.1797029524.1280.1280.jpg", "1566-19P-alt1__06273.1797031875.1280.1280.jpg", "3023CL-34P-alt1__20918.1797032712.1280.1280.jpg"])(
+    "%s matches no colour name",
+    (file) => {
+      for (const colour of colours) {
+        expect(urlMatchesColorAmongSiblings(cc(file), colour, colours)).toBe(false)
+      }
+    }
+  )
+})

@@ -31,7 +31,7 @@ import {
   sameImageSizes,
   shouldStamp,
   type ImageAuditStatus,
-  SIZES_STAMP_CAP,
+  sizedUrls,
   type ImageSize,
 } from "./check"
 
@@ -228,7 +228,7 @@ export async function runImageAudit(
     for (const p of page) {
       const known = p.metadata?.image_audit?.sizes ?? {}
       const live = productImageUrls(p).filter((u) => statusByUrl.get(u)?.ok)
-      for (const url of live.slice(0, SIZES_STAMP_CAP)) {
+      for (const url of sizedUrls(live)) {
         if (!known[url]) toMeasure.add(url)
       }
     }

@@ -181,11 +181,13 @@ describe("buildImageSizes / sameImageSizes", () => {
     expect(next).toEqual({ a: [800, 800], b: [300, 400] })
   })
 
-  it("caps entries in product order", () => {
+  it("caps entries at the thumbnail plus the newest pictures", () => {
     const urls = Array.from({ length: SIZES_STAMP_CAP + 5 }, (_, i) => `u${i}`)
     const next = buildImageSizes(urls, {}, new Map(urls.map((u) => [u, [1, 1]])))
     expect(Object.keys(next)).toHaveLength(SIZES_STAMP_CAP)
-    expect(next.u0).toEqual([1, 1])
+    expect(next.u0).toEqual([1, 1]) // thumbnail
+    expect(next[`u${SIZES_STAMP_CAP + 4}`]).toEqual([1, 1]) // last appended
+    expect(next.u1).toBeUndefined() // oldest gallery picture gives way
   })
 
   it("compares maps order-insensitively and tolerates bad prev", () => {
