@@ -3503,8 +3503,19 @@ export default function CustomizerTemplate({
     canvas.on("object:rotating", (event: any) => {
       clampObjectToBounds(event.target)
     })
-    // Typing straight onto the canvas grows the text too: same size cap.
-    canvas.on("text:changed", (event: any) => canvas.fire("object:scaling", { target: event.target }))
+    // Typing straight onto the canvas grows the text too: same size cap. Save the
+    // side as well: the price reads the saved layout, so without it the price kept
+    // the text's old size until the text was clicked away (28 Nov: $24.25 shown,
+    // $33.75 saved and charged).
+    canvas.on("text:changed", (event: any) => {
+      canvas.fire("object:scaling", { target: event.target })
+      syncHandlers()
+      // Keep the Edit text box in step, or typing there next overwrites the canvas text.
+      const t = event.target
+      setSelectedTextSnapshot((prev) =>
+        prev && prev.id === getObjectId(t) ? { ...prev, text: String(t?.text ?? "") } : prev
+      )
+    })
     canvas.on("object:modified", syncHandlers)
     canvas.on("object:added", syncHandlers)
     canvas.on("object:removed", syncHandlers)

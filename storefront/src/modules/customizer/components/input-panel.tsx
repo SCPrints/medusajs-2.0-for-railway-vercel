@@ -133,7 +133,11 @@ function InputPanel({
       setFontFamily(selectedText.fontFamily || "Inter")
       setColor(selectedText.color || "#111827")
       lastSyncedTextId.current = selectedText.id
-    } else if (!selectedText) {
+    } else if (selectedText) {
+      // Same layer, text typed straight onto the garment: show it, or the next
+      // keystroke here would overwrite it. Typing here sets both to the same value.
+      setText(selectedText.text)
+    } else {
       lastSyncedTextId.current = null
       // Returning to "add" mode (deselected): clear the field so the next add
       // starts blank instead of re-using the just-edited text (which would add

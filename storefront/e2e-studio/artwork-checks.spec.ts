@@ -55,6 +55,40 @@ test("new text fits inside the print area", async ({ page }) => {
   await expect.poll(async () => (await studioObjects(page))[0].scene.width).toBeLessThanOrEqual(width * 0.68)
 })
 
+// Bug 28 Nov 2026: text typed straight onto the garment changed the print, but the Studio
+// kept the old size (and so the old price) until the text was clicked away ($24.25 shown,
+// $33.75 saved and charged). The print size box and the price read the same saved layout.
+test("the print size and price follow text typed straight onto the garment", async ({ page }) => {
+  // Under 1024 px the price bar shows; a mouse can double-click into the text.
+  await page.setViewportSize({ width: 916, height: 1000 })
+  await openStudio(page)
+  await openArtworkStep(page)
+  await page.getByPlaceholder("Your text").fill("A")
+  await page.getByRole("button", { name: "Add text to design" }).click()
+  await expect.poll(async () => (await studioObjects(page)).length).toBe(1)
+  const width = page.getByLabel("Print width in cm")
+  const price = page.getByTestId("studio-phone-bar").locator("p").first()
+  await expect(width).toBeVisible()
+  await expect(price).toContainText(/\$\d+\.\d\d each/)
+  const before = await width.inputValue()
+
+  const [text] = await studioObjects(page)
+  await page.mouse.dblclick(text.viewport.x + text.viewport.width / 2, text.viewport.y + text.viewport.height / 2)
+  await page.keyboard.press("End")
+  await page.keyboard.type(" PORTAL TEST LONG LINE")
+  await expect.poll(async () => (await studioObjects(page))[0].scene.width).toBeGreaterThan(text.scene.width * 2)
+  await page.waitForTimeout(500)
+  const typing = { width: await width.inputValue(), price: await price.innerText() }
+  // The Edit text box shows what was typed on the garment.
+  await expect(page.getByRole("textbox", { name: "Text to edit" })).toHaveValue("A PORTAL TEST LONG LINE")
+
+  await page.keyboard.press("Escape")
+  await page.waitForTimeout(500)
+  const after = { width: await width.inputValue(), price: await price.innerText() }
+  expect(after.width, "the long line must measure differently, or this check proves nothing").not.toBe(before)
+  expect(typing).toEqual(after)
+})
+
 test("text tool adds text that prints", async ({ page, context }) => {
   await openStudio(page)
   await openArtworkStep(page)
