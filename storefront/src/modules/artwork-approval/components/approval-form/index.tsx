@@ -8,6 +8,7 @@ import {
 } from "@lib/data/artwork-approval"
 import PinBoard from "@modules/artwork-approval/components/pin-board"
 import type { ProofPin } from "@modules/artwork-approval/lib/pins"
+import { ownDomainFileUrl, ownDomainImageUrl } from "@lib/util/catalog-image-url"
 
 type Props = {
   orderId: string
@@ -103,7 +104,7 @@ const ApprovalForm = ({ orderId, sig, initial }: Props) => {
                 className="group relative block w-full cursor-zoom-in overflow-hidden rounded-lg border border-ink/8"
               >
                 <img
-                  src={img.url}
+                  src={ownDomainImageUrl(img.url, 1080)}
                   alt={img.side_label ?? img.side}
                   className="w-full transition-transform duration-200 group-hover:scale-[1.02]"
                 />
@@ -140,7 +141,7 @@ const ApprovalForm = ({ orderId, sig, initial }: Props) => {
             className="group relative block w-full cursor-zoom-in overflow-hidden rounded-md border border-ink/8"
           >
             <img
-              src={initial.latest_photo_url}
+              src={ownDomainImageUrl(initial.latest_photo_url, 1080)}
               alt="Proof preview"
               className="w-full transition-transform duration-200 group-hover:scale-[1.02]"
             />
@@ -296,7 +297,7 @@ const ApprovalForm = ({ orderId, sig, initial }: Props) => {
           </button>
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img
-            src={zoomSrc}
+            src={ownDomainFileUrl(zoomSrc)}
             alt="Enlarged artwork preview"
             onClick={(e) => e.stopPropagation()}
             className="max-h-[92vh] max-w-[96vw] w-auto rounded-lg object-contain shadow-2xl"

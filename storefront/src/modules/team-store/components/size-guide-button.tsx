@@ -3,6 +3,7 @@
 import Modal from "@modules/common/components/modal"
 import type { SizeGuideMetadata } from "@modules/products/components/size-guide"
 import { useState } from "react"
+import { ownDomainImageUrl } from "@lib/util/catalog-image-url"
 
 /**
  * A store item's measurements in a popup. The card is too narrow to read a
@@ -58,7 +59,7 @@ export default function SizeGuideButton({ guide, title }: { guide: SizeGuideMeta
             {images.map((url) => (
               // A supplier's chart picture is the whole guide, so it gets the full width; a measuring diagram sits beside the tips.
               // eslint-disable-next-line @next/next/no-img-element
-              <img key={url} src={url} alt={`${title} size chart`} className={guide.table ? "w-44 shrink-0 tablet:w-52" : "w-full"} />
+              <img key={url} src={ownDomainImageUrl(url, 1080)} alt={`${title} size chart`} className={guide.table ? "w-44 shrink-0 tablet:w-52" : "w-full"} />
             ))}
             {tips.length ? (
               <ul className="list-disc space-y-2 pl-5 text-sm tablet:text-base">

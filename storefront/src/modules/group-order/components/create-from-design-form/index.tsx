@@ -4,6 +4,7 @@ import { useState, useTransition } from "react"
 import { useRouter } from "next/navigation"
 
 import { createGroupOrder } from "@lib/data/group-order"
+import { ownDomainImageUrl } from "@lib/util/catalog-image-url"
 
 type Props = {
   countryCode: string
@@ -129,7 +130,7 @@ const CreateFromDesignForm = ({
       <aside className="rounded-xl border border-ui-border-base bg-white p-4">
         {design.thumbnail_url ? (
           <img
-            src={design.thumbnail_url}
+            src={ownDomainImageUrl(design.thumbnail_url, 640)}
             alt={design.name}
             className="block w-full rounded-md"
           />

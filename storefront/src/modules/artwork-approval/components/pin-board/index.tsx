@@ -3,6 +3,7 @@
 import { useRef } from "react"
 
 import { MAX_PIN_NOTE, MAX_PROOF_PINS, type ProofPin } from "../../lib/pins"
+import { ownDomainImageUrl } from "@lib/util/catalog-image-url"
 
 type Props = {
   images: { url: string; label: string }[]
@@ -45,7 +46,7 @@ const PinBoard = ({ images, pins, onChange }: Props) => {
             className="relative cursor-crosshair overflow-hidden rounded-lg border border-ink/8"
           >
             {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src={img.url} alt={img.label} draggable={false} className="block w-full select-none" />
+            <img src={ownDomainImageUrl(img.url, 1080)} alt={img.label} draggable={false} className="block w-full select-none" />
             {pins.map((p, n) =>
               p.image_index === i ? (
                 <span

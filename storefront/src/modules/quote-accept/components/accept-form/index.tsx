@@ -5,6 +5,7 @@ import { useState, useTransition } from "react"
 import { acceptQuote, type QuoteForAccept } from "@lib/data/quote-accept"
 import DecorationList from "@modules/quote-accept/components/decoration-list"
 import JobBreakdown from "@modules/quote-accept/components/job-breakdown"
+import { ownDomainImageUrl } from "@lib/util/catalog-image-url"
 
 type Props = {
   id: string
@@ -176,7 +177,7 @@ const AcceptForm = ({ id, sig, quote }: Props) => {
             <figure key={`${img.url}-${i}`} className="m-0">
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img
-                src={img.url}
+                src={ownDomainImageUrl(img.url, 1080)}
                 alt={img.side_label ?? img.side}
                 className="w-full max-h-[480px] rounded-xl border border-ink/8 bg-white object-contain"
               />

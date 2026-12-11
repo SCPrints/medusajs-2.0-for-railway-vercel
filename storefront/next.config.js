@@ -33,6 +33,8 @@ const catalogImagesUnoptimized =
 /**
  * @type {import('next').NextConfig}
  */
+const storageHost = require("./src/lib/data/storage-host.json")
+
 const nextConfig = {
   reactStrictMode: true,
   devIndicators: false,
@@ -87,6 +89,32 @@ const nextConfig = {
     serverActions: {
       bodySizeLimit: "10mb",
     },
+  },
+  // Customer files (mockups, proofs, uploads, documents) through our own domain:
+  // some networks (Defence, Dec 2026) block the bucket's shared r2.dev host.
+  // ownDomainFileUrl() points links here. Keys are unique per upload, so a day's
+  // CDN cache is safe; the project predates Vercel caching external rewrites.
+  async rewrites() {
+    return [{ source: `${storageHost.ourPath}/:path*`, destination: `${storageHost.publicUrl}/:path*` }]
+  },
+  async headers() {
+    return [
+      {
+        source: `${storageHost.ourPath}/:path*`,
+        headers: [
+          { key: "x-vercel-enable-rewrite-caching", value: "1" },
+          { key: "CDN-Cache-Control", value: "max-age=86400" },
+          { key: "X-Content-Type-Options", value: "nosniff" },
+          // Customer files (POs, mockups) stay out of search results under our name.
+          { key: "X-Robots-Tag", value: "noindex, nofollow" },
+        ],
+      },
+      {
+        // A customer's SVG opened on our domain must never run script here.
+        source: `${storageHost.ourPath}/:path(.*\\.[sS][vV][gG])`,
+        headers: [{ key: "Content-Security-Policy", value: "default-src 'none'; img-src data:; style-src 'unsafe-inline'; font-src data:; sandbox" }],
+      },
+    ]
   },
   // Retired pages (Oct 2026). 301 so old links, Google results and the chatbot
   // transcript URLs land somewhere useful instead of a 404.

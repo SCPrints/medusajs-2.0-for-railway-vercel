@@ -2,6 +2,7 @@ import type { SupplierDocument } from "@lib/data/documents"
 import LocalizedClientLink from "@modules/common/components/localized-client-link"
 
 import { shortDate } from "../quotes/format"
+import { ownDomainFileUrl } from "@lib/util/catalog-image-url"
 
 const row = "flex min-h-14 items-center justify-between gap-3 px-4 py-3"
 const link = "inline-flex min-h-11 items-center rounded-md border border-ui-border-base bg-white px-4 text-sm font-semibold text-ui-fg-base! hover:bg-ui-bg-subtle"
@@ -14,7 +15,7 @@ const DocumentRows = ({ documents }: { documents: SupplierDocument[] }) => (
           <p className="text-sm font-semibold text-ui-fg-base">{d.title}</p>
           <p className="text-xs text-ui-fg-subtle">Updated {shortDate(d.updated_at)}</p>
         </div>
-        <a href={d.url} target="_blank" rel="noreferrer" download className={link} data-testid="supplier-document-link">
+        <a href={ownDomainFileUrl(d.url)} target="_blank" rel="noreferrer" download className={link} data-testid="supplier-document-link">
           Download
         </a>
       </li>

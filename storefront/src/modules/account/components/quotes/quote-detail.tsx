@@ -1,4 +1,4 @@
-import { ownDomainImageUrl } from "@lib/util/catalog-image-url"
+import { ownDomainFileUrl, ownDomainImageUrl } from "@lib/util/catalog-image-url"
 import { acceptMyQuote, type AccountQuoteDetail } from "@lib/data/quotes-account"
 import LocalizedClientLink from "@modules/common/components/localized-client-link"
 import DecorationList from "@modules/quote-accept/components/decoration-list"
@@ -87,7 +87,7 @@ const QuoteDetail = ({
           <h2 className="mb-2 text-xs font-semibold uppercase tracking-widest text-ui-fg-subtle">Your proof</h2>
           <div className="grid grid-cols-2 gap-3 tablet:grid-cols-3">
             {quote.mockups.map((m) => (
-              <a key={m.url} href={m.url} target="_blank" rel="noreferrer" className="block rounded-lg border border-gray-200 bg-white p-2">
+              <a key={m.url} href={ownDomainFileUrl(m.url)} target="_blank" rel="noreferrer" className="block rounded-lg border border-gray-200 bg-white p-2">
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img src={ownDomainImageUrl(m.url, 1080)} alt={m.label ?? "Proof"} className="aspect-square w-full object-contain" />
                 {m.label ? <p className="mt-1 text-xs text-ui-fg-subtle">{m.label}</p> : null}

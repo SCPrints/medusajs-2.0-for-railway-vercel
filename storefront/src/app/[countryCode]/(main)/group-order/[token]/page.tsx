@@ -2,6 +2,7 @@ import { Metadata } from "next"
 import JoinForm from "@modules/group-order/components/join-form"
 import LocalizedClientLink from "@modules/common/components/localized-client-link"
 import { getGroupOrderByToken } from "@lib/data/group-order"
+import { ownDomainImageUrl } from "@lib/util/catalog-image-url"
 
 export const metadata: Metadata = {
   title: "Join group order",
@@ -112,7 +113,7 @@ export default async function GroupOrderJoinPage({
               <figure className="overflow-hidden rounded-xl border border-ui-border-base bg-ui-bg-subtle">
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img
-                  src={design_preview.thumbnail_url}
+                  src={ownDomainImageUrl(design_preview.thumbnail_url, 1080)}
                   alt={design_preview.name ?? "Design preview"}
                   className="block w-full"
                 />
@@ -125,7 +126,7 @@ export default async function GroupOrderJoinPage({
               <figure className="overflow-hidden rounded-xl border border-ui-border-base bg-ui-bg-subtle">
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img
-                  src={product_preview.thumbnail}
+                  src={ownDomainImageUrl(product_preview.thumbnail, 1080)}
                   alt={product_preview.title ?? "Garment"}
                   className="block w-full"
                 />
@@ -151,7 +152,7 @@ export default async function GroupOrderJoinPage({
                   {item.thumbnail ? (
                     // eslint-disable-next-line @next/next/no-img-element
                     <img
-                      src={item.thumbnail}
+                      src={ownDomainImageUrl(item.thumbnail, 128)}
                       alt=""
                       className="h-14 w-14 shrink-0 rounded-md bg-white object-contain"
                     />

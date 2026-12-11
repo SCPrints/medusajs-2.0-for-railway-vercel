@@ -171,6 +171,14 @@ Vector designs carry big `sideLayouts` (real cart lines reach 3.9 MB, order line
 
 Portal check: `scripts/portal-e2e/t23-studio-big-designs.mjs`.
 
+### Typing straight onto the garment (fixed 12 Dec 2026)
+
+Double-clicking text and typing on the canvas grows it, but the print size and price read `sideLayoutsRef`, which only `saveCurrentSide()` updates. Fabric fires `text:changed` while typing, and the Edit text box kept the old words, so the next keystroke there put them back. A customer saw $24.25 in the Studio and $33.75 in the cart (28 Nov 2026). The `text:changed` handler now refreshes the size handles and the Edit text snapshot, and `input-panel.tsx` follows the selected text's words. Journey: "the print size and price follow text typed straight onto the garment" in `e2e-studio/artwork-checks.spec.ts` (runs on deploy; it failed on the old live site exactly as the customer saw).
+
+## Customer files through our own domain (`/files`, 12 Dec 2026)
+
+Some networks (Defence) block the bucket's shared `r2.dev` host. Pictures go through `ownDomainImageUrl` (the image service); everything it can't take (SVG, PDF, full-size links, documents) goes through `ownDomainFileUrl`, which maps the bucket address to `/files/…`. `next.config.js` rewrites `/files/:path*` to the bucket (the address is in `src/lib/data/storage-host.json`, shared by both), caches it a day on Vercel's CDN (upload keys are unique), sends `nosniff` and `noindex`, and gives SVGs a sandbox CSP so a customer's SVG can't run script on our domain. The middleware skips `files/`. Used on proofs, quote pages, group orders, allowances, the team-store size guide, order-line original files, PO documents and account documents. If the bucket's public address changes, change `storage-host.json` (and `MINIO_PUBLIC_URL` on Fly).
+
 ## Checkout: coming back from Zip, Klarna and other redirect payments (12 Dec 2026)
 
 Zip and Klarna send the shopper to their own site and back to `/checkout?payment_intent=…&redirect_status=succeeded`. The cart and sign-in cookies (`_medusa_cart_id`, `_medusa_jwt` in `storefront/src/lib/data/cookies.ts`) were `SameSite=Strict`, which a browser does not send when the visitor arrives from another site. So the checkout page found no cart and showed **Page not found**, after the money had been taken. That happened to the only Zip order so far (#157, 6 Dec 2026): Stripe's webhook placed the order, but the shopper saw an error and a full cart.

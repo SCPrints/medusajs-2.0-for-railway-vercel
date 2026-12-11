@@ -1,6 +1,7 @@
 "use client"
 
 import { useRef, useState } from "react"
+import { ownDomainFileUrl } from "@lib/util/catalog-image-url"
 
 type Doc = { url: string; name: string }
 
@@ -85,7 +86,7 @@ const PoDocument = ({ cartId, initial }: { cartId: string; initial: Doc | null }
       </p>
       {doc ? (
         <div className="mt-1 flex flex-wrap items-center gap-3 text-sm">
-          <a href={doc.url} target="_blank" rel="noreferrer" className="text-ui-fg-base underline">
+          <a href={ownDomainFileUrl(doc.url)} target="_blank" rel="noreferrer" className="text-ui-fg-base underline">
             {doc.name}
           </a>
           <button

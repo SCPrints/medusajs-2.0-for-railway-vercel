@@ -13,6 +13,7 @@ import {
   getCustomizerMockupArtifacts,
   getCustomizerMockupUrls,
 } from "@modules/customizer/lib/metadata"
+import { ownDomainFileUrl } from "@lib/util/catalog-image-url"
 
 type ItemProps = {
   item: HttpTypes.StoreCartLineItem | HttpTypes.StoreOrderLineItem
@@ -120,7 +121,7 @@ const Item = ({ item, currencyCode }: ItemProps) => {
                   {customizerMetadata.customerOriginalFiles.map((file) => (
                     <a
                       key={file.url}
-                      href={file.url}
+                      href={ownDomainFileUrl(file.url)}
                       download={file.fileName}
                       className="inline-flex min-h-11 items-center gap-2 rounded-md px-2 py-2 text-base text-blue-600 hover:bg-blue-50 hover:underline tablet:min-h-0 tablet:py-1 tablet:text-sm"
                     >

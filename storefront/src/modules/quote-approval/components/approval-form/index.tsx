@@ -7,6 +7,7 @@ import {
   type QuoteApprovalState,
 } from "@lib/data/quote-approval"
 import DecorationList from "@modules/quote-accept/components/decoration-list"
+import { ownDomainImageUrl } from "@lib/util/catalog-image-url"
 
 type Props = {
   quoteId: string
@@ -83,7 +84,7 @@ const ApprovalForm = ({ quoteId, sig, initial }: Props) => {
               ) : null}
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img
-                src={img.url}
+                src={ownDomainImageUrl(img.url, 1080)}
                 alt={img.side_label ?? img.side}
                 className="w-full rounded-lg border border-ink/8"
               />

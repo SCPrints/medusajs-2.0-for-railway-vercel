@@ -3,6 +3,7 @@
 import { useState } from "react"
 
 import { submitPublicAllowance, type HomeAddress, type PublicAllowance } from "@lib/data/org-ops"
+import { ownDomainImageUrl } from "@lib/util/catalog-image-url"
 
 const STATES = ["ACT", "NSW", "NT", "QLD", "SA", "TAS", "VIC", "WA"]
 const emptyAddress = (name: string): HomeAddress => ({
@@ -124,7 +125,7 @@ export default function PickForm({ token, data }: { token: string; data: PublicA
             <div className="flex items-center gap-3">
               {thumb ? (
                 // eslint-disable-next-line @next/next/no-img-element
-                <img src={thumb} alt="" className="size-16 rounded-md object-contain" />
+                <img src={ownDomainImageUrl(thumb, 128)} alt="" className="size-16 rounded-md object-contain" />
               ) : null}
               <div>
                 <p className="text-sm font-semibold text-ui-fg-base">{g.name}</p>

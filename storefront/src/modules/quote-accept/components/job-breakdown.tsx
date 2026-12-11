@@ -1,4 +1,5 @@
 import type { QuoteJobBreakdown } from "@lib/data/quote-accept"
+import { ownDomainImageUrl } from "@lib/util/catalog-image-url"
 
 /**
  * "How your quote was built" — the Job pricer's groups (garment × size run ×
@@ -24,7 +25,7 @@ const JobBreakdown = ({ breakdown, currency }: { breakdown: QuoteJobBreakdown; c
             <div className="flex items-start gap-3">
               {g.thumbnail ? (
                 // eslint-disable-next-line @next/next/no-img-element
-                <img src={g.thumbnail} alt="" className="h-12 w-12 flex-none rounded-md border border-ink/8 bg-white object-contain" />
+                <img src={ownDomainImageUrl(g.thumbnail, 128)} alt="" className="h-12 w-12 flex-none rounded-md border border-ink/8 bg-white object-contain" />
               ) : null}
               <div className="min-w-0 flex-1">
                 <div className="flex items-baseline justify-between gap-3">
@@ -77,7 +78,7 @@ const JobBreakdown = ({ breakdown, currency }: { breakdown: QuoteJobBreakdown; c
           {designs.map((d) => (
             <figure key={d.label} className="m-0 flex items-center gap-1.5">
               {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src={d.image_url!} alt={`Design ${d.label}`} className="h-10 w-10 rounded-sm border border-ink/8 bg-white object-contain" />
+              <img src={ownDomainImageUrl(d.image_url!, 128)} alt={`Design ${d.label}`} className="h-10 w-10 rounded-sm border border-ink/8 bg-white object-contain" />
               <figcaption className="text-xs text-ui-fg-muted">Design {d.label}</figcaption>
             </figure>
           ))}
