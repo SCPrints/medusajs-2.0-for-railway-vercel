@@ -1537,6 +1537,26 @@ export default function HomeParticleLogoHero({
   const rafVisibleRef = useRef(true)
   /** True while a text field on the page has focus (see the perf gate below). */
   const rafTypingRef = useRef(false)
+  /**
+   * True once the picture has stopped changing: dots at rest, entrance done, pointer
+   * still. The loop went on redrawing the same frame, 55,000 dots ~20 times a second,
+   * and /contact answered desktop clicks in 248 ms (p75, PostHog, 12 Dec 2026). Any
+   * pointer move, touch, rebuild or resize wakes it (`wakeRaf`).
+   */
+  const rafRestingRef = useRef(false)
+  const lastPointerActivityMsRef = useRef(0)
+  const restStillFramesRef = useRef(0)
+  const restPrevXYRef = useRef<Float32Array | null>(null)
+  const wakeRaf = useCallback(() => {
+    lastPointerActivityMsRef.current = performance.now()
+    restStillFramesRef.current = 0
+    if (rafRestingRef.current) {
+      rafRestingRef.current = false
+      rafResumeRef.current()
+    }
+  }, [])
+  // the tuner page changes settings without moving the pointer
+  useEffect(() => wakeRaf(), [newmixLiveTuning, wakeRaf])
   /** Stable 2D context for canvasC; reset in build after backing store is sized. */
   const canvasCCtxRef = useRef<CanvasRenderingContext2D | null>(null)
   const buildRef = useRef<() => void>(() => {})
@@ -2024,6 +2044,7 @@ export default function HomeParticleLogoHero({
     }
     particlesRef.current = particles
     logoInteractBoundsRef.current = logoHomeBounds(particles)
+    wakeRaf()
     /** viscousCoffee mode is no longer wired up — always nullify the wake pool. */
     {
       viscousCoffeeWakeParticlesRef.current = null
@@ -2069,7 +2090,7 @@ export default function HomeParticleLogoHero({
         y: sb.y,
       }
     }
-  }, [logoImg, wordmarkImgState, reduceParallax, animatedParticleCap, interactionMode, logoFit])
+  }, [logoImg, wordmarkImgState, reduceParallax, animatedParticleCap, interactionMode, logoFit, wakeRaf])
 
   buildRef.current = build
 
@@ -2116,7 +2137,7 @@ export default function HomeParticleLogoHero({
       }
       t = setTimeout(() => {
         t = undefined
-        build()
+        build() // wakes the loop (wakeRaf)
       }, 100)
     }
     window.addEventListener("resize", onResize)
@@ -3637,6 +3658,32 @@ export default function HomeParticleLogoHero({
           cur.ry += (tgt.ry - cur.ry) * k
           tiltEl.style.transform = `rotateX(${cur.rx}deg) rotateY(${cur.ry}deg)`
         }
+
+        // Rest check (rafRestingRef): every 7th dot, the parallax ease and the tilt.
+        const n = Math.ceil(particles.length / 7)
+        let prevXY = restPrevXYRef.current
+        if (prevXY == null || prevXY.length !== n * 2) {
+          prevXY = restPrevXYRef.current = new Float32Array(n * 2)
+          restStillFramesRef.current = 0
+        }
+        let moved = 0
+        for (let i = 0, j = 0; i < particles.length; i += 7, j += 2) {
+          const p = particles[i]
+          moved = Math.max(moved, Math.abs(p.x - prevXY[j]) + Math.abs(p.y - prevXY[j + 1]))
+          prevXY[j] = p.x
+          prevXY[j + 1] = p.y
+        }
+        const tiltC = logoTiltCurrentRef.current
+        const tiltT = logoTiltTargetRef.current
+        const still =
+          moved < 0.02 &&
+          (!applyCanvasParallax || Math.abs(T.x - Lx) + Math.abs(T.y - Ly) < 0.01) &&
+          Math.abs(tiltC.rx - tiltT.rx) + Math.abs(tiltC.ry - tiltT.ry) < 0.01 &&
+          (particleEntranceStartMsRef.current < 0 || reduceParallaxNow) &&
+          // the cursor trail follows for NEWMIX_TRAIL_FOLLOW_MS (3 s)
+          performance.now() - lastPointerActivityMsRef.current > 3500
+        restStillFramesRef.current = still ? restStillFramesRef.current + 1 : 0
+        if (restStillFramesRef.current >= 30) rafRestingRef.current = true
       } catch (err) {
         console.error("[HomeParticleLogoHero] RAF step failed:", err)
       } finally {
@@ -3644,7 +3691,7 @@ export default function HomeParticleLogoHero({
         // + requestIdleCallback) AND on hero visibility (via IO). When
         // either flag is false, drop the loop — `resume()` will pick it
         // up again when both flip back to true.
-        if (rafReadyRef.current && rafVisibleRef.current && !rafTypingRef.current) {
+        if (rafReadyRef.current && rafVisibleRef.current && !rafTypingRef.current && !rafRestingRef.current) {
           frameId = requestAnimationFrame(tick)
           rafRef.current = frameId
         } else {
@@ -3655,7 +3702,7 @@ export default function HomeParticleLogoHero({
     }
 
     const resume = () => {
-      if (!rafReadyRef.current || !rafVisibleRef.current || rafTypingRef.current) return
+      if (!rafReadyRef.current || !rafVisibleRef.current || rafTypingRef.current || rafRestingRef.current) return
       if (frameId == null) {
         frameId = requestAnimationFrame(tick)
         rafRef.current = frameId
@@ -3847,6 +3894,7 @@ export default function HomeParticleLogoHero({
   useEffect(() => {
     /** Window `mousemove` / `mousedown` (not document `pointer*`) for reliable hover without activation gating. */
     const syncClient = (clientX: number, clientY: number) => {
+      wakeRaf()
       applyWindowPointerClient(clientX, clientY, { recordPointerMove: true })
     }
 
@@ -3878,6 +3926,7 @@ export default function HomeParticleLogoHero({
           applyWindowPointerClient(cx, cy, { recordPointerMove: false })
         }
       }
+      wakeRaf()
       rafResumeRef.current()
     }
 
@@ -3886,6 +3935,7 @@ export default function HomeParticleLogoHero({
     }
 
     const clearPointerLeaveDocument = () => {
+      wakeRaf() // the dots spring home once the cursor has gone
       lastPointerClientRef.current = null
       mouseRawBmpRef.current = null
       parallaxLRef.current = { x: 0, y: 0 }
@@ -3955,11 +4005,11 @@ export default function HomeParticleLogoHero({
       window.removeEventListener("mousedown", onMouseDown)
       window.removeEventListener("focus", onResumePointer)
       window.removeEventListener("pageshow", onResumePointer)
-      window.removeEventListener("blur-sm", onWindowBlur)
+      window.removeEventListener("blur", onWindowBlur)
       document.removeEventListener("mouseout", onDocumentMouseOut)
       document.removeEventListener("visibilitychange", onVisibilityChange)
     }
-  }, [applyWindowPointerClient])
+  }, [applyWindowPointerClient, wakeRaf])
 
   const stackBaseClass =
     presentation === "fullscreen"
@@ -4102,7 +4152,21 @@ export default function HomeParticleLogoHero({
         }}
         className="relative isolate min-h-[min(72vh,680px)] w-full flex-1 overflow-hidden"
         aria-hidden
-      />
+      >
+        {/* The same logo, in the server HTML: the hero's main picture used to wait for this
+            component's JavaScript (/contact, desktop LCP p75 3.2 s, 12 Dec 2026). The
+            portal's copy below sits in the same spot and takes over when it mounts. */}
+        {!(portalReady && layerReady) ? (
+          // eslint-disable-next-line @next/next/no-img-element -- must match the portal's <img> exactly
+          <img
+            src={logoSrc}
+            alt=""
+            fetchPriority="high"
+            className="pointer-events-none absolute left-1/2 top-1/2 z-5 max-h-[min(58vh,560px)] max-w-[min(96%,80rem)] -translate-x-1/2 -translate-y-1/2 object-contain"
+            draggable={false}
+          />
+        ) : null}
+      </div>
       {portalReady &&
         layerReady &&
         typeof document !== "undefined" &&

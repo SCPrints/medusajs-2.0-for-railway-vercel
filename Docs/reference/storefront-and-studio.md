@@ -179,6 +179,13 @@ Zip and Klarna send the shopper to their own site and back to `/checkout?payment
 - **Webhook race:** the Stripe webhook completes the cart at the same moment as the page. The page's attempt can get "Cart is already being completed by another request". `placeOrderAfterRedirect` (`modules/checkout/lib/`) tries 4 times, 2.5 s apart. If it still fails, the page shows the same "your payment went through" message instead of nothing, and records `payment_error` with gateway `stripe_redirect_return`.
 - Checks: `place-order-after-redirect.spec.ts` (Jest) and `e2e-studio/stripe-return-cookie.spec.ts`. The second runs two local sites in the browser, with no shop and no payment, and shows the Strict cookie missing and the Lax one arriving. WebKit is skipped until it is installed.
 
+## Particle logo hero (`/contact`, `old-hero`, particle-flow)
+
+`modules/home/components/home-particle-logo-hero/` draws up to 55,000 dots on a canvas. The loop stops in four cases: it is off screen, the page is still loading, a text field has focus, or **the picture has stopped changing** (`rafRestingRef`, 12 Dec 2026). That last case covers dots at rest, the entrance finished, tilt and parallax settled, and no pointer movement for 3.5 s. A pointer move, touch, window focus, resize, rebuild or tuning change wakes it.
+- **Why:** it redrew the same frame ~20 times a second. On desktop the contact page answered clicks in 248 ms at p75 (PostHog, the worst page on the site). In a test with the mouse parked, the main thread went from 100% busy to 0%. A click went from ~35 ms to under a frame. The picture is identical.
+- The logo's `<img>` is also in the server HTML now (`fetchPriority="high"`), so the page's main picture no longer waits for the component's JavaScript (desktop LCP p75 was 3.2 s).
+- Measure it: `node storefront/e2e-studio/tools/particle-hero-bench.mjs [git-ref]`. It bundles the component with the backend's esbuild, server-renders and hydrates it in Chromium with the live CSS, and reports main-thread load at rest and while the mouse moves. No dev server is needed. Pass `HEAD` to compare against the last commit.
+
 ## Seasonal themes (Halloween, Christmas)
 
 Date-driven site looks with a "<Theme> look" switch in the footer. One theme runs at a time, picked before first paint by an inline head script: `?theme=<name>` > the visitor's saved choice for this season > the Sydney-time date window > classic. Products, Studio and checkout stay classic (`.theme-neutral`), so garment colours never shift.
