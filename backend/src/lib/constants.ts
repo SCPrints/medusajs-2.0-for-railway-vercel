@@ -490,8 +490,8 @@ export const PROOF_REMINDERS_ENABLED =
 
 /**
  * Signed-out shoppers can save a Studio design by email (store/designs/guest).
- * Off by default: the email's wording needs Sean's yes first. Links already
- * sent keep opening when it is switched off.
+ * Off by default; on in production from the deploy that ships it (Sean approved
+ * the email's wording 12 Dec 2026). Links already sent keep opening when off.
  */
 export const GUEST_DESIGN_EMAILS_ENABLED =
   String(process.env.GUEST_DESIGN_EMAILS_ENABLED).toLowerCase() === "true"
