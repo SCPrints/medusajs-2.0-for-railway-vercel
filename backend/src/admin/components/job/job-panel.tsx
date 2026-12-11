@@ -20,6 +20,7 @@ import * as W from "./widgets"
 import { AppLink, pricerHref, useGo } from "../../lib/nav"
 import { CustomerViewToggle, setCustomerView, useCustomerView } from "../../lib/customer-view"
 import { useFlip } from "../../lib/motion"
+import { mapsUrl, streetLine } from "../../lib/street-line"
 
 /**
  * The job window (Docs/ADMIN_JOB_WINDOW_2026_10.md): header, phase strip, ONE
@@ -539,7 +540,7 @@ export function JobPanel({ job, order, onChanged }: Props) {
             <Container className="p-0" id="job-quote">
               <SectionHead
                 title="Quote"
-                summary={job.order ? `${job.quote.public_id} · converted to order #${job.order.display_id ?? ""} — new lines go on with “Add to order”` : `${job.quote.public_id} · ${job.quote.status}${job.quote.design_approval_status ? ` · design ${job.quote.design_approval_status.replace(/_/g, " ")}` : ""}`}
+                summary={job.order ? `${job.quote.public_id} · converted to order #${job.order.display_id ?? ""} — line changes go on with “Update order”` : `${job.quote.public_id} · ${job.quote.status}${job.quote.design_approval_status ? ` · design ${job.quote.design_approval_status.replace(/_/g, " ")}` : ""}`}
                 open={open.quote}
                 onToggle={() => toggle("quote")}
               />
@@ -766,12 +767,19 @@ function DeliveryAddress({ job, onChanged }: { job: JobView; onChanged: () => vo
         <Text size="small">Pick up from the studio</Text>
       ) : a && !job.address.placeholder ? (
         <Text size="small" className="whitespace-pre-line">
-          {[a.name, a.company, a.address_1, a.address_2, [a.city, a.province, a.postal_code].filter(Boolean).join(" "), a.phone].filter(Boolean).join("\n")}
+          {[a.name, a.company, streetLine(a), [a.city, a.province, a.postal_code].filter(Boolean).join(" "), a.phone].filter(Boolean).join("\n")}
         </Text>
       ) : (
         <Text size="small" className="text-ui-tag-orange-text">{job.address.placeholder ? "Studio placeholder — ask the customer for the delivery address" : "No delivery address on file"}</Text>
       )}
-      <Button size="small" variant="secondary" onClick={start}>{a && !job.address.placeholder ? "Edit" : "Add address"}</Button>
+      <div className="flex shrink-0 gap-x-2">
+        {a && !isPickup && !job.address.placeholder ? (
+          <Button size="small" variant="secondary" asChild>
+            <a href={mapsUrl(a)} target="_blank" rel="noreferrer">Google Maps</a>
+          </Button>
+        ) : null}
+        <Button size="small" variant="secondary" onClick={start}>{a && !job.address.placeholder ? "Edit" : "Add address"}</Button>
+      </div>
     </div>
   )
 }

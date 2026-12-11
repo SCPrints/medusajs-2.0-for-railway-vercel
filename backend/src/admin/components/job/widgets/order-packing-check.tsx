@@ -13,6 +13,7 @@ import {
   orderKey,
   requiredKeys,
 } from "../../../../lib/packing-check"
+import { streetLine } from "../../../lib/street-line"
 
 /**
  * Dispatch packing checklist — staff tick each line (right items, quality OK,
@@ -33,8 +34,7 @@ function printSlip(order: AdminOrder) {
     ? [
         [a.first_name, a.last_name].filter(Boolean).join(" "),
         a.company,
-        a.address_1,
-        a.address_2,
+        streetLine(a),
         [a.city, a.province, a.postal_code].filter(Boolean).join(" "),
         a.phone,
       ]

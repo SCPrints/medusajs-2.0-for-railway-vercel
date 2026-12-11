@@ -5,6 +5,7 @@ import { useCallback, useEffect, useState } from "react"
 import { withWidgetBoundary } from "../../../components/widget-error-boundary"
 import { HelpTooltip } from "../../../components/reports/help-tooltip"
 import { AppLink } from "../../../lib/nav"
+import { streetLine } from "../../../lib/street-line"
 
 type Organisation = {
   id: string
@@ -197,7 +198,7 @@ const OrderFulfillmentContextWidget = ({
                 {destination.name}
                 <br />
                 <span className="text-xs text-ui-fg-subtle">
-                  {destination.address_1}, {destination.city}
+                  {streetLine(destination)}, {destination.city}
                   {destination.province ? `, ${destination.province}` : ""}{" "}
                   {destination.postal_code}
                 </span>
