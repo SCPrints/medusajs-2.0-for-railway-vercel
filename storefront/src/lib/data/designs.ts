@@ -75,6 +75,28 @@ export const getMyDesign = cache(async function (
   }
 })
 
+/** Whether a signed-out shopper can save a design by email (backend GUEST_DESIGN_EMAILS_ENABLED). */
+export async function guestDesignEmailsEnabled(): Promise<boolean> {
+  try {
+    const res = (await sdk.client.fetch("/store/designs/guest")) as { enabled?: boolean }
+    return res.enabled === true
+  } catch {
+    return false
+  }
+}
+
+/** A design saved by email (signed-out "Save to my designs"): opens with the link's key. */
+export async function getGuestDesign(id: string, key: string): Promise<SavedDesign | null> {
+  try {
+    const res = (await sdk.client.fetch(`/store/designs/guest/${encodeURIComponent(id)}`, {
+      query: { key },
+    })) as { design?: SavedDesign }
+    return res.design ?? null
+  } catch {
+    return null
+  }
+}
+
 export async function createMyDesign(input: {
   name: string
   thumbnail_url?: string | null

@@ -11,8 +11,9 @@ type PoaQuoteModalProps = {
    * poa    embroidery over the stitch cap: must be quoted (phone required)
    * quote  "Email me this quote": shopper chose a proof + payment link over
    *        checking out (phone optional, less friction)
+   * save   "Save to my designs" while signed out: email only, we send a link
    */
-  mode?: "poa" | "quote"
+  mode?: "poa" | "quote" | "save"
   /** Quote mode: the price they saw, e.g. "$318.00 · 12 items". */
   summary?: string | null
   /** Logged-in customer's details — prefill the fields (still editable). */
@@ -71,6 +72,7 @@ export default function PoaQuoteModal({
   if (!open || typeof document === "undefined") return null
 
   const isQuote = mode === "quote"
+  const isSave = mode === "save"
   const handleSubmit = () => {
     const trimmed = email.trim()
     if (!/^\S+@\S+\.\S+$/.test(trimmed)) {
@@ -79,7 +81,7 @@ export default function PoaQuoteModal({
     }
     const phoneTrimmed = phone.trim()
     const phoneDigits = phoneTrimmed.replace(/\D/g, "").length
-    if ((!isQuote || phoneDigits > 0) && phoneDigits < 8) {
+    if (!isSave && (!isQuote || phoneDigits > 0) && phoneDigits < 8) {
       setError("Please enter a valid phone number.")
       return
     }
@@ -99,7 +101,7 @@ export default function PoaQuoteModal({
       className="fixed inset-0 z-230 flex items-center justify-center p-4"
       role="dialog"
       aria-modal="true"
-      aria-label={isQuote ? "Email me this quote" : "Request an embroidery quote"}
+      aria-label={isSave ? "Email me this design" : isQuote ? "Email me this quote" : "Request an embroidery quote"}
     >
       <div
         className="absolute inset-0 bg-black/50"
@@ -107,7 +109,16 @@ export default function PoaQuoteModal({
         aria-hidden
       />
       <div className="relative w-full max-w-md rounded-2xl bg-white p-6 shadow-2xl">
-        {isQuote ? (
+        {isSave ? (
+          <>
+            <h2 className="text-lg font-semibold text-ui-fg-base">
+              Email me this design
+            </h2>
+            <p className="mt-2 text-sm text-ui-fg-subtle">
+              We&apos;ll email you a link to come back to it, on any device. No account needed.
+            </p>
+          </>
+        ) : isQuote ? (
           <>
             <h2 className="text-lg font-semibold text-ui-fg-base">
               Email me this quote
@@ -162,6 +173,8 @@ export default function PoaQuoteModal({
               className="mt-1 w-full rounded-lg border border-ui-border-base px-3 py-2 text-sm focus:border-ui-fg-base focus:outline-hidden"
             />
           </div>
+          {isSave ? null : (
+          <>
           <div>
             <label
               htmlFor="poa-quote-phone"
@@ -212,6 +225,8 @@ export default function PoaQuoteModal({
               className="mt-1 w-full rounded-lg border border-ui-border-base px-3 py-2 text-sm focus:border-ui-fg-base focus:outline-hidden"
             />
           </div>
+          </>
+          )}
         </div>
         {error && (
           <p className="mt-2 text-sm text-rose-600" role="alert">
@@ -233,7 +248,7 @@ export default function PoaQuoteModal({
             disabled={submitting}
             className="rounded-lg bg-ui-fg-base px-4 py-2 text-sm font-semibold text-white hover:opacity-90 disabled:opacity-60"
           >
-            {submitting ? "Sending…" : isQuote ? "Email me the quote" : "Send quote request"}
+            {submitting ? "Sending…" : isSave ? "Email me my design" : isQuote ? "Email me the quote" : "Send quote request"}
           </button>
         </div>
       </div>

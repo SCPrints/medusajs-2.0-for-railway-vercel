@@ -182,6 +182,12 @@ export default defineMiddlewares({
       bodyParser: { sizeLimit: CUSTOMIZER_BODY_LIMIT },
     },
     {
+      // Save a design by email (signed-out shoppers): the whole design, like the route above.
+      matcher: "/store/designs/guest",
+      methods: ["POST"],
+      bodyParser: { sizeLimit: CUSTOMIZER_BODY_LIMIT },
+    },
+    {
       // A group order made from a saved design carries that design.
       matcher: "/store/group-orders",
       methods: ["POST"],

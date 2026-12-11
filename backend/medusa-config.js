@@ -222,7 +222,14 @@ const medusaConfig = {
             ],
           },
         }]
-      : []),
+      // The portal test kit (no Resend key) logs emails instead, so routes that must send can be checked.
+      : process.env.E2E_LOCAL_EMAIL === 'true'
+        ? [{
+            key: Modules.NOTIFICATION,
+            resolve: '@medusajs/notification',
+            options: { providers: [{ resolve: '@medusajs/medusa/notification-local', id: 'local', options: { channels: ['email'] } }] },
+          }]
+        : []),
 
     ...((STRIPE_API_KEY && STRIPE_WEBHOOK_SECRET) || (PAYPAL_CLIENT_ID && PAYPAL_CLIENT_SECRET)
       ? [{

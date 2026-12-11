@@ -45,6 +45,7 @@ Reference notes moved out of `CLAUDE.md` on 5 Dec 2026 (unchanged). `CLAUDE.md` 
 | `STALE_ORDER_ESCALATION_DAYS` | How many days an order stays in `metadata.is_stale = true` before the manager-escalation path fires (Phase 11). Distinct from `STALE_ORDER_THRESHOLD_DAYS` (which controls when "stale" is flagged in the first place). | `3` |
 | `STALE_ORDER_MANAGER_EMAIL` | Comma-separated inboxes that get the manager escalation when an order has been stale longer than `STALE_ORDER_ESCALATION_DAYS`. Unset = no escalation (the owner task + audit still fire). | unset |
 | `PROOF_REMINDERS_ENABLED` | Gates the weekday proof-reminder cron ([send-proof-reminders.ts](../../backend/src/jobs/send-proof-reminders.ts)). `true` in production since 12 Dec 2026. | `false` |
+| `GUEST_DESIGN_EMAILS_ENABLED` | Lets a signed-out Studio shopper save a design by email ([store/designs/guest](../../backend/src/api/store/designs/guest/route.ts)). Off: Save asks them to sign in, as before. Emailed links keep opening either way. | `false` |
 | `PROOF_REMINDER_BUSINESS_DAYS` | Business days a proof waits before the customer gets its one reminder. | `2` |
 | `PRODUCTION_LEAD_BUSINESS_DAYS` | Business days from artwork approval to the automatic production due date. | `7` |
 | `PRODUCTION_LEAD_BUSINESS_DAYS_PRIORITY` / `_EXPRESS` | Same, for orders whose quote sold a rush tier in the Job pricer (`order.metadata.rush_tier`, stamped at convert with `is_rush`). Defaults follow the storefront's DTF promise. | `3` / `1` |

@@ -53,6 +53,11 @@ import {
   isNpsRequestData,
 } from './nps-request'
 import {
+  GUEST_DESIGN,
+  GuestDesignEmail,
+  isGuestDesignData,
+} from './guest-design'
+import {
   ARTWORK_APPROVAL,
   ArtworkApprovalEmail,
   isArtworkApprovalData,
@@ -150,6 +155,7 @@ export const EmailTemplates = {
   STAFF_JOBS_TODAY,
   STAFF_SUGGESTION,
   SUPPLIER_CATALOG_SYNC,
+  GUEST_DESIGN,
 } as const
 
 export type EmailTemplateType = keyof typeof EmailTemplates
@@ -263,6 +269,15 @@ export function generateEmailTemplate(templateKey: string, data: unknown): React
         )
       }
       return <NpsRequestEmail {...data} />
+
+    case EmailTemplates.GUEST_DESIGN:
+      if (!isGuestDesignData(data)) {
+        throw new MedusaError(
+          MedusaError.Types.INVALID_DATA,
+          `Invalid data for template "${EmailTemplates.GUEST_DESIGN}"`
+        )
+      }
+      return <GuestDesignEmail {...data} />
 
     case EmailTemplates.ARTWORK_APPROVAL:
       if (!isArtworkApprovalData(data)) {

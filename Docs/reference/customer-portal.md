@@ -50,6 +50,14 @@ Customers click "Save to my designs" in the customizer; saved designs appear at 
 
 The `Design` row carries `customer_id` denormalised on the table for cheap filtering, AND a Module Link for graph queries (`customer.designs`). Pick whichever your call site finds easier.
 
+**Signed out: "Email me this design" (built 12 Dec 2026, behind `GUEST_DESIGN_EMAILS_ENABLED`, off until Sean approves the email).** Before this, a signed-out shopper who clicked Save was told to sign in, and almost none did (4 of the 24 who left the quantity step in Nov-Dec hit it; 1 signed up). Now, when the switch is on, Save asks for an email address only and sends a link back to the design.
+- The Studio asks `GET /store/designs/guest` whether the switch is on before it shows the email box; switched off, the old "Sign in to save" message stays. The check happens before the mockup render, so a shopper isn't kept waiting 10-20 s first.
+- Browser → `POST /api/designs/guest` (storefront relay, bot-checked: listed in `instrumentation-client.ts`) → backend `POST /store/designs/guest` ([route](../../backend/src/api/store/designs/guest/route.ts)). It keeps a `guest_design` row (designs module, id `gdes_…`) and emails the [guest-design template](../../backend/src/modules/email-notifications/templates/guest-design.tsx). The row stores a SHA-256 of the link's key, never the key.
+- Abuse caps in [guest-designs.ts](../../backend/src/lib/guest-designs.ts): 5 a day to one address, 10 an hour from one IP; flagged bots are told it worked and nothing is sent. The email says we didn't add them to a mailing list, and it isn't marketing, so no `shouldSendMarketingEmail`.
+- The link is the garment page with `?design=gdes_…&key=…`; the Studio loads it through `GET /store/designs/guest/:id?key=` as a read-only design (like someone else's design: Save makes their own copy). Links keep opening with the switch off.
+- When a **confirmed** account with the same email opens My designs, `claimGuestDesigns` copies its waiting designs in (once each, `claimed_design_id`). Unconfirmed accounts collect nothing, so nobody can register someone else's address to read their designs.
+- Check: `pnpm test:portal t25-guest-designs.mjs` (save, email, link, wrong key, caps, bot, claim, unconfirmed).
+
 ### 3. Re-order from order history (with rehydration)
 
 A "Re-order" button on each customizer line of `/account/orders/details/<id>` opens the customizer with the original artwork + layout pre-loaded. The customer can tweak quantities/sizes and add to cart through the existing flow.

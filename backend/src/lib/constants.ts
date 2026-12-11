@@ -487,6 +487,14 @@ export const SLACK_PRODUCTION_WEBHOOK_URL =
  */
 export const PROOF_REMINDERS_ENABLED =
   String(process.env.PROOF_REMINDERS_ENABLED).toLowerCase() === "true"
+
+/**
+ * Signed-out shoppers can save a Studio design by email (store/designs/guest).
+ * Off by default: the email's wording needs Sean's yes first. Links already
+ * sent keep opening when it is switched off.
+ */
+export const GUEST_DESIGN_EMAILS_ENABLED =
+  String(process.env.GUEST_DESIGN_EMAILS_ENABLED).toLowerCase() === "true"
 export const PROOF_REMINDER_BUSINESS_DAYS = parseIntEnv(
   process.env.PROOF_REMINDER_BUSINESS_DAYS,
   2

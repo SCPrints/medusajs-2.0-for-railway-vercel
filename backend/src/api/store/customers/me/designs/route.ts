@@ -13,6 +13,7 @@ import {
   visibleToCustomerFilter,
 } from "../../../../../lib/customer-org-sharing"
 import { requireCustomer } from "../../../../../lib/require-customer"
+import { claimGuestDesigns } from "../../../../../lib/guest-designs"
 
 const listQuerySchema = z.object({
   limit: z.coerce.number().int().min(1).max(100).optional(),
@@ -68,6 +69,8 @@ export async function GET(
   const customerId = requireCustomer(req)
   const query = listQuerySchema.parse(req.query ?? {})
   const designsService = req.scope.resolve<DesignsModuleService>(DESIGNS_MODULE)
+  // Designs they saved by email before signing in (lib/guest-designs.ts). Never breaks the list.
+  await claimGuestDesigns(req.scope, customerId).catch(() => 0)
   const orgs = await listCustomerOrgs(req.scope, customerId)
 
   // Own designs + designs shared to any of my organisations.

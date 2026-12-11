@@ -1,7 +1,13 @@
 "use client"
 
 import { addToCartSafe, deleteLineItem, getScpCartAggregate, retrieveCart, updateScpDesignInCart } from "@lib/data/cart"
-import { createMyDesign, getMyDesign, updateMyDesign } from "@lib/data/designs"
+import {
+  createMyDesign,
+  getGuestDesign,
+  getMyDesign,
+  guestDesignEmailsEnabled,
+  updateMyDesign,
+} from "@lib/data/designs"
 import { createArtwork, listMyArtwork } from "@lib/data/artwork"
 import { getOrderLineCustomizerMetadata } from "@lib/data/orders"
 import { getQuoteGroupDesign } from "@lib/data/quote-design"
@@ -862,6 +868,8 @@ export default function CustomizerTemplate({
   // `?reorder=<order_id>:<line_item_id>` (re-order from order history). Both
   // resolve to a CustomizerMetadata that we replay onto the canvas + state.
   const designIdFromUrl = initialVariantSearchParams?.get("design") ?? null
+  /** A design saved by email (`gdes_…`) opens with the link's key. */
+  const designKeyFromUrl = initialVariantSearchParams?.get("key") ?? null
   const reorderRefFromUrl = initialVariantSearchParams?.get("reorder") ?? null
   // `?carry=1`: "Try it on another garment" stashed the design in
   // sessionStorage. `?artwork=<id>`: start with a logo from the library.
@@ -889,7 +897,7 @@ export default function CustomizerTemplate({
   const [poaModalOpen, setPoaModalOpen] = useState(false)
   // The same modal + bridge serve "Email me this quote": a shopper who priced
   // a design but wants a proof and payment link instead of checking out.
-  const [quoteModalMode, setQuoteModalMode] = useState<"poa" | "quote">("poa")
+  const [quoteModalMode, setQuoteModalMode] = useState<"poa" | "quote" | "save">("poa")
   const poaContactRef = useRef<{
     email: string
     phone?: string
@@ -2431,7 +2439,10 @@ export default function CustomizerTemplate({
             meta = null
           }
         } else if (designIdFromUrl) {
-          const design = await getMyDesign(designIdFromUrl)
+          const design =
+            designIdFromUrl.startsWith("gdes_") && designKeyFromUrl
+              ? await getGuestDesign(designIdFromUrl, designKeyFromUrl)
+              : await getMyDesign(designIdFromUrl)
           meta = (design?.customizer_metadata as CustomizerMetadata | undefined) ?? null
           // Designs shared by an organisation can be used, not overwritten.
           if (design && (design as { can_edit?: boolean }).can_edit === false) {
@@ -2485,6 +2496,7 @@ export default function CustomizerTemplate({
     }
   }, [
     designIdFromUrl,
+    designKeyFromUrl,
     reorderRefFromUrl,
     carryFromUrl,
     hasQuoteGroupToHydrate,
@@ -4627,7 +4639,19 @@ export default function CustomizerTemplate({
     }
   }
 
-  const saveCurrentDesign = async () => {
+  const SIGN_IN_TO_SAVE = "Sign in to your account to save designs. They'll be waiting for you under My designs."
+  /** Signed out: offer "Email me this design" when the backend has it switched on, else ask them to sign in. */
+  const askForEmailOrSignIn = async () => {
+    if (await guestDesignEmailsEnabled()) {
+      setQuoteModalMode("save")
+      setPoaModalOpen(true)
+    } else {
+      setUploadError(SIGN_IN_TO_SAVE)
+    }
+  }
+
+  /** `guestEmail`: a signed-out shopper's address from the "Email me this design" box. */
+  const saveCurrentDesign = async (guestEmail?: string) => {
     if (!selectedProduct || !selectedVariant) {
       setUploadError("Select a product and variant before saving.")
       return
@@ -4638,6 +4662,11 @@ export default function CustomizerTemplate({
     )
     if (!decoratedSidesNow.length) {
       setUploadError("Add at least one design element before saving.")
+      return
+    }
+    // Ask before the mockup render below (10-20 s), not after it.
+    if (!guestEmail && !customerContact) {
+      await askForEmailOrSignIn()
       return
     }
 
@@ -4717,6 +4746,33 @@ export default function CustomizerTemplate({
       const thumbSide = decoratedSidesNow.includes("front") ? "front" : decoratedSidesNow[0]
       const thumbnail = (await mockupForSide(thumbSide)) ?? thumbnailDataUrl ?? null
 
+      if (guestEmail) {
+        const res = await fetch("/api/designs/guest", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            email: guestEmail,
+            name: resolvedName ?? selectedProduct.title ?? "Design",
+            // Only a hosted picture can go in an email.
+            thumbnail_url: thumbnail?.startsWith("https://") ? thumbnail : undefined,
+            base_product_id: selectedProduct.id,
+            base_variant_id: selectedVariant.id,
+            customizer_metadata: partialMetadata,
+          }),
+        })
+        const j = (await res.json().catch(() => null)) as { message?: string; code?: string } | null
+        if (!res.ok) {
+          setUploadError(j?.code === "disabled" ? SIGN_IN_TO_SAVE : j?.message ?? "We couldn't send the email. Please try again.")
+          return
+        }
+        setStatusMessage(`Sent to ${guestEmail}. Check your inbox for the link to your design.`)
+        phCapture("customizer_design_emailed", {
+          product_id: selectedProduct.id,
+          variant_id: selectedVariant.id,
+          sides_with_decoration: decoratedSidesNow.length,
+        })
+        return
+      }
       const result = isUpdatingExisting && existingDesignId
         ? await updateMyDesign(existingDesignId, {
             thumbnail_url: thumbnail,
@@ -4731,11 +4787,8 @@ export default function CustomizerTemplate({
           })
 
       if (!result.ok) {
-        setUploadError(
-          /sign in/i.test(result.error)
-            ? "Sign in to your account to save designs. They'll be waiting for you under My designs."
-            : result.error
-        )
+        if (/sign in/i.test(result.error)) await askForEmailOrSignIn()
+        else setUploadError(result.error)
         return
       }
       if (!isUpdatingExisting) setSavedDesignIdThisSession(result.design.id)
@@ -6919,8 +6972,12 @@ export default function CustomizerTemplate({
         }))}
         onClose={() => setPoaModalOpen(false)}
         onSubmit={(contact) => {
-          poaContactRef.current = contact
           setPoaModalOpen(false)
+          if (quoteModalMode === "save") {
+            void saveCurrentDesign(contact.email)
+            return
+          }
+          poaContactRef.current = contact
           void addCustomizedToCart(poaPendingCellsRef.current ?? undefined, {
             asQuote: quoteModalMode === "quote",
           })
