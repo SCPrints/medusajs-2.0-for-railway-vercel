@@ -216,6 +216,12 @@ const PRINT_AREA_EPS = 1.5
 /** Skip clamp until the canvas has a real size (avoids pinning art to a corner when printArea is ~0). */
 const MIN_PRINT_AREA_PX = 8
 /**
+ * The render service refuses a canvas under 120 px (backend customizer-render/types.ts).
+ * A phone's keyboard can squeeze the canvas below that while sizes are typed, and the
+ * background render then failed (26 times, all phones, Nov–Dec 2026).
+ */
+const RENDER_MIN_CANVAS_PX = 120
+/**
  * Default cap on top-level Fabric objects per side. Each object is one
  * transfer in production, so unlimited additions create orders the print
  * room rejects. Hats are tighter than this (single transfer on the crown);
@@ -4419,7 +4425,8 @@ export default function CustomizerTemplate({
     if (!selectedProduct || !selectedVariant) return null
     const w = Math.round(canvasSize.width)
     const h = Math.round(canvasSize.height)
-    if (w < MIN_PRINT_AREA_PX || h < MIN_PRINT_AREA_PX) return null
+    // shortcut: Add to cart still renders at whatever size the canvas is; no failure there yet (PostHog, Dec 2026)
+    if (w < RENDER_MIN_CANVAS_PX || h < RENDER_MIN_CANVAS_PX) return null
     const sideObjects = sideLayoutsRef.current[side] ?? []
     if (sideObjects.length === 0) return null
     const mockupGarmentUrl = getGarmentImageUrlForPrintSide(
