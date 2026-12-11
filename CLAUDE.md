@@ -141,7 +141,7 @@ Short form. The reason and the file paths for each are in the reference file nam
 
 **Customers, email, the portal**
 - **Portal feature freeze (from 28 Nov 2026):** no new portal features until the first organisation's first order has been delivered. Bug fixes only, each with a check in `pnpm test:portal`. (customer-features)
-- Every send cron is gated by an `*_ENABLED` flag. `REORDER_REMINDERS_ENABLED` is **ON** in production, so a change to the reminder builder or template changes a live customer email on the next run. (customer-portal, crm)
+- Every send cron is gated by an `*_ENABLED` flag. `REORDER_REMINDERS_ENABLED` is **ON** in production, so a change to the reminder builder or template changes a live customer email on the next run. `PROOF_REMINDERS_ENABLED` is **ON** too (since 12 Dec 2026): a change to the artwork-approval email changes the reminder. (customer-portal, crm)
 - Every marketing send calls `shouldSendMarketingEmail` first. Audit rows go through `writeAudit`. (crm)
 - Attaching anything to a customer by email goes through `findCustomerIdByEmail` / `ownsQuote` (confirmed emails only). `POST /store/customers/me` strips `metadata`; customer-writable metadata needs its own route. (customer-portal)
 - Backend lead routes accept only the storefront relay. A new path that calls `leadRelayHeaders()` with the bot check must be listed in `storefront/src/instrumentation-client.ts`, or every visitor reads as a bot. Rotate `REVALIDATE_SECRET` on Fly and Vercel together. (customer-features)
