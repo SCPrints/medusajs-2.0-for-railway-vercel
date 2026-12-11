@@ -140,5 +140,6 @@ describe("charts", () => {
     const pngs = await renderWeeklyCharts(r)
     expect(pngs.map((p) => p.id)).toEqual(["weekly-search", "weekly-channels", "weekly-shop", "weekly-sales"])
     for (const p of pngs) expect(p.png.subarray(1, 4).toString()).toBe("PNG")
-  })
+    // Under 1 s alone, but past Jest's 5 s default when the whole suite runs in parallel.
+  }, 30_000)
 })
