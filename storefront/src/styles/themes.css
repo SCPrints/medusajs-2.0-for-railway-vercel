@@ -62,6 +62,15 @@
   --brand-accent: #a3e635;
 }
 
+/* The header's menu, search and category links are text-brand: magenta reads
+   on the classic ink bar, but Christmas red on pine (~2:1) and pumpkin on purple
+   don't. Use the season's light glow there; buttons and the cart badge keep the
+   brand colour (bg-brand), and hover still shows the accent. */
+[data-theme="christmas"] [data-theme-region="header"] .text-brand:not(:hover),
+[data-theme="halloween"] [data-theme-region="header"] .text-brand:not(:hover) {
+  color: rgb(var(--seasonal-glow));
+}
+
 /* Header logo swap: the Halloween wordmark replaces the classic one. */
 .theme-logo-halloween,
 [data-theme="halloween"] .theme-logo-classic {

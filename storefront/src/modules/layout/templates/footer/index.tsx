@@ -156,7 +156,8 @@ export default async function Footer() {
           </div>
         )}
 
-        <div className="flex w-full flex-wrap items-center justify-between gap-4 border-t border-ui-border-base pt-8 text-ui-fg-muted">
+        {/* tablet:pb-24 keeps the seasonal switch above the fixed "Chat with us" button (bottom-right). */}
+        <div className="flex w-full flex-wrap items-center justify-between gap-4 border-t border-ui-border-base pt-8 text-ui-fg-muted tablet:pb-24">
           <Text className="txt-compact-small" as="p">
             © {COPYRIGHT_YEAR} SC PRINTS. All rights reserved.
           </Text>
