@@ -1,4 +1,4 @@
-import { quoteLinesMissingFromOrder } from "../quote-order-lines"
+import { orderLinesChangedOnQuote, quoteLinesMissingFromOrder } from "../quote-order-lines"
 
 describe("quoteLinesMissingFromOrder", () => {
   it("finds shipping added after conversion on an order with no quote_line_id links (order #126)", () => {
@@ -47,5 +47,52 @@ describe("quoteLinesMissingFromOrder", () => {
       { id: "b", title: "Thing", quantity: 0, unit_price: 5 },
     ]
     expect(quoteLinesMissingFromOrder(lines, [])).toEqual([])
+  })
+})
+
+describe("orderLinesChangedOnQuote", () => {
+  const item = (id: string, qid: string, quantity: number, unit_price: unknown, title = "DTF - OQP") => ({
+    id,
+    title,
+    quantity,
+    unit_price,
+    metadata: { quote_line_id: qid },
+  })
+
+  it("carries a price changed on the quote to the order (order #180: $44.99 → $45)", () => {
+    const lines = [{ id: "q1", title: "DTF - OQP", quantity: 4, unit_price: 45 }]
+    expect(orderLinesChangedOnQuote(lines, [item("i1", "q1", 4, { value: "44.99" })])).toEqual([
+      { item_id: "i1", title: "DTF - OQP", from_quantity: 4, from_unit_price: 44.99, quantity: 4, unit_price: 45 },
+    ])
+  })
+
+  it("carries a quantity change, and nothing when quote and order agree", () => {
+    const lines = [
+      { id: "q1", title: "Setup", quantity: 1, unit_price: 30 },
+      { id: "q2", title: "Bottles", quantity: 6, unit_price: 55 },
+    ]
+    const items = [item("i1", "q1", 1, 30, "Setup"), item("i2", "q2", 5, "55", "Bottles")]
+    expect(orderLinesChangedOnQuote(lines, items).map((c) => [c.item_id, c.quantity, c.unit_price])).toEqual([["i2", 6, 55]])
+  })
+
+  it("takes a line off the order when its quote line was deleted", () => {
+    const changes = orderLinesChangedOnQuote([], [item("i1", "q1", 4, 44.99)])
+    expect(changes.map((c) => [c.item_id, c.quantity])).toEqual([["i1", 0]])
+  })
+
+  it("never reprices a line Enter sizes split, but takes the whole split off when deleted", () => {
+    const items = [item("m", "q1", 10, 25, "Tee M"), item("x", "q1", 2, 28, "Tee 2XL")]
+    expect(orderLinesChangedOnQuote([{ id: "q1", title: "Tee", quantity: 12, unit_price: 26 }], items)).toEqual([])
+    expect(orderLinesChangedOnQuote([], items).map((c) => c.item_id)).toEqual(["m", "x"])
+  })
+
+  it("leaves unlinked, already-removed and unpriced lines alone", () => {
+    const lines = [{ id: "q1", title: "Tee", quantity: null, unit_price: null }]
+    const items = [
+      { id: "i0", title: "Vectorization", quantity: 1, unit_price: 30, metadata: {} },
+      item("i1", "q1", 4, 20, "Tee"),
+      item("i2", "gone", 0, 20, "Old"),
+    ]
+    expect(orderLinesChangedOnQuote(lines, items)).toEqual([])
   })
 })

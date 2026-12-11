@@ -23,6 +23,7 @@ export type QuoteLineLike = {
 }
 
 export type OrderItemLike = {
+  id?: string | null
   title?: string | null
   variant_id?: string | null
   quantity?: unknown
@@ -67,4 +68,47 @@ export function quoteLinesMissingFromOrder<T extends QuoteLineLike>(lines: T[], 
     }
     return true
   })
+}
+
+/** An order line whose quote line was repriced, requantified or deleted after conversion. quantity 0 = take it off. */
+export type OrderLineChange = {
+  item_id: string
+  title: string
+  from_quantity: number
+  from_unit_price: number
+  quantity: number
+  unit_price: number
+}
+
+const cents = (n: number) => Math.round((n + Number.EPSILON) * 100) / 100
+
+/**
+ * The other direction of quoteLinesMissingFromOrder: quote edits made after
+ * conversion that the order hasn't taken (order #180: 4 × $44.99 changed to
+ * $45 on the quote, the order kept $44.99). Only lines linked by
+ * quote_line_id. A quote line Enter sizes split into several order lines is
+ * only ever taken off whole, never repriced: each size can carry its own price.
+ */
+export function orderLinesChangedOnQuote(lines: QuoteLineLike[], items: OrderItemLike[]): OrderLineChange[] {
+  const live = items.filter((i) => i.id && typeof i.metadata?.quote_line_id === "string" && num(i.quantity) > 0)
+  const byId = new Map(lines.filter((l) => l.id).map((l) => [String(l.id), l]))
+  const count = new Map<string, number>()
+  for (const i of live) count.set(i.metadata!.quote_line_id as string, (count.get(i.metadata!.quote_line_id as string) ?? 0) + 1)
+
+  const out: OrderLineChange[] = []
+  for (const i of live) {
+    const qid = i.metadata!.quote_line_id as string
+    const from = { item_id: String(i.id), title: String(i.title ?? ""), from_quantity: num(i.quantity), from_unit_price: cents(num(i.unit_price)) }
+    const l = byId.get(qid)
+    if (!l) {
+      out.push({ ...from, quantity: 0, unit_price: from.from_unit_price })
+      continue
+    }
+    if ((count.get(qid) ?? 0) > 1) continue
+    const qty = Number(l.quantity)
+    const quantity = Number.isInteger(qty) && qty > 0 ? qty : from.from_quantity
+    const unit_price = l.unit_price == null || !Number.isFinite(Number(l.unit_price)) ? from.from_unit_price : cents(Number(l.unit_price))
+    if (quantity !== from.from_quantity || unit_price !== from.from_unit_price) out.push({ ...from, quantity, unit_price })
+  }
+  return out
 }

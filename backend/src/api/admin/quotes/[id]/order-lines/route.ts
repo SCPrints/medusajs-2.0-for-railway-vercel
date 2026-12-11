@@ -5,13 +5,16 @@ import { z } from "zod"
 import { addQuoteLinesToOrder, quoteLinesNotOnOrder } from "../../../../../services/quote/add-lines-to-order"
 
 /**
- * GET  /admin/quotes/:id/order-lines  → { order_id, display_id, lines: [{ id, title, quantity, unit_price }] }
- * POST /admin/quotes/:id/order-lines  { line_ids } → { order_id, added }
+ * GET  /admin/quotes/:id/order-lines  → { order_id, display_id, lines: [{ id, title, quantity, unit_price }], changed: OrderLineChange[] }
+ * POST /admin/quotes/:id/order-lines  { line_ids, item_ids } → { order_id, added, changed }
  *
- * Quote lines added after the quote converted, and putting them on the order
- * (services/quote/add-lines-to-order.ts).
+ * Quote lines added, repriced or deleted after the quote converted, and
+ * carrying them onto the order (services/quote/add-lines-to-order.ts).
  */
-const bodySchema = z.object({ line_ids: z.array(z.string().min(1)).min(1).max(100) })
+const ids = z.array(z.string().min(1)).max(100)
+const bodySchema = z
+  .object({ line_ids: ids.default([]), item_ids: ids.default([]) })
+  .refine((b) => b.line_ids.length + b.item_ids.length > 0, { message: "line_ids or item_ids is required" })
 
 const fail = (res: MedusaResponse, err: any) => {
   const status = err instanceof MedusaError && err.type === MedusaError.Types.NOT_ALLOWED ? 409 : 500
@@ -34,6 +37,7 @@ export async function POST(req: MedusaRequest, res: MedusaResponse) {
       await addQuoteLinesToOrder(req.scope, {
         quoteId: req.params.id,
         lineIds: parsed.data.line_ids,
+        itemIds: parsed.data.item_ids,
         actorId: (req as any).auth_context?.actor_id ?? null,
       })
     )
