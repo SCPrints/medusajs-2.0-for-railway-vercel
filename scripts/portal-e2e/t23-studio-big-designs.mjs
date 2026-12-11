@@ -3,7 +3,7 @@
 // "Save changes" on a cart design took only ~100 KB before (Medusa's default body limit).
 import fs from "fs"
 import { isDeepStrictEqual } from "util"
-import { api, check, customer, describe, newCart, summary } from "./lib.mjs"
+import { api, check, customer, db, describe, newCart, summary } from "./lib.mjs"
 
 const st = JSON.parse(fs.readFileSync(new URL("./state.json", import.meta.url)))
 const variant = st.V["test-polo|Navy / M"]
@@ -35,5 +35,24 @@ check("another cart can't read it", r.status === 404, r.status)
 describe("Save changes takes a big design")
 r = await api("POST", `/store/carts/${cart.id}/scp-update-design`, { body: { line_ids: ["cali_none"], customizer_design: { ...design, sideLayouts: layouts(1_500_000) }, scp_print: { print_size_id: "up_to_a4" } } })
 check("a 1.5 MB design isn't refused as too large (was 413 over ~100 KB)", r.status !== 413 && r.status < 500, r.status)
+
+// 12 Dec 2026: these routes kept Medusa's ~100 KB default too.
+describe("My designs and group orders take a big design")
+const { product_id: productId } = (await db.query(`select product_id from product_variant where id = $1`, [variant])).rows[0]
+const big = { ...design, sideLayouts: layouts(600_000) }
+r = await api("POST", "/store/customers/me/designs", { token: shopper.token, body: { name: "Big crest", base_product_id: productId, base_variant_id: variant, customizer_metadata: big } })
+const savedId = r.body.design?.id
+check("Save to My designs takes a 600 KB design", r.status === 201 && !!savedId && JSON.stringify(r.body.design.customizer_metadata).length > 600_000, r.status)
+r = await api("POST", `/store/customers/me/designs/${savedId}`, { token: shopper.token, body: { customizer_metadata: { ...big, sideLayouts: layouts(700_000) } } })
+check("updating it with a 700 KB design works", r.status === 200 && JSON.stringify(r.body.design?.customizer_metadata).length > 700_000, r.status)
+r = await api("POST", "/store/group-orders", { token: shopper.token, body: { title: "Big crest run", owner_email: shopper.email, base_product_id: productId, base_variant_id: variant, base_design_id: savedId, customizer_metadata: big } })
+check("a group order from that design is made", r.status < 300 && !!r.body.group_order?.id, r.status)
+
+describe("BYO enquiry takes its photos")
+const photo = "data:image/jpeg;base64," + Buffer.alloc(900_000, 7).toString("base64")
+r = await api("POST", "/store/quotes", { body: { email: `byo-${Date.now()}@shop.example.com`, message: "Printing: Screen print\n\n40 tees of ours", source: "byo", mood_board: [{ filename: "shirt.jpg", mime_type: "image/jpeg", data_base64: photo }] } })
+check("an enquiry with a 900 KB photo goes through (was 413 over ~75 KB)", r.status === 201 && !!r.body.quote_id, r.status)
+const saved = r.body.quote_id && (await db.query(`select metadata from quote where id = $1`, [r.body.quote_id])).rows[0]
+check("the photo is kept on the enquiry", saved?.metadata?.mood_board_urls?.length === 1, saved?.metadata)
 
 process.exit(summary(new URL("./t23.json", import.meta.url).pathname) ? 1 : 0)

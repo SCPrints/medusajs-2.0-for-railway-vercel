@@ -3,6 +3,7 @@
 import { useId, useRef, useState } from "react"
 import { trackLead } from "@lib/analytics"
 import { HONEYPOT_FIELD, HoneypotField } from "@modules/common/components/honeypot-field"
+import { photoForUpload } from "@modules/home/lib/photo-for-upload"
 
 const PRINTING_TYPES = [
   { value: "", label: "Select printing type" },
@@ -42,30 +43,9 @@ type MoodBoardImage = {
 }
 
 const MAX_MOOD_BOARD = 5
-const MAX_FILE_BYTES = 8 * 1024 * 1024
-// Aggregate cap across all attached images. Base64 inflates by ~33%, so 20 MB
-// raw ≈ 27 MB of POST body — kept below the /api/quote route cap (28 MB) so a
-// permitted mood board never silently 413s at the proxy.
-const MAX_TOTAL_BYTES = 20 * 1024 * 1024
-
-// Estimate the raw byte size of an already-encoded data URL (base64 → bytes).
-const dataUrlRawBytes = (dataUrl: string): number => {
-  const comma = dataUrl.indexOf(",")
-  const b64 = comma >= 0 ? dataUrl.slice(comma + 1) : dataUrl
-  return Math.floor((b64.length * 3) / 4)
-}
-
-const fileToDataUrl = (file: File): Promise<string> =>
-  new Promise((resolve, reject) => {
-    const r = new FileReader()
-    r.onload = () => {
-      const v = r.result
-      if (typeof v === "string") resolve(v)
-      else reject(new Error("FileReader returned non-string result"))
-    }
-    r.onerror = reject
-    r.readAsDataURL(file)
-  })
+// Vercel refuses a request over 4.5 MB, so all the photos together (as base64)
+// stay under ~3.8 MB, leaving room for the rest of the form.
+const MAX_TOTAL_CHARS = 3_800_000
 
 export default function ByoInquiryForm({ id, className = "" }: ByoInquiryFormProps) {
   const [loading, setLoading] = useState(false)
@@ -81,32 +61,25 @@ export default function ByoInquiryForm({ id, className = "" }: ByoInquiryFormPro
   const addImages = async (files: FileList | null) => {
     if (!files || files.length === 0) return
     const next: MoodBoardImage[] = []
-    let runningTotal = moodBoard.reduce(
-      (sum, m) => sum + dataUrlRawBytes(m.data_base64),
-      0
-    )
+    let runningTotal = moodBoard.reduce((sum, m) => sum + m.data_base64.length, 0)
     for (const file of Array.from(files)) {
       if (moodBoard.length + next.length >= MAX_MOOD_BOARD) break
       if (!file.type.startsWith("image/")) continue
-      if (file.size > MAX_FILE_BYTES) {
-        alert(`${file.name} is larger than 8 MB — skipping.`)
-        continue
-      }
-      if (runningTotal + file.size > MAX_TOTAL_BYTES) {
-        alert(
-          "Mood board total is over 20 MB — skipping the rest. Remove an image or use smaller files."
-        )
-        break
-      }
-      runningTotal += file.size
       try {
-        const dataUrl = await fileToDataUrl(file)
+        const photo = await photoForUpload(file)
+        if (runningTotal + photo.dataUrl.length > MAX_TOTAL_CHARS) {
+          alert(
+            `${file.name} is too big to send with the other pictures. Try a smaller picture, or remove one.`
+          )
+          continue
+        }
+        runningTotal += photo.dataUrl.length
         next.push({
           id: `${Date.now()}-${file.name}`,
-          filename: file.name,
-          mime_type: file.type,
-          data_base64: dataUrl,
-          preview_url: dataUrl,
+          filename: photo.name,
+          mime_type: photo.mime,
+          data_base64: photo.dataUrl,
+          preview_url: photo.dataUrl,
         })
       } catch {
         // skip

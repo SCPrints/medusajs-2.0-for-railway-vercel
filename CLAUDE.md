@@ -156,6 +156,7 @@ Short form. The reason and the file paths for each are in the reference file nam
 - Backend server code imports with relative paths, never the tsconfig `src` alias (`from 'lib/…'`, `'utils/…'`). The running image has no ts-node or tsconfig-paths: the alias only worked while the old image still carried its dev packages, and it broke the first slim-image release on 6 Dec 2026. The image's smoke test fails the build on one.
 - Medusa module providers named in `medusa-config.js` must be direct dependencies in `backend/package.json` (pnpm strict mode hides transitive ones and boot fails). (environment)
 - Never schedule a monthly cron (`0 22 2 * *` overflows Node's timer and loops). Use a daily cron gated in the handler. (backend-services)
+- A route that takes a design, a picture or a file in its JSON body needs its own `bodyParser: { sizeLimit }` in `backend/src/api/middlewares.ts`. Medusa's default is ~100 KB and answers 413; five routes shipped without one. A body through the storefront also has Vercel's 4.5 MB cap. (storefront-and-studio)
 - Reports load orders through `fetchOrdersForReports` with `pg`, and must never change the orders they get back. (admin-and-reports)
 - New order-page UI goes in `backend/src/admin/components/job/widgets/`, not a new zone widget. (admin-and-reports)
 - Before any Medusa bump, read the upgrade runbook. The dashboard patch carries the sidebar `alwaysOpen` hunk; without it every nested admin page disappears. (medusa-upgrade)

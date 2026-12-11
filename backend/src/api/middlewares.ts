@@ -170,6 +170,31 @@ export default defineMiddlewares({
       bodyParser: { sizeLimit: CUSTOMIZER_BODY_LIMIT },
     },
     {
+      // Save to My designs / update one: the whole design plus a picture of it (up to
+      // ~120 KB alone). Refused over ~100 KB with a 413 until 12 Dec 2026.
+      matcher: "/store/customers/me/designs",
+      methods: ["POST"],
+      bodyParser: { sizeLimit: CUSTOMIZER_BODY_LIMIT },
+    },
+    {
+      matcher: "/store/customers/me/designs/:id",
+      methods: ["POST"],
+      bodyParser: { sizeLimit: CUSTOMIZER_BODY_LIMIT },
+    },
+    {
+      // A group order made from a saved design carries that design.
+      matcher: "/store/group-orders",
+      methods: ["POST"],
+      bodyParser: { sizeLimit: CUSTOMIZER_BODY_LIMIT },
+    },
+    {
+      // BYO enquiry with mood-board photos (base64). The form shrinks them to fit
+      // Vercel's 4.5 MB; before 12 Dec 2026 any photo over ~75 KB was refused here.
+      matcher: "/store/quotes",
+      methods: ["POST"],
+      bodyParser: { sizeLimit: "8mb" },
+    },
+    {
       // Checkout PO document (PDF / image, ≤10MB decoded; lib/po-document.ts).
       matcher: "/store/carts/:id/po-document",
       methods: ["POST"],
