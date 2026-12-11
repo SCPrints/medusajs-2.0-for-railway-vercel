@@ -150,6 +150,7 @@ Short form. The reason and the file paths for each are in the reference file nam
 - `"use server"` files may only export async functions. `export const x = (…) => …` passes `tsc` and fails the Vercel build. Scan changed `"use server"` files before pushing.
 - Type errors fail the Vercel deploy and Jest does not type-check: run `cd storefront && npx tsc --noEmit` before pushing storefront changes (the Checks workflow runs it too, but only after the push).
 - `/explore` must stay static: no `searchParams` / `cookies` in its `page.tsx`, and no graph library. (storefront-and-studio)
+- The cart and sign-in cookies are `SameSite=Lax`, never Strict: Strict lost the cart when shoppers came back from Zip or Klarna, and they saw Page not found after paying. (storefront-and-studio)
 
 **Backend code**
 - The main tsconfig excludes `src/admin`: run `cd backend && npx tsc -p tsconfig.admin.json` before any admin change ships. It is clean as of 5 Dec 2026, so any error is new.

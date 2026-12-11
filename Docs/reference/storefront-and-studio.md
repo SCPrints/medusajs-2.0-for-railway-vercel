@@ -171,6 +171,14 @@ Vector designs carry big `sideLayouts` (real cart lines reach 3.9 MB, order line
 
 Portal check: `scripts/portal-e2e/t23-studio-big-designs.mjs`.
 
+## Checkout: coming back from Zip, Klarna and other redirect payments (12 Dec 2026)
+
+Zip and Klarna send the shopper to their own site and back to `/checkout?payment_intent=…&redirect_status=succeeded`. The cart and sign-in cookies (`_medusa_cart_id`, `_medusa_jwt` in `storefront/src/lib/data/cookies.ts`) were `SameSite=Strict`, which a browser does not send when the visitor arrives from another site. So the checkout page found no cart and showed **Page not found**, after the money had been taken. That happened to the only Zip order so far (#157, 6 Dec 2026): Stripe's webhook placed the order, but the shopper saw an error and a full cart.
+- **Both cookies are `Lax` now.** Don't set them back to Strict: Lax is still not sent on another site's POSTs, and server actions check the request's origin.
+- **No cart on the way back** (an old Strict cookie, or another device): `checkout/page.tsx` shows `StripeReturnWithoutCart` (`modules/checkout/components/stripe-return/`) instead of a 404. It reloads once from our own site (`_back=1`), which brings the old Strict cookie, then says "your payment went through, your confirmation email is coming" or, if the payment failed, "nothing was charged". It records `stripe_return_without_cart` in PostHog.
+- **Webhook race:** the Stripe webhook completes the cart at the same moment as the page. The page's attempt can get "Cart is already being completed by another request". `placeOrderAfterRedirect` (`modules/checkout/lib/`) tries 4 times, 2.5 s apart. If it still fails, the page shows the same "your payment went through" message instead of nothing, and records `payment_error` with gateway `stripe_redirect_return`.
+- Checks: `place-order-after-redirect.spec.ts` (Jest) and `e2e-studio/stripe-return-cookie.spec.ts`. The second runs two local sites in the browser, with no shop and no payment, and shows the Strict cookie missing and the Lax one arriving. WebKit is skipped until it is installed.
+
 ## Seasonal themes (Halloween, Christmas)
 
 Date-driven site looks with a "<Theme> look" switch in the footer. One theme runs at a time, picked before first paint by an inline head script: `?theme=<name>` > the visitor's saved choice for this season > the Sydney-time date window > classic. Products, Studio and checkout stay classic (`.theme-neutral`), so garment colours never shift.

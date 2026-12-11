@@ -5,6 +5,7 @@ import Wrapper from "@modules/checkout/components/payment-wrapper"
 import CheckoutForm from "@modules/checkout/templates/checkout-form"
 import CheckoutSummary from "@modules/checkout/templates/checkout-summary"
 import { BeginCheckoutTracker } from "@modules/checkout/components/begin-checkout-tracker"
+import { StripeReturnWithoutCart } from "@modules/checkout/components/stripe-return"
 import { enrichLineItems, retrieveCart } from "@lib/data/cart"
 import { stripHeavyCartMetadataForRender } from "@lib/util/strip-cart-metadata"
 import { applyDisplayPriceCorrectionToCart } from "@lib/util/apply-display-price-correction"
@@ -18,9 +19,7 @@ export const metadata: Metadata = {
 
 const fetchCart = async (countryCode: string) => {
   const cart = await retrieveCart()
-  if (!cart) {
-    return notFound()
-  }
+  if (!cart) return null
 
   // Cart page explains it. A paid cart can't land here: changing a cart drops
   // its payment sessions, and they can't be created below the minimum.
@@ -43,11 +42,24 @@ const fetchCart = async (countryCode: string) => {
 
 export default async function Checkout({
   params,
+  searchParams,
 }: {
   params: Promise<{ countryCode: string }>
+  searchParams: Promise<Record<string, string | string[] | undefined>>
 }) {
   const { countryCode } = await params
   const cart = await fetchCart(countryCode)
+  if (!cart) {
+    // Back from Zip/Klarna/Afterpay without the cart cookie: never "Page not found" after paying.
+    if ((await searchParams).payment_intent_client_secret) {
+      return (
+        <div className="content-container py-16">
+          <StripeReturnWithoutCart />
+        </div>
+      )
+    }
+    notFound()
+  }
   const customer = await getCustomer()
 
   return (

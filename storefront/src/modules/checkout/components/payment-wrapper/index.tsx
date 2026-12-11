@@ -1,13 +1,16 @@
 "use client"
 
 import { loadStripe } from "@stripe/stripe-js"
-import React, { useEffect } from "react"
+import React, { useEffect, useState } from "react"
 import StripeWrapper from "./stripe-wrapper"
 import { PayPalScriptProvider } from "@paypal/react-paypal-js"
 import { createContext } from "react"
 import { HttpTypes } from "@medusajs/types"
 import { isPaypal, isStripe } from "@lib/constants"
 import { placeOrder } from "@lib/data/cart"
+import { phCapture } from "@lib/posthog"
+import { placeOrderAfterRedirect } from "@modules/checkout/lib/place-order-after-redirect"
+import { PaymentReceivedNotice } from "@modules/checkout/components/stripe-return"
 
 type WrapperProps = {
   cart: HttpTypes.StoreCart
@@ -29,6 +32,8 @@ const paypalClientId = process.env.NEXT_PUBLIC_PAYPAL_CLIENT_ID
 // Stripe appends payment_intent_client_secret to return_url; we retrieve the intent
 // and call placeOrder() if it's authorised — without relying on the Elements context.
 const StripeReturnHandler: React.FC = () => {
+  const [stuck, setStuck] = useState(false)
+
   useEffect(() => {
     if (typeof window === "undefined" || !stripePromise) return
     const params = new URLSearchParams(window.location.search)
@@ -37,14 +42,19 @@ const StripeReturnHandler: React.FC = () => {
 
     stripePromise
       .then((stripe) => stripe?.retrievePaymentIntent(clientSecret))
-      .then((result) => {
-        if (isPaidIntentStatus(result?.paymentIntent?.status)) {
-          placeOrder()
+      .then(async (result) => {
+        if (!isPaidIntentStatus(result?.paymentIntent?.status)) return
+        const error = await placeOrderAfterRedirect(placeOrder)
+        if (error) {
+          phCapture("payment_error", { gateway: "stripe_redirect_return", message: error })
+          setStuck(true)
         }
       })
   }, []) // intentionally empty — run once on mount, reads from window.location
 
-  return null
+  // The money is taken and Stripe's notice completes the order, so never leave
+  // a paid customer on a bare checkout form.
+  return stuck ? <PaymentReceivedNotice /> : null
 }
 
 const Wrapper: React.FC<WrapperProps> = ({ cart, children }) => {
