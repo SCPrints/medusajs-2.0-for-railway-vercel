@@ -978,7 +978,15 @@ export async function deleteLineItem(lineId: string) {
 
   const deleteResp = await sdk.store.cart
     .deleteLineItem(cartId, lineId, {}, await getAuthHeaders())
-    .catch(medusaError)
+    .catch((error) => {
+      // Already gone (a second save of a Studio edit, another tab): that is what the caller wanted.
+      if ((error as { status?: unknown } | null)?.status === 404) return "gone" as const
+      return medusaError(error)
+    })
+  if (deleteResp === "gone") {
+    updateTag("cart")
+    return
+  }
   // After removing a line the aggregated tier may drop (e.g. 101 → 41 units
   // moves the cart back to the 20-49 tier). Recompute synchronously so the
   // cart UI sees the updated unit prices on the next fetch.
