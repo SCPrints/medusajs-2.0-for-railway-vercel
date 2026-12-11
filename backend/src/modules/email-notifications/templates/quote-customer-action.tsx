@@ -50,6 +50,9 @@ const COPY: Record<
   },
 }
 
+export const quoteCustomerActionSubject = (alert: QuoteCustomerActionProps["alert"]) =>
+  `${(COPY[alert.action] ?? COPY.quote_accepted).eyebrow}: quote ${alert.publicId}${alert.company ? ` (${alert.company})` : ""}`
+
 export const QuoteCustomerActionEmail = ({
   alert,
   preview,

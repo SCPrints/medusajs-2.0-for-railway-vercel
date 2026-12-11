@@ -79,7 +79,8 @@ export class ResendNotificationService extends AbstractNotificationProviderServi
       )
     }
 
-    const emailOptions = notification.data.emailOptions as NotificationEmailOptions
+    // An email sent without emailOptions crashed here; the quote alert failed this way for two months.
+    const emailOptions = (notification.data?.emailOptions ?? {}) as NotificationEmailOptions
 
     // Compose the message body to send via API to Resend
     const message: CreateEmailOptions = {

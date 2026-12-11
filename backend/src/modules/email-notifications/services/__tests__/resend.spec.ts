@@ -14,6 +14,12 @@ describe("ResendNotificationService.send", () => {
     await expect(svc.send(notification)).rejects.toThrow(/rejected.*validation_error - too big/)
   })
 
+  it("sends an email that has no emailOptions, with a fallback subject", async () => {
+    send.mockResolvedValueOnce({ data: { id: "e_2" }, error: null })
+    await expect(svc.send({ ...notification, data: { alert: {} } })).resolves.toEqual({})
+    expect(send.mock.calls.at(-1)[0].subject).toBe("You have a new notification")
+  })
+
   it("resolves when Resend accepts the email", async () => {
     send.mockResolvedValueOnce({ data: { id: "e_1" }, error: null })
     await expect(svc.send(notification)).resolves.toEqual({})

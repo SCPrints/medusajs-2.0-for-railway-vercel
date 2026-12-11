@@ -47,8 +47,12 @@ Preview templates locally: `cd backend && pnpm email:dev` (boots [react-email](h
 | `threshold-alert.tsx` | `run-report-alerts` job | Staff | Stock / SLA / capacity threshold breach |
 | `contact-submission.tsx` | `POST /contact` route | `CONTACT_NOTIFICATION_EMAIL` | Quote submissions also use this path |
 | `invite-user.tsx` | `invite.created` / `invite.resent` | Admin invitee | Branded SC Prints copy + token link |
+| `quote-customer-action.tsx` | `lib/notify-quote-action.ts` (design approved / changes requested / quote accepted) | The quote's assigned staff member (`assigned_to` is a user id: looked up to their email) + `CONTACT_NOTIFICATION_EMAIL` | Failed every send from 10 Oct to 9 Dec 2026 (no subject block, and the user id used as an address); fixed 12 Dec, check `t26-quote-alerts.mjs` |
+| `guest-design.tsx` | `POST /store/designs/guest` | Signed-out Studio shopper | Link back to their design; see customer-portal.md |
 | `base.tsx` | (utility) | — | Layout primitives shared by all templates |
 | `index.tsx` | (utility) | — | Template registry / barrel export |
+
+**Subject**: pass `data.emailOptions.subject`. An email sent without `emailOptions` now goes out as "You have a new notification" (it used to crash the sender); give every new email its own subject.
 
 **Idempotency**: Resend's v6 API handles request dedup server-side. Some senders also add `notification.create({ idempotency_key })` belt-and-braces (e.g. artwork-approval flow).
 
