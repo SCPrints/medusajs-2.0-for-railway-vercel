@@ -5,12 +5,28 @@ import { useEffect, useState } from "react"
 import { getDeliveryEta, setCartRushRequest, type RushRequest } from "@lib/data/delivery-estimate"
 import { deliveryWindow, formatDeliveryWindow } from "@modules/cart/lib/delivery-window"
 
+type Props = { cartMetadata?: Record<string, unknown> | null; teamStoreCloses?: string | null }
+
+/** A team store order is printed with the whole store's once it closes: no dates from today, no proof, no rush. */
+const DeliveryEstimate = ({ cartMetadata, teamStoreCloses }: Props) =>
+  cartMetadata?.team_store_id ? (
+    <div className="rounded-lg border border-ui-border-base bg-ui-bg-subtle p-3 text-sm" data-testid="delivery-estimate">
+      <p className="font-semibold text-ui-fg-base">Made after the store closes{teamStoreCloses ? ` on ${teamStoreCloses}` : ""}</p>
+      <p className="mt-1 text-xs text-ui-fg-subtle">
+        Everyone&apos;s orders from this store are printed together once it closes,{" "}
+        {cartMetadata.team_store_delivery === "bulk" ? "then delivered to your group's address." : "then posted to you."}
+      </p>
+    </div>
+  ) : (
+    <StandardEstimate cartMetadata={cartMetadata} />
+  )
+
 /**
  * "Estimated delivery: Tue 2 Dec – Fri 5 Dec" plus a "Need it sooner?" request.
  * The rush is a request only: nothing is priced or charged here, we confirm first.
  * Renders nothing if the production estimate can't be loaded.
  */
-const DeliveryEstimate = ({ cartMetadata }: { cartMetadata?: Record<string, unknown> | null }) => {
+const StandardEstimate = ({ cartMetadata }: Props) => {
   const [range, setRange] = useState<string | null>(null)
   const saved = cartMetadata?.rush_request as RushRequest | undefined
   const [tier, setTier] = useState<"" | "priority" | "express">(saved?.tier ?? "")

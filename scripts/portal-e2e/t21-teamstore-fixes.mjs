@@ -61,6 +61,9 @@ const lines = (await getCart(c.id, buyer.token)).items.filter((i) => i.metadata?
 const named = lines.filter((l) => l.metadata.team_store_name).map((l) => [l.metadata.team_store_name, l.quantity]).sort()
 check("each named garment is its own line, the unnamed one apart", JSON.stringify(named) === JSON.stringify([["J. SMITH", 1], ["K. LEE", 1]]) && lines.reduce((n, l) => n + l.quantity, 0) === 3, lines.map((l) => [l.metadata.team_store_name, l.quantity]))
 check("lines show the design picture, not the product's default colour", lines.every((l) => l.thumbnail === "https://example.com/navy-mock.png" && l.metadata.colour_thumbnail === true), lines.map((l) => l.thumbnail))
+const closes = (await db.query(`select closes_at from team_store where id=$1`, [sid])).rows[0].closes_at.toISOString()
+const cartMeta = (await getCart(c.id, buyer.token)).metadata ?? {}
+check("the cart's delivery note has what it needs: the store's close date on every line, store and delivery on the cart", lines.every((l) => l.metadata.team_store_closes_at === closes) && cartMeta.team_store_id === sid && cartMeta.team_store_delivery === "bulk", [closes, lines.map((l) => l.metadata.team_store_closes_at), cartMeta])
 check("the Studio's own price is gone from the line (the cart showed it)", lines.every((l) => l.metadata.customizerDesign && !("pricing" in l.metadata.customizerDesign)) && lines.every((l) => l.unit_price === 35), lines.map((l) => l.unit_price))
 
 describe("Checkout: name, email and phone only")

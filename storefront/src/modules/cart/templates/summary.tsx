@@ -7,6 +7,7 @@ import Divider from "@modules/common/components/divider"
 import DiscountCode from "@modules/checkout/components/discount-code"
 import LocalizedClientLink from "@modules/common/components/localized-client-link"
 import DeliveryEstimate from "@modules/cart/components/delivery-estimate"
+import { teamStoreCloseLabel } from "@modules/cart/lib/delivery-window"
 import CartEngagement from "@modules/cart/components/cart-engagement"
 import RequestQuote from "@modules/cart/components/request-quote"
 import DownloadQuote from "@modules/cart/components/download-quote"
@@ -35,7 +36,7 @@ const Summary = ({ cart, supacolourShortfalls = [] }: SummaryProps) => {
       <DiscountCode cart={cart} />
       <Divider />
       <CartTotals totals={cart} />
-      <DeliveryEstimate cartMetadata={cart.metadata as Record<string, unknown> | null} />
+      <DeliveryEstimate cartMetadata={cart.metadata as Record<string, unknown> | null} teamStoreCloses={teamStoreCloseLabel(cart.items)} />
       {supacolourShortfalls.length ? (
         <div role="alert" className="flex flex-col gap-y-1 text-sm text-rose-600" data-testid="supacolour-minimum">
           <p>{SUPACOLOUR_MINIMUM_MESSAGE}</p>

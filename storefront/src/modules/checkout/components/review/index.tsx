@@ -6,6 +6,7 @@ import PaymentButton from "../payment-button"
 import PoNumber from "../po-number"
 import PoDocument from "../po-document"
 import DeliveryEstimate from "@modules/cart/components/delivery-estimate"
+import { teamStoreCloseLabel } from "@modules/cart/lib/delivery-window"
 import { useSearchParams } from "next/navigation"
 
 const PACKING_LABEL: Record<string, string> = {
@@ -110,7 +111,7 @@ const Review = ({ cart }: { cart: any }) => {
             </p>
           ) : null}
           <div className="mb-6">
-            <DeliveryEstimate cartMetadata={cart?.metadata as Record<string, unknown> | null} />
+            <DeliveryEstimate cartMetadata={cart?.metadata as Record<string, unknown> | null} teamStoreCloses={teamStoreCloseLabel(cart?.items)} />
           </div>
           <PoNumber
             initial={

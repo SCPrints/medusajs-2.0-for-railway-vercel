@@ -25,3 +25,15 @@ export function deliveryWindow(from: Date, eta: { low_days: number; high_days: n
 const fmt = (d: Date) => d.toLocaleDateString("en-AU", { weekday: "short", day: "numeric", month: "short" })
 
 export const formatDeliveryWindow = (w: { earliest: Date; latest: Date }) => `${fmt(w.earliest)} – ${fmt(w.latest)}`
+
+/**
+ * A team store cart's close date ("Thu 18 Dec", Sydney time): every line carries it
+ * (`team_store_closes_at`), and nothing is made before it. Null when no line has one.
+ */
+export function teamStoreCloseLabel(items: Array<{ metadata?: Record<string, unknown> | null }> | null | undefined): string | null {
+  const iso = items?.map((i) => i.metadata?.team_store_closes_at).find((v): v is string => typeof v === "string")
+  const d = iso ? new Date(iso) : null
+  return d && !Number.isNaN(d.getTime())
+    ? d.toLocaleDateString("en-AU", { weekday: "short", day: "numeric", month: "short", timeZone: "Australia/Sydney" })
+    : null
+}
