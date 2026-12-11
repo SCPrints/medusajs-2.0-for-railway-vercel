@@ -1,5 +1,6 @@
 import type { AuthenticatedMedusaRequest, MedusaResponse } from "@medusajs/framework/http"
 
+import { bouncedSince, lastBounces } from "../../../../../../../lib/email-bounces"
 import { inviteState } from "../../../../../../../lib/org-invites"
 import { ORGANISATION_MODULE } from "../../../../../../../modules/organisation"
 import type OrganisationModuleService from "../../../../../../../modules/organisation/service"
@@ -15,7 +16,10 @@ export async function GET(req: AuthenticatedMedusaRequest, res: MedusaResponse) 
   const m = await requireOwnerOr404(req)
   const service = req.scope.resolve<OrganisationModuleService>(ORGANISATION_MODULE)
   const rows = (await service.listOrganisationInvites({ organisation_id: m.organisation_id } as any, { take: 200, order: { created_at: "DESC" } })) as any[]
-  res.json({ invites: rows.filter((i) => inviteState(i) === "pending").map(publicInvite) })
+  const pending = rows.filter((i) => inviteState(i) === "pending")
+  // A bounced invite never arrives: say so on the list, or the owner waits for nothing.
+  const bounces = await lastBounces(req.scope, pending.map((i) => i.email))
+  res.json({ invites: pending.map((i) => ({ ...publicInvite(i), bounced: bouncedSince(bounces, i.email, i.created_at) })) })
 }
 
 const body = z.object({

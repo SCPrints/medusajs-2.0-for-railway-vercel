@@ -7,7 +7,7 @@ import { revalidateTag, updateTag } from "next/cache"
 import { redirect } from "next/navigation"
 import { cache } from "react"
 import { transferGuestCartToCustomer } from "./cart"
-import { removeAuthToken, setAuthToken } from "./cookies"
+import { removeAuthToken, removeCartId, setAuthToken } from "./cookies"
 import { authedNextHeaders, awaitedAuthHeaders } from "./sdk-helpers"
 
 // Email/password login returns a JWT string, or (two-step login on) an MFA
@@ -155,8 +155,11 @@ export async function changePassword(_currentState: unknown, formData: FormData)
 export async function signout(countryCode: string) {
   await sdk.auth.logout()
   removeAuthToken()
+  // The cart stays with the account: on a shared computer the next person must not see it.
+  await removeCartId()
   revalidateTag("auth", "max")
   updateTag("customer")
+  updateTag("cart")
   redirect(`/${countryCode}/account`)
 }
 

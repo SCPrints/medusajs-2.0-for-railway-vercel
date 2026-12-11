@@ -18,11 +18,11 @@ const fail = (e: unknown, fallback: string): { ok: false; error: string } => ({
 // ── Email confirmation ───────────────────────────────────────────────────────
 
 /** Null when signed out. */
-export async function getEmailStatus(): Promise<{ verified: boolean; email: string | null } | null> {
+export async function getEmailStatus(): Promise<{ verified: boolean; email: string | null; bounced?: boolean } | null> {
   const headers = await getAuthHeaders()
   if (!("authorization" in headers)) return null
   try {
-    return (await sdk.client.fetch("/store/customers/me/verify-email", { headers })) as { verified: boolean; email: string | null }
+    return (await sdk.client.fetch("/store/customers/me/verify-email", { headers })) as { verified: boolean; email: string | null; bounced?: boolean }
   } catch {
     return null
   }
@@ -106,7 +106,7 @@ export async function completeTwoStepLogin(p: { challengeId: string; token: stri
 
 // ── Colleague invitations ────────────────────────────────────────────────────
 
-export type OrgInvite = { id: string; email: string; role: "owner" | "purchaser" | "viewer"; expires_at: string; send_count: number }
+export type OrgInvite = { id: string; email: string; role: "owner" | "purchaser" | "viewer"; expires_at: string; send_count: number; bounced?: boolean }
 export type InvitePreview = { organisation: { name: string }; email: string; role: string; role_label: string; problem: null | "wrong_email" | "unverified" }
 
 const orgBase = (orgId: string) => `/store/customers/me/organisations/${encodeURIComponent(orgId)}/invites`

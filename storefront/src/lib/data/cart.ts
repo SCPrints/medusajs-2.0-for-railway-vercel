@@ -260,6 +260,11 @@ export async function transferGuestCartToCustomer(
       cartId,
       message: err instanceof Error ? err.message : "unknown",
     })
+    // 403: the browser's cart belongs to another account (shared computer). Start a fresh one.
+    if ((err as { status?: unknown } | null)?.status === 403) {
+      await removeCartId()
+      updateTag("cart")
+    }
   }
 }
 

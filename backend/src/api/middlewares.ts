@@ -7,6 +7,7 @@ import { stripVariantCostMetadataMiddleware } from "./middlewares/strip-variant-
 import { stripLineItemTrustMetadataMiddleware } from "./middlewares/strip-line-item-trust-metadata"
 import { cleanCartPoNumberMiddleware } from "./middlewares/clean-cart-po-number"
 import { forceTeamStoreBulkAddress, refuseAddsToTeamStoreCart } from "./middlewares/team-store-cart-guard"
+import { refuseOtherAccountsCart } from "./middlewares/cart-transfer-guard"
 import { cleanCartRushRequestMiddleware } from "./middlewares/clean-cart-rush-request"
 import { cleanCartSplitDeliveryMiddleware } from "./middlewares/clean-cart-split-delivery"
 import { orgCheckoutCompleteGuard, orgPaymentSessionGuard } from "./middlewares/org-checkout-guard"
@@ -123,6 +124,12 @@ export default defineMiddlewares({
       matcher: "/store/carts/:id",
       methods: ["POST"],
       middlewares: [cleanCartPoNumberMiddleware, cleanCartRushRequestMiddleware, cleanCartSplitDeliveryMiddleware, forceTeamStoreBulkAddress],
+    },
+    {
+      // Signing in claims the browser's cart: never one that belongs to another account.
+      matcher: "/store/carts/:id/customer",
+      methods: ["POST"],
+      middlewares: [authenticate("customer", ["session", "bearer"]), refuseOtherAccountsCart],
     },
     {
       // Pricing invariant — last gate before a cart becomes an order.

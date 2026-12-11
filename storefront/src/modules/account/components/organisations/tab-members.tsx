@@ -176,6 +176,11 @@ export default function MembersTab({ orgId, members, meCustomerId }: Props) {
                   <p className="text-xs text-ui-fg-muted">
                     {ROLE_LABEL[i.role]} · expires {new Date(i.expires_at).toLocaleDateString("en-AU", { timeZone: "Australia/Sydney" })}
                   </p>
+                  {i.bounced ? (
+                    <p className="mt-1 text-xs font-semibold text-rose-700" data-testid="invite-bounced">
+                      This email bounced. Check the address, then cancel this invitation and send a new one.
+                    </p>
+                  ) : null}
                 </div>
                 <div className="flex items-center gap-3">
                   <button
