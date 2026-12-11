@@ -21,6 +21,7 @@ import {
 } from "./scp-resolve-garment-unit-price"
 import { classifyCartAddError, extractWorkflowErrorMessage } from "./cart-workflow-error"
 import { computeScpLineDescriptor, type ScpLineDescriptor } from "./scp-line-descriptor"
+import { archiveLineDesigns } from "./side-layouts-archive"
 import { TEAM_STORE_CART_ONLY_MESSAGE, cartTeamStoreId } from "./team-store"
 
 export type ScpAddLineInput = {
@@ -129,6 +130,9 @@ export async function addScpLinesToCart(
       }
     })
   )
+
+  // Heavy vector layouts → R2, after pricing; N size lines of one design share one upload.
+  await archiveLineDesigns(scope, priced.flatMap((d) => (d ? [d.metadata] : [])), `cart-${cartId}`)
 
   const beforeRows = await query.graph({
     entity: "cart",

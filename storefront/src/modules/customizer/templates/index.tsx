@@ -1,6 +1,6 @@
 "use client"
 
-import { addToCartSafe, deleteLineItem, getScpCartAggregate, retrieveCart, updateScpDesignInCart } from "@lib/data/cart"
+import { addToCartSafe, deleteLineItem, getCartLineCustomizerDesign, getScpCartAggregate, retrieveCart, updateScpDesignInCart } from "@lib/data/cart"
 import { createMyDesign, getMyDesign, updateMyDesign } from "@lib/data/designs"
 import { createArtwork, listMyArtwork } from "@lib/data/artwork"
 import { getOrderLineCustomizerMetadata } from "@lib/data/orders"
@@ -2131,7 +2131,11 @@ export default function CustomizerTemplate({
           return
         }
         const meta = (line.metadata ?? {}) as { customizerDesign?: CustomizerMetadata }
-        const design = meta.customizerDesign
+        // Big vector designs keep their full layouts in R2: fetch them back to edit.
+        const design = meta.customizerDesign?.sideLayouts_archived_url
+          ? (await getCartLineCustomizerDesign(line.id)) ?? meta.customizerDesign
+          : meta.customizerDesign
+        if (cancelled) return
         if (design && Array.isArray(design.sizes) && design.sizes.length > 0) {
           setSizeMatrix(design.sizes)
         }
@@ -2248,7 +2252,11 @@ export default function CustomizerTemplate({
         const firstMeta = (siblings[0]?.metadata ?? {}) as {
           customizerDesign?: CustomizerMetadata
         }
-        const design = firstMeta.customizerDesign
+        // Big vector designs keep their full layouts in R2: fetch them back to edit.
+        const design = firstMeta.customizerDesign?.sideLayouts_archived_url
+          ? (await getCartLineCustomizerDesign(siblings[0].id)) ?? firstMeta.customizerDesign
+          : firstMeta.customizerDesign
+        if (cancelled) return
         if (design && Array.isArray(design.sizes) && design.sizes.length > 0) {
           setSizeMatrix(design.sizes)
         }

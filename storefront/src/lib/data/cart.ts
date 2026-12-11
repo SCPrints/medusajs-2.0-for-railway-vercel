@@ -2,6 +2,8 @@
 
 import { MEDUSA_BACKEND_URL, sdk } from "@lib/config"
 import medusaError from "@lib/util/medusa-error"
+import { restoreArchivedSideLayouts } from "@lib/util/restore-side-layouts"
+import type { CustomizerMetadata } from "@modules/customizer/lib/types"
 import {
   SCP_PRINT_PRICING_VERSION,
   type ScpPrintSizeId,
@@ -69,6 +71,18 @@ function assertLineItemsLookHealthy(cart: unknown, source: string) {
         `Cart ${c?.id ?? "?"}, broken lines: ${JSON.stringify(broken)}`
     )
   }
+}
+
+/**
+ * A line's design from the shopper's own cart with its full layouts (big
+ * vector designs keep them in R2). Takes only the line id, so nothing outside
+ * the cart's stored link is ever fetched.
+ */
+export async function getCartLineCustomizerDesign(lineId: string): Promise<CustomizerMetadata | null> {
+  const cart = await retrieveCart()
+  const line = cart?.items?.find((i) => i.id === lineId)
+  const design = (line?.metadata as { customizerDesign?: CustomizerMetadata } | null | undefined)?.customizerDesign
+  return design && typeof design === "object" ? restoreArchivedSideLayouts(design) : null
 }
 
 export async function retrieveCart() {
@@ -600,11 +614,13 @@ export async function addScpLineItemsBatchSafe(input: {
     metadata?: Record<string, unknown>
     printSizeId: ScpPrintSizeId
   }>
+  /** The design's sideLayouts, sent once for every line (left out of each line's customizerDesign). */
+  sharedSideLayouts?: unknown[]
 }): Promise<
   | { ok: true; itemsAdded: number; itemsAfter: number }
   | { ok: false; error: string }
 > {
-  const { countryCode, items } = input
+  const { countryCode, items, sharedSideLayouts } = input
 
   if (items.length === 0) {
     return { ok: false, error: "No items to add." }
@@ -634,6 +650,7 @@ export async function addScpLineItemsBatchSafe(input: {
           print_size_id: it.printSizeId,
         },
       })),
+      ...(sharedSideLayouts ? { shared_side_layouts: sharedSideLayouts } : {}),
     })
     const response = (raw ?? {}) as {
       ok?: boolean

@@ -8,7 +8,7 @@ jest.mock("@lib/data/cart", () => ({
 
 import { addScpLineItemsBatchSafe, addScpLineItemToCartSafe } from "@lib/data/cart"
 
-import { addCartBatch, buildCartBatchItems, removeReplacedLines } from "./cart"
+import { addCartBatch, buildCartBatchItems, removeReplacedLines, shareSideLayouts } from "./cart"
 
 const IMG = `data:image/png;base64,${"A".repeat(400)}`
 
@@ -72,6 +72,33 @@ describe("addCartBatch", () => {
     expect(addScpLineItemToCartSafe).toHaveBeenCalledTimes(1)
     await addCartBatch([item, item, item], "au")
     expect(addScpLineItemsBatchSafe).toHaveBeenCalledTimes(1)
+  })
+
+  it("sends one design's layouts once, not once per size", async () => {
+    const layouts = [{ side: "front", objects: [{ type: "Group", objects: [{ type: "Path", path: [["M", 0, 0]] }] }] }]
+    const cell = (variantId: string) => ({
+      variantId,
+      quantity: 2,
+      printSizeId: "up_to_a4" as const,
+      metadata: { customizerDesign: { type: "fabric_customizer", variantId, sideLayouts: layouts }, product_handle: "tee" },
+    })
+    await addCartBatch([cell("v1"), cell("v2"), cell("v3")], "au")
+    const sent = (addScpLineItemsBatchSafe as jest.Mock).mock.calls[0][0]
+    expect(sent.sharedSideLayouts).toBe(layouts)
+    expect(sent.items.map((it: any) => it.metadata.customizerDesign)).toEqual([
+      { type: "fabric_customizer", variantId: "v1" },
+      { type: "fabric_customizer", variantId: "v2" },
+      { type: "fabric_customizer", variantId: "v3" },
+    ])
+    expect(sent.items[0].metadata.product_handle).toBe("tee")
+  })
+
+  it("keeps each line's layouts when they differ, or there are none", () => {
+    const a = { variantId: "v1", quantity: 1, printSizeId: "up_to_a4" as const, metadata: { customizerDesign: { sideLayouts: [{ side: "front", objects: [1] }] } } }
+    const b = { ...a, metadata: { customizerDesign: { sideLayouts: [{ side: "front", objects: [2] }] } } }
+    expect(shareSideLayouts([a, b])).toEqual({ items: [a, b] })
+    const plain = { ...a, metadata: {} }
+    expect(shareSideLayouts([plain, plain])).toEqual({ items: [plain, plain] })
   })
 
   it("throws the server's message", async () => {

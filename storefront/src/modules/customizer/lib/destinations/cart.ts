@@ -86,8 +86,28 @@ export async function addCartBatch(items: CartBatchItem[], countryCode: string):
     if (!result.ok) throw new Error(result.error)
     return
   }
-  const result = await addScpLineItemsBatchSafe({ countryCode, items })
+  const result = await addScpLineItemsBatchSafe({ countryCode, ...shareSideLayouts(items) })
   if (!result.ok) throw new Error(result.error)
+}
+
+/**
+ * Every cell of one design carries the same sideLayouts: send them once, not
+ * once per size. A big vector design (3.7 MB) in two sizes is over Vercel's
+ * 4.5 MB request limit. The backend puts them back on each line.
+ */
+export function shareSideLayouts(items: CartBatchItem[]): { items: CartBatchItem[]; sharedSideLayouts?: unknown[] } {
+  const layoutsOf = (it: CartBatchItem) => (it.metadata.customizerDesign as { sideLayouts?: unknown } | undefined)?.sideLayouts
+  const first = layoutsOf(items[0])
+  if (!Array.isArray(first) || first.length === 0) return { items }
+  const json = JSON.stringify(first)
+  if (!items.every((it) => JSON.stringify(layoutsOf(it)) === json)) return { items }
+  return {
+    sharedSideLayouts: first,
+    items: items.map((it) => {
+      const { sideLayouts: _omit, ...design } = it.metadata.customizerDesign as Record<string, unknown>
+      return { ...it, metadata: { ...it.metadata, customizerDesign: design } }
+    }),
+  }
 }
 
 /**

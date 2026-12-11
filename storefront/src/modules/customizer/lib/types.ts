@@ -249,6 +249,8 @@ export type CustomizerMetadata = {
    * at this R2 URL instead. Rehydration paths re-inline from it server-side.
    */
   sideLayouts_archived_url?: string
+  /** Set with the archive URL: inline `sideLayouts` is a light copy (no vector data), not the design. */
+  sideLayouts_light?: boolean
   printArea: RenderPlacement
   /**
    * Canvas px the design was authored on (since 2026-10-29). Reopening rescales

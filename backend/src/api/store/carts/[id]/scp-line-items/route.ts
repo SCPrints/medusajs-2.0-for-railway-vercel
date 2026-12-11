@@ -18,6 +18,7 @@ import {
   extractWorkflowErrorMessage,
 } from "../../../../../lib/cart-workflow-error"
 import { computeScpLineDescriptor } from "../../../../../lib/scp-line-descriptor"
+import { archiveLineDesigns } from "../../../../../lib/side-layouts-archive"
 
 const cartParamsSchema = z.object({
   id: z.string().min(1),
@@ -155,6 +156,8 @@ async function scpLineItemsPostHandler(req: MedusaRequest, res: MedusaResponse) 
     tierIndex,
     decoratedSides,
   } = descriptor
+  // Heavy vector layouts → R2 after pricing; the light copy keeps every pricing key.
+  await archiveLineDesigns(req.scope, [mergedMetadata], `cart-${cartId}`)
 
   // Capture the cart's existing line count so we can verify the workflow
   // actually appended a row. addToCartWorkflow can no-op silently in some

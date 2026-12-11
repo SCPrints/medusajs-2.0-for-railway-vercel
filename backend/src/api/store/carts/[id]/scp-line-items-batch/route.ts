@@ -31,6 +31,8 @@ const itemSchema = z.object({
 // inviting a denial-of-service surface.
 const bodySchema = z.object({
   items: z.array(itemSchema).min(1).max(300),
+  /** One design's sideLayouts, sent once for every line (the Studio leaves them off each line). */
+  shared_side_layouts: z.array(z.unknown()).optional(),
 })
 
 /**
@@ -93,7 +95,15 @@ async function scpLineItemsBatchPostHandler(
   }
 
   const cartId = parsedParams.data.id
-  const items = parsedBody.data.items
+  const shared = parsedBody.data.shared_side_layouts
+  const items = shared
+    ? parsedBody.data.items.map((item) => {
+        const design = item.metadata?.customizerDesign
+        return design && typeof design === "object"
+          ? { ...item, metadata: { ...item.metadata, customizerDesign: { ...(design as object), sideLayouts: shared } } }
+          : item
+      })
+    : parsedBody.data.items
 
   // Shared with the bundle wizard route — see lib/scp-add-lines.ts.
   const result = await addScpLinesToCart(

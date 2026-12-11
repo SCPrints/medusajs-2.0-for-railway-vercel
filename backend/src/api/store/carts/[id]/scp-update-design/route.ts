@@ -37,6 +37,7 @@ import {
 } from "../../../../../lib/scp-resolve-garment-unit-price"
 import { recomputeScpCartPricing } from "../../../../../lib/recompute-scp-cart-pricing"
 import { getPostHog } from "../../../../../lib/posthog"
+import { archiveSideLayoutsIfLarge } from "../../../../../lib/side-layouts-archive"
 
 const cartParamsSchema = z.object({
   id: z.string().min(1),
@@ -260,6 +261,12 @@ async function scpUpdateDesignPostHandler(
     req.scope,
     typeof cart.customer_id === "string" ? cart.customer_id : null,
     { customizerDesign: newCustomizerDesign }
+  )
+  // Heavy vector layouts → R2 once for every line; the light copy keeps every pricing key.
+  designMetadataAsLine.customizerDesign = await archiveSideLayoutsIfLarge(
+    req.scope,
+    designMetadataAsLine.customizerDesign as Record<string, unknown>,
+    `cart-${cartId}`
   )
   const decoratedSides = decoratedSidesFromLineMetadata(designMetadataAsLine)
   if (decoratedSides.length < 1) {
