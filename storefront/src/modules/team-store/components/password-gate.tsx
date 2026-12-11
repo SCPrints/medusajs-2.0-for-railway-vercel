@@ -4,10 +4,12 @@ import { unlockTeamStore } from "@lib/data/team-stores"
 import { useRouter } from "next/navigation"
 import { useState } from "react"
 
-export default function PasswordGate({ handle, title, wrong }: { handle: string; title: string; wrong: boolean }) {
+export default function PasswordGate({ handle, title, wrong, locked }: { handle: string; title: string; wrong: boolean; locked?: boolean }) {
   const router = useRouter()
   const [password, setPassword] = useState("")
-  const [error, setError] = useState<string | null>(wrong ? "That password isn't right." : null)
+  const [error, setError] = useState<string | null>(
+    locked ? "Too many wrong passwords. Try again in 15 minutes." : wrong ? "That password isn't right." : null
+  )
   const [busy, setBusy] = useState(false)
 
   return (

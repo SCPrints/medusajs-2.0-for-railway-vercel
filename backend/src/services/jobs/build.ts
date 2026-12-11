@@ -215,7 +215,10 @@ export async function getJob(container: MedusaContainer, rawId: string): Promise
     : (((quote?.line_items as any)?.items ?? []) as any[]).map((li, i) => ({
         id: li.id ?? `line-${i}`,
         title: li.title ?? "Item",
-        subtitle: li.description ?? null,
+        // A team store run's names per size go in description: the folded row hides subtitle.
+        ...(String(li.group_id ?? "").startsWith("ts_")
+          ? { subtitle: null, description: li.description ?? null }
+          : { subtitle: li.description ?? null }),
         quantity: Number(li.quantity ?? 0),
         unit_price: num(li.unit_price),
         total: num(li.total) ?? (num(li.unit_price) != null ? (num(li.unit_price) as number) * Number(li.quantity ?? 0) : null),

@@ -19,7 +19,7 @@ import { colourFrontImage } from "../../../../../lib/sizing-kit"
 import { designMockups, itemVariants, namedLineUnits, sizeSurcharges } from "../../../../../lib/team-store"
 import { loadProductsByHandle, loadVariantBasePrices } from "../../../../../services/team-store/catalog"
 import { TEAM_STORE_MODULE } from "../../../../../modules/team-store"
-import { verifyStorePassword } from "../../../../../services/team-store/sign"
+import { PASSWORD_LOCKED_MESSAGE, checkStorePassword } from "../../../../../services/team-store/password-guesses"
 
 const schema = z.object({
   team_store_id: z.string().min(1),
@@ -64,9 +64,9 @@ export async function POST(req: MedusaRequest, res: MedusaResponse) {
   if (buyerState(store, new Date()) !== "open") {
     throw new MedusaError(MedusaError.Types.NOT_ALLOWED, "This team store isn't taking orders right now.")
   }
-  if (!verifyStorePassword(store.password_hash, body.password)) {
-    throw new MedusaError(MedusaError.Types.NOT_ALLOWED, "This team store needs its password.")
-  }
+  const check = checkStorePassword(store, body.password, req)
+  if (check === "locked") throw new MedusaError(MedusaError.Types.NOT_ALLOWED, PASSWORD_LOCKED_MESSAGE)
+  if (check !== "ok") throw new MedusaError(MedusaError.Types.NOT_ALLOWED, "This team store needs its password.")
 
   const itemIds = [...new Set(body.lines.map((l) => l.item_id))]
   const items: any[] = await service.listTeamStoreItems({ id: itemIds, team_store_id: store.id, is_active: true }, { take: itemIds.length })

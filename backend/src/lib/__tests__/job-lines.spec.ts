@@ -11,6 +11,29 @@ const raw = (over: Partial<RawJobLine> & { id: string; title: string }): RawJobL
 })
 
 describe("groupJobLines", () => {
+  it("folds a team store run into one row per item with size totals and every size's names", () => {
+    const run = (size: string, quantity: number, names?: string) =>
+      raw({ id: `ts_tsitem_1_${size}`, title: `Crest polo — Navy — ${size}`, quantity, total: quantity * 35, group_id: "ts_tsitem_1", description: names ? `Names (${size}): ${names}` : null })
+    const out = groupJobLines([
+      run("M", 3, "J. SMITH, K. LEE"),
+      run("S", 1),
+      run("2XL", 2, "BIG AL"),
+      raw({ id: "ts_tsitem_2_L", title: "Cap — L", quantity: 5, total: 100, group_id: "ts_tsitem_2" }),
+    ])
+    expect(out.map((l) => [l.title, l.quantity, l.sizes, l.total, l.description])).toEqual([
+      ["Crest polo — Navy", 6, "S 1 · M 3 · 2XL 2", 210, "Names (M): J. SMITH, K. LEE · Names (2XL): BIG AL"],
+      ["Cap", 5, "L 5", 100, null],
+    ])
+  })
+
+  it("shows a note shared by every size once", () => {
+    const out = groupJobLines([
+      raw({ id: "o1", title: "Tee / S", product_id: "p1", option_values: { Size: "S" }, description: "Left chest" }),
+      raw({ id: "o2", title: "Tee / M", product_id: "p1", option_values: { Size: "M" }, description: "Left chest" }),
+    ])
+    expect(out[0].description).toBe("Left chest")
+  })
+
   it("folds pricer lines into one row per colour with a size string, keeping the design group's margin", () => {
     const lines = [
       raw({ id: "jp_r_row1:S", title: "Harbourside — Sprint Polo, Navy / S", quantity: 4, total: 195.6, group_id: "g1" }),

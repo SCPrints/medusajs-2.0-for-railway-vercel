@@ -53,6 +53,9 @@ export function lineGroup(l: RawJobLine): { key: string; title: string; size: st
     const { base } = splitTitle(l.title)
     return { key: `jp_r_${jp[1]}`, title: base, size: jp[2] === "any" ? null : jp[2] }
   }
+  // Team store run lines (team-store.ts runQuoteLines): "<item> — <size>", grouped per item.
+  const run = l.group_id?.startsWith("ts_") ? l.title.match(/^(.*) — ([^—]+)$/) : null
+  if (run) return { key: l.group_id as string, title: run[1].trim(), size: run[2].trim() }
   const opts = l.option_values && typeof l.option_values === "object" ? l.option_values : null
   if (opts && l.product_id) {
     let size: string | null = null
@@ -107,7 +110,8 @@ export function groupJobLines(raw: RawJobLine[], marginFor: (groupKey: string, l
       total: totals.length ? Math.round(totals.reduce((a, b) => a + b, 0) * 100) / 100 : null,
       thumbnail: g.lines.map((l) => l.thumbnail).find(Boolean) ?? null,
       decorated: g.lines.some((l) => l.decorated),
-      description: first.description ?? null,
+      // Notes that differ by size (a run's names per size) all survive the fold.
+      description: [...new Set(g.lines.map((l) => l.description).filter(Boolean))].join(" · ") || null,
       sizes_pending: g.lines.some((l) => l.sizes_pending),
       sample: g.lines.some((l) => l.sample),
       sizes: sizes || null,

@@ -29,7 +29,7 @@ describe("names reach the production run", () => {
       { id: "o2", status: "pending", items: [line("M", 1, "J. SMITH"), line("L", 1)] },
     ])
     expect(s.items[0].sizes).toEqual([{ size: "M", quantity: 3, names: ["J. SMITH", "K. LEE"] }, { size: "L", quantity: 1 }])
-    expect(runQuoteLines(s).map((l) => l.description)).toEqual(["Names: J. SMITH, K. LEE", null])
+    expect(runQuoteLines(s).map((l) => l.description)).toEqual(["Names (M): J. SMITH, K. LEE", null])
   })
 })
 

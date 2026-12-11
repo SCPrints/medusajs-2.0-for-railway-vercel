@@ -19,7 +19,7 @@ export default async function TeamStorePage({ params }: Params) {
   if (result.kind === "password") {
     return (
       <div className="content-container">
-        <PasswordGate handle={handle} title={result.title} wrong={result.wrong} />
+        <PasswordGate handle={handle} title={result.title} wrong={result.wrong} locked={result.locked} />
       </div>
     )
   }

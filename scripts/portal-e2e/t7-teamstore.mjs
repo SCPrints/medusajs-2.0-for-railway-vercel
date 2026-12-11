@@ -105,6 +105,16 @@ check("right password opens it", r.status === 200, r.status)
 c = await newCart(parent2.token)
 r = await api("POST", `/store/carts/${c.id}/team-store-items`, { token: parent2.token, body: { team_store_id: sid, lines: [{ item_id: itemId, variant_id: st.V["test-polo|Navy / S"], quantity: 1 }] } })
 check("can't add to cart without the password", r.status >= 400, r.status)
+// The storefront relay forwards each shopper's IP (the relay secret is blank here, so it's trusted).
+const guess = (pw, ip) => api("GET", `/store/team-stores/${handle}`, { headers: { "x-team-store-password": pw, "x-scp-client-ip": ip } })
+for (let i = 0; i < 10; i++) await guess(`nope${i}`, "10.9.9.1")
+r = await guess("wings2027", "10.9.9.1")
+check("10 wrong passwords lock that visitor out for a while, even with the right one", r.status === 429 && r.body.locked === true, [r.status, r.body])
+r = await guess("wings2027", "10.9.9.2")
+check("another buyer still gets in", r.status === 200, r.status)
+c = await newCart(parent2.token)
+r = await api("POST", `/store/carts/${c.id}/team-store-items`, { token: parent2.token, headers: { "x-scp-client-ip": "10.9.9.1" }, body: { team_store_id: sid, password: "wings2027", lines: [{ item_id: itemId, variant_id: st.V["test-polo|Navy / S"], quantity: 1 }] } })
+check("the locked visitor can't add to cart either", r.status >= 400 && /Too many wrong passwords/.test(JSON.stringify(r.body)), r.body)
 await A("POST", `/admin/team-stores/${sid}`, { password: "" })
 
 describe("Close and the production run")
@@ -119,6 +129,9 @@ const sRow = (await db.query(`select status, quote_id from team_store where id=$
 check("store closed with a production-run job", sRow.status === "closed" && !!sRow.quote_id, sRow)
 const q = (await db.query(`select status, metadata, message from quote where id=$1`, [sRow.quote_id])).rows[0]
 check("run job is accepted, from the team store, mentions the $30 to pay back", q?.status === "accepted" && /30\.00/.test(q?.message ?? ""), q)
+r = await A("GET", `/admin/jobs/${sRow.quote_id}`)
+const jobLines = r.body.job?.lines ?? []
+check("run's job page: one row for the polo with size totals S 1 · M 3 · L 2", jobLines.length === 1 && jobLines[0].sizes === "S 1 · M 3 · L 2" && jobLines[0].quantity === 6, jobLines.map((l) => [l.title, l.sizes, l.quantity]))
 c = await newCart(parent2.token)
 r = await api("POST", `/store/carts/${c.id}/team-store-items`, { token: parent2.token, body: { team_store_id: sid, lines: [{ item_id: itemId, variant_id: st.V["test-polo|Navy / S"], quantity: 1 }] } })
 check("closed store takes no more orders", r.status >= 400, r.status)

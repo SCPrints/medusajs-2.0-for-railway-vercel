@@ -347,7 +347,7 @@ export function runQuoteLines(summary: RunSummary): Array<Record<string, unknown
       id: `ts_${item.item_id}_${s.size}`.replace(/[^a-zA-Z0-9_-]/g, "_"),
       title: `${item.title} — ${s.size}`,
       // Whose names go on which garments (items that ask for a name).
-      description: s.names?.length ? `Names: ${s.names.join(", ")}` : null,
+      description: s.names?.length ? `Names (${s.size}): ${s.names.join(", ")}` : null,
       quantity: s.quantity,
       unit_price: unit,
       total: round2(unit * s.quantity),

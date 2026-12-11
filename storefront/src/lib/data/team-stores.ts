@@ -1,6 +1,7 @@
 "use server"
 
 import { MEDUSA_BACKEND_URL } from "@lib/config"
+import { leadRelayHeaders } from "@lib/util/lead-relay"
 import { cookies } from "next/headers"
 
 /**
@@ -53,7 +54,7 @@ export type TeamStoreView = {
 
 export type TeamStoreResult =
   | { kind: "ok"; view: TeamStoreView }
-  | { kind: "password"; title: string; wrong: boolean }
+  | { kind: "password"; title: string; wrong: boolean; locked?: boolean }
   | { kind: "missing" }
 
 const cookieName = (handle: string) => `scp_tstore_${handle.replace(/[^a-z0-9-]/gi, "")}`
@@ -62,6 +63,8 @@ async function backend(path: string, init: { method?: string; headers?: Record<s
   const headers: Record<string, string> = { "Content-Type": "application/json", ...(init.headers ?? {}) }
   const key = process.env.NEXT_PUBLIC_MEDUSA_PUBLISHABLE_KEY?.trim()
   if (key) headers["x-publishable-api-key"] = key
+  // The shopper's IP, so wrong-password lockouts hit only the guesser (not everyone behind our servers).
+  Object.assign(headers, await leadRelayHeaders({ botCheck: false }))
   const res = await fetch(`${MEDUSA_BACKEND_URL}${path}`, {
     method: init.method ?? "GET",
     headers,
@@ -82,6 +85,7 @@ export async function getTeamStore(handle: string): Promise<TeamStoreResult> {
     headers: password ? { "x-team-store-password": password } : {},
   })
   if (r.status === 401) return { kind: "password", title: r.json?.title ?? "Team store", wrong: !!r.json?.wrong }
+  if (r.status === 429) return { kind: "password", title: r.json?.title ?? "Team store", wrong: false, locked: true }
   if (!r.ok) return { kind: "missing" }
   return { kind: "ok", view: r.json as TeamStoreView }
 }
@@ -92,6 +96,7 @@ export async function unlockTeamStore(handle: string, password: string): Promise
     headers: { "x-team-store-password": password },
   })
   if (r.status === 401) return { ok: false, error: "That password isn't right." }
+  if (r.status === 429) return { ok: false, error: "Too many wrong passwords. Try again in 15 minutes." }
   if (!r.ok) return { ok: false, error: "This store isn't available." }
   ;(await cookies()).set(cookieName(handle), password, {
     httpOnly: true,

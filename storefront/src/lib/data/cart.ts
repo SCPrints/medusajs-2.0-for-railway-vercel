@@ -2,6 +2,7 @@
 
 import { MEDUSA_BACKEND_URL, sdk } from "@lib/config"
 import medusaError from "@lib/util/medusa-error"
+import { leadRelayHeaders } from "@lib/util/lead-relay"
 import { restoreArchivedSideLayouts } from "@lib/util/restore-side-layouts"
 import type { CustomizerMetadata } from "@modules/customizer/lib/types"
 import {
@@ -369,7 +370,7 @@ export async function addToCartSafe(input: {
   }
 }
 
-async function postJsonMedusa(path: string, body: Record<string, unknown>) {
+async function postJsonMedusa(path: string, body: Record<string, unknown>, extraHeaders: Record<string, string> = {}) {
   const envKey = process.env.NEXT_PUBLIC_MEDUSA_PUBLISHABLE_KEY?.trim()
   let publishableKey = envKey
   if (!publishableKey) {
@@ -398,7 +399,7 @@ async function postJsonMedusa(path: string, body: Record<string, unknown>) {
     "Content-Type": "application/json",
     "x-publishable-api-key": publishableKey,
   }
-  Object.assign(headers, await getAuthHeaders())
+  Object.assign(headers, await getAuthHeaders(), extraHeaders)
 
   const res = await fetch(`${MEDUSA_BACKEND_URL}${path}`, {
     method: "POST",
@@ -749,7 +750,7 @@ export async function addTeamStoreItemsToCart(input: {
         quantity: l.quantity,
         ...(l.names?.length ? { names: l.names } : {}),
       })),
-    })
+    }, await leadRelayHeaders({ botCheck: false })) // the shopper's IP, for the password guess limit
     updateTag("cart")
     return { ok: true }
   } catch (error) {
