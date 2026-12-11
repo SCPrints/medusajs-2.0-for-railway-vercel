@@ -186,6 +186,10 @@ All other env vars (Medusa core, AS Colour, Stripe, etc.) are documented in [bac
 | `LISTING_VIA_SEARCH` | Optional. `true` routes category/store/collection/brand product **listings** (price sort + brand/fabric/price/stock/type/tag filters) through Meilisearch instead of the in-memory catalog scan. Default off. **Only flip to `true` after a reindex** has run against the target Meili (so the `min_price_aud` / `category_ids` / `in_stock` fields + sortable/filterable settings exist) — a premature flip 400s and silently falls back to the legacy scan. `NEXT_PUBLIC_LISTING_VIA_SEARCH` is an accepted alias. See "Listing via search" below. |
 | `PRINT_PROFILES_ENABLED` | Optional. `true` makes the customizer read each product's explicit **print profile** (printable areas + techniques + sizes) instead of inferring them from the title/tags. Default off. **Only flip to `true` after** seeding profiles + running `backfill-print-profiles.ts` so every product is assigned — otherwise unassigned products fall back to the legacy heuristics. `NEXT_PUBLIC_PRINT_PROFILES_ENABLED` is an accepted alias. See "Print profiles" above. |
 
+## Shop-to-backend retries (`storefront/src/lib/util/fetch-retry.ts`)
+
+`config.ts` wraps the server's `fetch` once. A fetch that throws (the connection never opened) is retried up to 3 times, even for writes. A read (GET/HEAD) to our backend answered 502/503/504 by Fly's proxy is retried once after 300 ms (12 Dec 2026: shoppers saw "Bad Gateway" on product pages, Aug–Nov). Writes answered 5xx are never repeated, because the backend may have done the work. The middleware's `/store/regions` fetch has its own 5 s timeout and a minute's back-off.
+
 ## First-time setup checklist
 
 1. `cd backend && pnpm install && cd ../storefront && pnpm install`
