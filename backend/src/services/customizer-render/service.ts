@@ -624,6 +624,68 @@ const garmentCoverMatchCanvas = async (
     .toBuffer()
 }
 
+/**
+ * Same problem for the print file: rendered at editor size, a 9 cm chest logo
+ * came out 77×13 px (order #130) — useless for production and pixelated on the
+ * proof PDF. Rasterise the whole print frame at least this big; the inlined
+ * originals are already capped at MAX_INLINE_IMAGE_EDGE, so this is ~their size.
+ * ponytail: a fixed floor, not true DPI — the frame's cm size isn't in the payload.
+ */
+const PRINT_MIN_LONG_EDGE = 3000
+
+/**
+ * The frame is rasterised at PRINT_MIN_LONG_EDGE, so artwork filling a third of
+ * it came out a third of that (10 Dec 2026: a vector logo across track pants,
+ * 786×240 px). Re-render just the cropped region so the ARTWORK's long edge is
+ * PRINT_MIN_LONG_EDGE: wrap the SVG in an outer one whose viewBox is the crop.
+ * Vector uploads gain real detail; rasters are inlined at ≤ MAX_INLINE_IMAGE_EDGE
+ * so they come back at about their own size. Any failure keeps the first crop.
+ */
+// ponytail: still a fixed px target, not true DPI — the frame's cm size isn't in the payload.
+const enlargeCropToPrintSize = async (
+  crop: Buffer,
+  artworkSvg: string,
+  at: { left: number; top: number; frameWidth: number; frameHeight: number }
+): Promise<Buffer> => {
+  try {
+    const { width: cw = 0, height: ch = 0 } = await sharp(crop).metadata()
+    if (!cw || !ch || Math.max(cw, ch) >= PRINT_MIN_LONG_EDGE) return crop
+
+    const inlined = await inlineRemoteSvgImages(artworkSvg)
+    const start = inlined.indexOf("<svg")
+    if (start < 0) return crop
+    const inner = inlined.slice(start) // drop the XML prolog / doctype: not allowed mid-document
+    // SVG's own size in user units (density 72 = 1 px per unit); the frame may have been resized from it.
+    const own = await sharp(Buffer.from(inner), { density: 72 }).metadata()
+    if (!own.width || !own.height) return crop
+    const ux = own.width / at.frameWidth
+    const uy = own.height / at.frameHeight
+
+    const pad = 2 // frame px, so anti-aliased edges aren't clipped; trimmed off again below
+    const scale = PRINT_MIN_LONG_EDGE / Math.max(cw, ch)
+    const outW = Math.round((cw + pad * 2) * scale)
+    const outH = Math.round((ch + pad * 2) * scale)
+    const viewBox = [(at.left - pad) * ux, (at.top - pad) * uy, (cw + pad * 2) * ux, (ch + pad * 2) * uy].join(" ")
+    const wrapped = `<svg xmlns="http://www.w3.org/2000/svg" width="${outW}" height="${outH}" viewBox="${viewBox}" preserveAspectRatio="none">${inner}</svg>`
+
+    const big = await sharp(Buffer.from(wrapped), { density: 72 })
+      .ensureAlpha()
+      .trim({ threshold: 8, lineArt: true })
+      .png({ compressionLevel: 9 })
+      .toBuffer({ resolveWithObject: true })
+    // Same picture, just bigger? An SVG the wrap doesn't suit (no width/height of its own)
+    // renders blank or shifted, and then the trim doesn't land on the expected size.
+    // 3 frame px: the first pass's soft edge (and its resample to the canvas size) trims
+    // up to ~2.5 frame px wider than this sharp pass on real Studio exports.
+    const tolerance = 3 * scale + 2
+    const asExpected =
+      Math.abs(big.info.width - cw * scale) <= tolerance && Math.abs(big.info.height - ch * scale) <= tolerance
+    return asExpected ? big.data : crop
+  } catch {
+    return crop
+  }
+}
+
 export const renderPrintAsset = async (payload: RenderRequestPayload) => {
   const svgBuffer = Buffer.from(payload.artworkSvg)
   const { canvas: outCanvas, density, k } = mockupOutputSize(payload.canvas, PRINT_MIN_LONG_EDGE)
@@ -641,11 +703,17 @@ export const renderPrintAsset = async (payload: RenderRequestPayload) => {
    * In that case we fall back to the print rectangle from the payload + trim inside that.
    */
   let printBuffer: Buffer
+  // Top-left of the crop in frame px (sharp reports trim offsets as negatives).
+  let cropLeft = 0
+  let cropTop = 0
   try {
-    printBuffer = await sharp(alphaSource)
+    const trimmed = await sharp(alphaSource)
       .trim({ threshold: 8, lineArt: true })
       .png({ compressionLevel: 9 })
-      .toBuffer()
+      .toBuffer({ resolveWithObject: true })
+    printBuffer = trimmed.data
+    cropLeft = -(trimmed.info.trimOffsetLeft ?? 0)
+    cropTop = -(trimmed.info.trimOffsetTop ?? 0)
   } catch {
     printBuffer = alphaSource
   }
@@ -667,13 +735,27 @@ export const renderPrintAsset = async (payload: RenderRequestPayload) => {
     const maxH = Math.max(1, imgH - py)
     const ew = clampDimension(Math.round(payload.placement.width * k), 1, maxW)
     const eh = clampDimension(Math.round(payload.placement.height * k), 1, maxH)
-    printBuffer = await sharp(alphaSource)
+    // sharp can't trim straight after extract in one pipeline and report offsets, so two steps.
+    const boxed = await sharp(alphaSource)
       .extract({ left: px, top: py, width: ew, height: eh })
       .ensureAlpha()
+      .png()
+      .toBuffer()
+    const trimmed = await sharp(boxed)
       .trim({ threshold: 16, lineArt: true })
       .png({ compressionLevel: 9 })
-      .toBuffer()
+      .toBuffer({ resolveWithObject: true })
+    printBuffer = trimmed.data
+    cropLeft = px - (trimmed.info.trimOffsetLeft ?? 0)
+    cropTop = py - (trimmed.info.trimOffsetTop ?? 0)
   }
+
+  printBuffer = await enlargeCropToPrintSize(printBuffer, payload.artworkSvg, {
+    left: cropLeft,
+    top: cropTop,
+    frameWidth: imgW,
+    frameHeight: imgH,
+  })
 
   const outMeta = await sharp(printBuffer).metadata()
 
@@ -707,15 +789,6 @@ export const scaledOverlayBox = (width: number, height: number, scale: number) =
  * Render at least this many px on the long edge, same proportions.
  */
 const MOCKUP_MIN_LONG_EDGE = 1600
-
-/**
- * Same problem for the print file: rendered at editor size, a 9 cm chest logo
- * came out 77×13 px (order #130) — useless for production and pixelated on the
- * proof PDF. Rasterise the whole print frame at least this big; the inlined
- * originals are already capped at MAX_INLINE_IMAGE_EDGE, so this is ~their size.
- * ponytail: a fixed floor, not true DPI — the frame's cm size isn't in the payload.
- */
-const PRINT_MIN_LONG_EDGE = 3000
 
 /** Editor canvas → output size and the SVG density that hits it exactly. */
 export const mockupOutputSize = (

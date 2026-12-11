@@ -1,4 +1,6 @@
 import sharp from "sharp"
+import { readFileSync } from "fs"
+import { join } from "path"
 import { mockupOutputSize, renderMockupAsset, renderPrintAsset, scaledOverlayBox } from "../service"
 import { renderRequestSchema } from "../types"
 
@@ -45,10 +47,41 @@ describe("mockup artwork scale", () => {
   })
 
   it("renders the print file at production size, not editor size (order #130: 77 px logo)", async () => {
-    // 40×10 editor-px logo on the 200×250 canvas → scaled 12× with the 3000 px frame.
-    const logo = { ...payload(), artworkSvg: `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}"><rect x="80" y="60" width="40" height="10" fill="#ff0000"/></svg>` }
-    const { width, height } = await renderPrintAsset(logo)
+    // 40×10 editor-px logo on the 200×250 canvas: the logo itself is 3000 px long, not the frame.
+    const logo = { ...payload(), artworkSvg: `<?xml version="1.0"?><svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}"><rect x="80" y="60" width="40" height="10" fill="#ff0000"/><rect x="80" y="60" width="20" height="10" fill="#0000ff"/></svg>` }
+    const { url, width, height } = await renderPrintAsset(logo)
+    expect(Math.abs(width - 3000)).toBeLessThanOrEqual(2)
+    expect(Math.abs(height - 750)).toBeLessThanOrEqual(2)
+    // Same picture, bigger: left half blue, right half red, nothing cut off.
+    const { data, info } = await sharp(Buffer.from(url.split(",")[1], "base64")).raw().toBuffer({ resolveWithObject: true })
+    const at = (x: number, y: number) => [...data.subarray((y * info.width + x) * info.channels, (y * info.width + x) * info.channels + 3)]
+    expect(at(700, 375)).toEqual([0, 0, 255])
+    expect(isRed(at(2300, 375))).toBe(true)
+    expect(isRed(at(width - 3, height - 3))).toBe(true)
+  })
+
+  it("keeps the frame crop when the SVG has no size of its own", async () => {
+    const logo = { ...payload(), artworkSvg: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}"><rect x="80" y="60" width="40" height="10" fill="#ff0000"/></svg>` }
+    const { url, width, height } = await renderPrintAsset(logo)
     expect([width, height]).toEqual([480, 120])
+    const { data } = await sharp(Buffer.from(url.split(",")[1], "base64")).raw().toBuffer({ resolveWithObject: true })
+    expect(isRed([data[0], data[1], data[2]])).toBe(true)
+  })
+
+  it("enlarges a real Studio export (Fabric 7.4 toSVG, frame offset by a 0.85 mockup scale)", async () => {
+    // A blue | red block, exported the way exportSideSvgs does. Its soft first-pass edge once
+    // tripped the size check and the print stayed 412 px wide.
+    const artworkSvg = readFileSync(join(__dirname, "fixtures/studio-print-export.svg"), "utf8")
+    const canvas = { width: 235, height: 294 }
+    const { url, width, height } = await renderPrintAsset({ ...payload(), artworkSvg, canvas, placement: { x: 0, y: 0, ...canvas } })
+    expect(width).toBeGreaterThanOrEqual(2980)
+    expect(Math.abs(width / height - 1.5)).toBeLessThan(0.02)
+    const { data, info } = await sharp(Buffer.from(url.split(",")[1], "base64")).raw().toBuffer({ resolveWithObject: true })
+    const at = (x: number, y: number) => [...data.subarray((y * info.width + x) * info.channels, (y * info.width + x) * info.channels + 3)]
+    const isBlue = ([r, g, b]: number[]) => b > 200 && r < 60 && g < 60
+    const mid = Math.round(height / 2)
+    expect(isBlue(at(10, mid))).toBe(true) // nothing cut off on either side
+    expect(isRed(at(width - 11, mid))).toBe(true)
   })
 
   it("leaves the mockup unchanged without a scale", async () => {
