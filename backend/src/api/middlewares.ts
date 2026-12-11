@@ -235,6 +235,25 @@ export default defineMiddlewares({
       bodyParser: { sizeLimit: "12mb" },
     },
     {
+      // Replacing a tile's photo: same upload. Refused over ~100 KB until 12 Dec 2026.
+      matcher: "/admin/lookbook/:id",
+      methods: ["POST"],
+      bodyParser: { sizeLimit: "12mb" },
+    },
+    {
+      // Staff add / edit an organisation range design: a picture and a print file
+      // (≤8 MB each, lib/org-design-upload.ts) plus the design. Refused over ~100 KB
+      // until 12 Dec 2026.
+      matcher: "/admin/organisations/:id/designs",
+      methods: ["POST"],
+      bodyParser: { sizeLimit: CUSTOMIZER_BODY_LIMIT },
+    },
+    {
+      matcher: "/admin/organisations/:id/designs/:design_id",
+      methods: ["POST"],
+      bodyParser: { sizeLimit: CUSTOMIZER_BODY_LIMIT },
+    },
+    {
       matcher: "/store/carts/:id/scp-line-items",
       methods: ["POST"],
       bodyParser: { sizeLimit: "4mb" },
