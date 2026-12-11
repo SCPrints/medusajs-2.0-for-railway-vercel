@@ -316,6 +316,12 @@ export default defineMiddlewares({
       bodyParser: { sizeLimit: "8mb" },
     },
     {
+      // Quote create takes the same lines (customizerDesign) as the update above.
+      matcher: "/admin/quotes",
+      methods: ["POST"],
+      bodyParser: { sizeLimit: "8mb" },
+    },
+    {
       // Gildan supplier xlsx upload — base64-encoded in the request body.
       // The 2026-01 file is ~600KB on disk → ~2.1MB base64; headroom up to
       // 32mb covers future catalog growth without further config changes.
