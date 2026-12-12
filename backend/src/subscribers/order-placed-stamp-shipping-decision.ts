@@ -26,7 +26,8 @@ export default async function orderPlacedStampShippingDecisionHandler({
   const { data: orders } = await query.graph({
     entity: "order",
     filters: { id: orderId },
-    fields: ["id", "cart_id", "metadata"],
+    // Orders have no cart_id column: the cart comes through the order-cart link.
+    fields: ["id", "metadata", "cart.metadata"],
   })
   const order = orders?.[0]
   if (!order) {
@@ -41,19 +42,8 @@ export default async function orderPlacedStampShippingDecisionHandler({
     return
   }
 
-  const cartId = (order as { cart_id?: string | null }).cart_id
-  if (!cartId) {
-    return
-  }
-
-  const { data: carts } = await query.graph({
-    entity: "cart",
-    filters: { id: cartId },
-    fields: ["id", "metadata"],
-  })
-  const cart = carts?.[0] as { metadata?: Record<string, unknown> } | undefined
-  const cartMetadata = cart?.metadata as Record<string, unknown> | undefined
-  const decision = cartMetadata?.shipping_decision
+  const cart = (order as { cart?: { metadata?: Record<string, unknown> | null } | null }).cart
+  const decision = cart?.metadata?.shipping_decision
   if (!decision) {
     return
   }

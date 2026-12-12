@@ -23,9 +23,9 @@ import { captureEvent } from "../lib/posthog"
  *
  * Quote correlation:
  *   The quote-accept route at `backend/src/api/store/quotes/[id]/accept`
- *   stamps `cart.metadata.quote_id` AND `quote.metadata.cart_id`. We
- *   look up the cart via the order's `cart_id` (Medusa 2.x exposes
- *   it on the order entity), then read its `metadata.quote_id`.
+ *   stamps `cart.metadata.quote_id` AND `quote.metadata.cart_id`. The
+ *   order inherits the cart's metadata; failing that we read the cart
+ *   through the order-cart link.
  *
  * Idempotent — re-firing the subscriber after a successful run is a
  * no-op because `metadata.order_id` is already set.
@@ -52,10 +52,9 @@ export default async function quoteOnOrderPlaced({
     return
   }
 
-  // Pull the cart's metadata via a graph query. The order has a
-  // `cart_id` foreign-ish field; if Medusa changes the shape we fall
-  // back to scanning the order's own metadata for an inherited
-  // `quote_id` (some flows propagate cart metadata onto the order).
+  // completeCartWorkflow copies cart metadata onto the order, so quote_id is
+  // normally on the order. Backup: read the cart through the order-cart link
+  // (orders have no cart_id column).
   let quoteId: string | null = null
   const orderMeta = (order?.metadata ?? {}) as Record<string, unknown>
   if (typeof orderMeta.quote_id === "string") {
@@ -63,24 +62,18 @@ export default async function quoteOnOrderPlaced({
   }
 
   if (!quoteId) {
-    const cartId =
-      typeof order?.cart_id === "string" ? order.cart_id : null
-    if (cartId) {
-      try {
-        const { data: carts } = await query.graph({
-          entity: "cart",
-          fields: ["id", "metadata"],
-          filters: { id: cartId },
-          pagination: { take: 1 },
-        })
-        const cart = (carts as any[])?.[0]
-        const cartMeta = (cart?.metadata ?? {}) as Record<string, unknown>
-        if (typeof cartMeta.quote_id === "string") {
-          quoteId = cartMeta.quote_id
-        }
-      } catch {
-        /* soft fail */
+    try {
+      const { data: rows } = await query.graph({
+        entity: "order",
+        fields: ["id", "cart.metadata"],
+        filters: { id: orderId },
+      })
+      const cartMeta = ((rows as any[])?.[0]?.cart?.metadata ?? {}) as Record<string, unknown>
+      if (typeof cartMeta.quote_id === "string") {
+        quoteId = cartMeta.quote_id
       }
+    } catch {
+      /* soft fail */
     }
   }
 
