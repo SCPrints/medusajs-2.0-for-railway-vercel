@@ -259,8 +259,10 @@ export default async function ServiceDetailPage({ params }: Props){const { servi
         />
 
         <div className="overflow-hidden rounded-2xl border border-ui-border-base bg-ui-bg-subtle">
-          <div className="relative h-[420px] small:h-[520px]">
-            <div className="absolute inset-0 grid grid-cols-2 grid-rows-2 gap-0">
+          {/* Phones: first photo full width, two below. The tall left tile cut
+              the round Kazu badge to a 170 px strip (review 14-14). */}
+          <div className="relative tablet:h-[420px] small:h-[520px]">
+            <div className="grid grid-cols-2 gap-1 bg-white tablet:absolute tablet:inset-0 tablet:grid-rows-2 tablet:gap-0 tablet:bg-transparent">
               {galleryImages.map((image, index) => {
                 const frameScale = image.frameScale ?? 1
                 const useFramedCrop =
@@ -270,7 +272,9 @@ export default async function ServiceDetailPage({ params }: Props){const { servi
                   <div
                     key={`${service.slug}-gallery-${index}`}
                     className={`relative overflow-hidden ${
-                      index === 0 ? "row-span-2" : ""
+                      index === 0
+                        ? "col-span-2 aspect-7/6 tablet:col-span-1 tablet:row-span-2 tablet:aspect-auto"
+                        : "aspect-square tablet:aspect-auto"
                     }`}
                   >
                     {useFramedCrop ? (
@@ -309,11 +313,11 @@ export default async function ServiceDetailPage({ params }: Props){const { servi
               })}
               {galleryImages.length < 3 &&
                 Array.from({ length: 3 - galleryImages.length }).map((_, index) => (
-                  <div key={`${service.slug}-fallback-tile-${index}`} className="bg-ui-bg-base" />
+                  <div key={`${service.slug}-fallback-tile-${index}`} className="aspect-square bg-ui-bg-base tablet:aspect-auto" />
                 ))}
             </div>
 
-            <div aria-hidden className="pointer-events-none absolute inset-0 z-10">
+            <div aria-hidden className="pointer-events-none absolute inset-0 z-10 hidden tablet:block">
               <svg
                 className="absolute left-1/2 top-0 h-full w-6 -translate-x-1/2"
                 viewBox="0 0 24 100"
