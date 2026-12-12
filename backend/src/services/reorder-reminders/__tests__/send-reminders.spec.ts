@@ -6,8 +6,11 @@ jest.mock("../build-candidates", () => ({ buildReorderCandidates: jest.fn() }))
 jest.mock("../../../lib/marketing-email", () => ({ shouldSendMarketingEmail: jest.fn(async () => ({ ok: true })) }))
 
 import { buildReorderCandidates } from "../build-candidates"
-import { sendReorderReminders } from "../send-reminders"
 import { generateEmailTemplate } from "../../../modules/email-notifications/templates"
+
+// send-reminders reads STOREFRONT_URL when it loads; CI has no .env, so set it before requiring.
+process.env.STOREFRONT_URL ||= "https://www.scprints.com.au"
+const { sendReorderReminders } = require("../send-reminders") as typeof import("../send-reminders")
 
 /**
  * The reorder reminder is ON in production but had never sent one by 13 Dec 2026 (no
