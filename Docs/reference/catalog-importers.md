@@ -15,7 +15,7 @@ Pure diff + tests: [plan.ts](../../backend/src/services/supplier-catalog-sync/pl
 
 ### AS Colour API importer + hourly inventory sync
 
-Pulls every AS Colour style + variant from their authenticated catalog API, creates Medusa products with bulk-pricing metadata, links each to the AS Colour `Brand`, and refreshes stock at the "AS Colour Warehouse" stock location daily at 03:00 UTC via a delta query.
+Pulls every AS Colour style + variant from their authenticated catalog API, creates Medusa products with bulk-pricing metadata, links each to the AS Colour `Brand`, and refreshes stock at the "AS Colour Warehouse" stock location daily at 03:00 UTC via a delta query. The delta never reports a size AS Colour drops, nor a new size until its stock changes, so the nightly sizes job (`backfill-ascolour-variants`, 06:30 UTC) settles both: it fills new sizes from the full stock feed and sets to 0 sizes missing from both the variant list and the feed (missing from the list only = selling through, keeps its stock). It also skips a size whose SKU or barcode another record already holds, instead of failing the whole product every night.
 
 | Component | Path |
 | --- | --- |
@@ -55,7 +55,7 @@ The adjustment exists because the public-API "1-99" tier is a *published* price;
 
 **Idempotency**: create-only by default, keyed by handle (`{brand}-{slug}`, e.g. `biz-collection-p400ms`). Set `IMPORT_UPDATE_EXISTING=1` to ALSO diff + apply changes to existing handles — picks up corrected titles, descriptions, new images, new colour variants FashionBiz added since the last run, and price changes. Driven by the shared [supplier-product-sync.ts](../../backend/src/lib/supplier-product-sync.ts) helper; preserves staff metadata customisations on top-level merge and never deletes variants/images. Tags + categories are NOT re-applied on update (alias-map improvements stay opt-in via `backfill-product-taxonomy.ts`).
 
-**Stock**: lives at a separate `"FashionBiz Warehouse"` stock location, parallel to `"AS Colour Warehouse"`, so per-supplier stock provenance is preserved. The daily job walks every variant whose `metadata.fashionbiz.product_slug` is set, groups by `(brand, slug, colour)`, and calls one `/stock` endpoint per group (FashionBiz has no `updated_at` filter, so a full sweep is required).
+**Stock**: lives at a separate `"FashionBiz Warehouse"` stock location, parallel to `"AS Colour Warehouse"`, so per-supplier stock provenance is preserved. The daily job walks every variant whose `metadata.fashionbiz.product_slug` is set, groups by `(brand, slug, colour)`, and calls one `/stock` endpoint per group (FashionBiz has no `updated_at` filter, so a full sweep is required). A colour or product FashionBiz has dropped answers 200 with no items and "Color/Product is not available."; `skusGoneFrom` sets those sizes (and any size missing from a normal answer) to 0, so they stop selling. Before 13 Dec 2026 they kept their last figure: 863 sizes, 136,535 units. A failed call throws and zeroes nothing.
 
 ### Aussie Pacific API importer + daily inventory sync + dropship send
 

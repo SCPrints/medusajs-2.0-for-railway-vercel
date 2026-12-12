@@ -83,6 +83,9 @@ export const PRODUCT_TYPE_ALIASES: Record<string, string> = {
   "quarter zip": "Sweatshirts",
   "quarter-zip": "Sweatshirts",
   "1/4 zip": "Sweatshirts",
+  // Titles are split on "/" and "-" before matching, so "1/4 Zip" arrives as "1 4 zip".
+  "1 4 zip": "Sweatshirts",
+  "1 2 zip": "Sweatshirts",
   "fleecy": "Sweatshirts",
   "fleecy top": "Sweatshirts",
   "fleecys": "Sweatshirts", // JB's Wear sub-category
@@ -95,6 +98,8 @@ export const PRODUCT_TYPE_ALIASES: Record<string, string> = {
   "rugbys": "Sweatshirts",
   "jumper": "Sweatshirts",
   "jumpers": "Sweatshirts",
+  "sweater": "Sweatshirts", // Aussie Pacific "Mawson 1/4 Zip Sweater"
+  "sweaters": "Sweatshirts",
   "sloppy joe": "Sweatshirts",
   "track top": "Sweatshirts",
   // Shirts (woven / work / dress)
@@ -323,6 +328,7 @@ export const PRODUCT_TYPE_ALIASES: Record<string, string> = {
   "trackpants": "Trackpants",
   "track pants": "Trackpants",
   "tracksuit pants": "Trackpants",
+  "cuffless": "Trackpants", // AS Colour "Relax Cuffless" (open-hem track pants)
   // Gildan-style fleecewear bottoms — "sweatpants" is the US/Gildan term,
   // closest AU equivalent is "Trackpants" (already the canonical type).
   "sweatpants": "Trackpants",

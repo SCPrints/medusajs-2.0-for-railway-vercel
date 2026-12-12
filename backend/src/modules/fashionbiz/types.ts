@@ -170,4 +170,6 @@ export type FashionBizStockResponse = {
   currency?: string
   items?: FashionBizStockItem[]
   color_id?: number
+  /** Sent with a 200 and no items when the colour or product is no longer sold. */
+  message?: string
 }

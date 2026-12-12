@@ -4,9 +4,11 @@
  *   - `colours`: { handle, colour } → that colour's variants are soft-deleted (past orders keep
  *     their snapshot) and the colour's swatch comes off the product. A product is never emptied.
  *   - `publish_ids`: draft product ids → published; any with no sales channel get the store's default.
+ *   - `skus`: single sizes → soft-deleted; an option value (size or colour) none of the product's
+ *     remaining variants uses comes off too. A product is never emptied.
  * Images are not touched (CLAUDE.md image rules).
  *
- * Input: REVIEW_FILE=/path/to.json  {"draft": [...], "colours": [{"handle", "colour"}], "publish_ids": [...]}
+ * Input: REVIEW_FILE=/path/to.json  {"draft": [...], "colours": [{"handle", "colour"}], "publish_ids": [...], "skus": [...]}
  * Dry run by default; APPLY=1 writes. Ends by re-sending product.updated and staying until Meilisearch matches, because
  * `medusa exec` exits before workflow events reach Meilisearch, then purges the storefront cache.
  *
@@ -22,7 +24,7 @@ import {
 } from "@medusajs/medusa/core-flows"
 import { activeSearchIndexName } from "../lib/search-index"
 
-type Input = { draft?: string[]; colours?: Array<{ handle: string; colour: string }>; publish_ids?: string[] }
+type Input = { draft?: string[]; colours?: Array<{ handle: string; colour: string }>; publish_ids?: string[]; skus?: string[] }
 const COLOUR = /colou?r/i
 const REASON = "manual take-down: supplier clearance / discontinued (review 12 Dec 2026)"
 
@@ -127,6 +129,41 @@ export default async function applySupplierReview({ container }: ExecArgs) {
     }
   }
   logger.info(`[review] colours: ${colours} on ${products.length} products, ${variants} variants${apply ? "" : " (DRY RUN)"}`)
+
+  // 2b. Single sizes off products, by SKU
+  if (input.skus?.length) {
+    const want = new Set(input.skus)
+    const { data: hits } = await query.graph({ entity: "product_variant", fields: ["product_id"], filters: { sku: input.skus } })
+    const productIds = [...new Set(hits.map((v: any) => v.product_id).filter(Boolean))]
+    const { data: owners } = productIds.length
+      ? await query.graph({
+          entity: "product",
+          fields: ["id", "handle", "options.id", "options.values.id", "variants.id", "variants.sku", "variants.options.id"],
+          filters: { id: productIds },
+        })
+      : { data: [] as any[] }
+    let sizes = 0
+    for (const p of owners as any[]) {
+      const gone = p.variants.filter((v: any) => want.has(v.sku))
+      if (!gone.length) continue
+      if (gone.length >= p.variants.length) { logger.warn(`  ${p.handle}: would remove every variant, skipped`); continue }
+      const kept = new Set(p.variants.filter((v: any) => !want.has(v.sku)).flatMap((v: any) => (v.options ?? []).map((o: any) => o.id)))
+      const freed = new Set(gone.flatMap((v: any) => (v.options ?? []).map((o: any) => o.id)).filter((id: string) => !kept.has(id)))
+      const update = p.options
+        .map((o: any) => ({ product_option_id: o.id, remove: (o.values ?? []).map((v: any) => v.id).filter((id: string) => freed.has(id)) }))
+        .filter((u: any) => u.remove.length)
+      sizes += gone.length
+      if (!apply) continue
+      try {
+        await deleteProductVariantsWorkflow(container).run({ input: { ids: gone.map((v: any) => v.id) } })
+        if (update.length) await setProductProductOptionsWorkflow(container).run({ input: { product_id: p.id, update } })
+        changed.set(p.id, p.handle); inSearch.set(p.id, true)
+      } catch (e: any) {
+        logger.warn(`    failed for ${p.handle}: ${e?.message ?? e}`)
+      }
+    }
+    logger.info(`[review] sizes: ${sizes} of ${input.skus.length} SKUs on ${owners.length} products${apply ? "" : " (DRY RUN)"}`)
+  }
   if (!apply || !changed.size) return
 
   // 3. Search only hears while this process runs (~0.6 s a product), so stay until Meilisearch matches, max 15 min.

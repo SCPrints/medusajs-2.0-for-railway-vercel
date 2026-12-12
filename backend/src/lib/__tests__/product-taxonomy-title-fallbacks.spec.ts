@@ -39,6 +39,13 @@ describe("inferTypeFromTitle", () => {
     // Right-to-left scanning picks the rightmost head noun, so:
     expect(inferTypeFromTitle("Tank/Singlet")).toBe("Singlets")
     expect(inferTypeFromTitle("Singlet/Tank")).toBe("Tanks")
+    // "1/4 Zip" is tokenised to "1 4 zip"; the "/" alias alone never matched.
+    expect(inferTypeFromTitle("Mawson Mens 1/4 Zip Top")).toBe("Sweatshirts")
+  })
+
+  it("knows sweaters and AS Colour's cuffless track pants", () => {
+    expect(inferTypeFromTitle("Mawson Mens 1/4 Zip Sweater - 1534")).toBe("Sweatshirts")
+    expect(inferTypeFromTitle("3044 Kids Relax Cuffless")).toBe("Trackpants")
   })
 
   it("ignores punctuation and trailing style codes", () => {

@@ -2,7 +2,7 @@ import { MedusaContainer } from "@medusajs/framework/types"
 import { ContainerRegistrationKeys, Modules } from "@medusajs/framework/utils"
 import { FASHIONBIZ_MODULE } from "../modules/fashionbiz"
 import FashionBizService from "../modules/fashionbiz/service"
-import { loadFashionBizStockGroups } from "../lib/fashionbiz-stock-groups"
+import { loadFashionBizStockGroups, skusGoneFrom } from "../lib/fashionbiz-stock-groups"
 import { writeInventoryLevels } from "../lib/inventory-level-writes"
 import { withJobContext, getContextLogger } from "../lib/job-context-wrapper"
 import { withSupplierLock } from "../lib/supplier-sync-lock"
@@ -79,6 +79,7 @@ async function syncFashionBizInventory(container: MedusaContainer) {
         const total = (item.stock ?? []).reduce((a, s) => a + (s.qtyAvailable ?? 0), 0)
         stockBySku.set(item.sku, total)
       }
+      for (const sku of skusGoneFrom(group, resp)) stockBySku.set(sku, 0)
     } catch (err: any) {
       groupErrors++
       logger.warn(

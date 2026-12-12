@@ -1,4 +1,4 @@
-import type { FashionBizBrandSlug } from "../modules/fashionbiz/types"
+import type { FashionBizBrandSlug, FashionBizStockResponse } from "../modules/fashionbiz/types"
 
 /**
  * Which (brand, slug, colour) groups the FashionBiz stock sweep must call
@@ -82,4 +82,16 @@ export async function loadFashionBizStockGroups(
   }
 
   return { groups, variantCount }
+}
+
+/**
+ * SKUs of a group FashionBiz no longer sells, read from one stock answer, so the sync can set them
+ * to 0 instead of leaving their last figure up for sale (Dec 2026: dropped colours still showed
+ * thousands of units). An empty answer counts only with FashionBiz's "… is not available." message;
+ * a failed call throws before this and zeroes nothing.
+ */
+export function skusGoneFrom(group: FashionBizStockGroup, resp: FashionBizStockResponse): string[] {
+  const listed = new Set((resp.items ?? []).map((i) => i.sku).filter(Boolean))
+  if (!listed.size && !/not available/i.test(resp.message ?? "")) return []
+  return [...group.skus].filter((sku) => !listed.has(sku))
 }

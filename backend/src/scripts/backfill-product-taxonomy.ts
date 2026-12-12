@@ -38,6 +38,9 @@
  *                     gaps — the report groups misses so patterns ("we
  *                     keep missing 'Coverall' in titles") jump out.
  *
+ * PRODUCT_IDS=a,b,c — only these products, drafts included; any with no brand are linked
+ *                     from their handle prefix first (categories read the brand).
+ *
  * Idempotent — re-run any time.
  *
  * Local:    cd backend && npx medusa exec src/scripts/backfill-product-taxonomy.ts
@@ -67,6 +70,9 @@ import {
   assignCategoriesToProducts,
   ensureCategoryTree,
 } from "../lib/shop-categories"
+import { SUPPLIER_HANDLE_PREFIX_TO_BRAND } from "../lib/brand-handle"
+import { linkProductsToBrand } from "../lib/supplier-import-pipeline"
+import { BRAND_MODULE } from "../modules/brand"
 
 type ProductRow = {
   id: string
@@ -174,6 +180,27 @@ export default async function backfillProductTaxonomy({ container }: ExecArgs) {
     )
   }
 
+  // PRODUCT_IDS=a,b,c: only these products, drafts included (fixing drafts before publishing).
+  // Listed products with no brand are linked from their handle prefix first, since categories read the brand.
+  const onlyIds = process.env.PRODUCT_IDS
+    ? new Set(process.env.PRODUCT_IDS.split(",").map((s) => s.trim()).filter(Boolean))
+    : null
+  if (onlyIds) {
+    logger.info(`PRODUCT_IDS — ${onlyIds.size} product(s) only, drafts included`)
+    const { data: listed } = await query.graph({ entity: "product", fields: ["id", "handle", "brand.id"], filters: { id: [...onlyIds] } })
+    const brandService = container.resolve(BRAND_MODULE) as any
+    const brandIdByHandle = new Map<string, string>(
+      ((await brandService.listBrands({})) as Array<{ id: string; handle: string }>).map((b) => [b.handle, b.id])
+    )
+    for (const p of listed as Array<{ id: string; handle: string; brand?: any }>) {
+      if (!onlyIds.has(p.id) || (Array.isArray(p.brand) ? p.brand.length : p.brand)) continue
+      const brandHandle = SUPPLIER_HANDLE_PREFIX_TO_BRAND.find((x) => p.handle.startsWith(x.prefix))?.brandHandle
+      const brandId = brandHandle ? brandIdByHandle.get(brandHandle) : undefined
+      logger.info(`  brand ${p.handle} → ${brandHandle ?? "(no prefix match, left)"}${dryRun ? " (dry-run)" : ""}`)
+      if (brandId && !dryRun) await linkProductsToBrand(container as any, [p], brandId)
+    }
+  }
+
   // Pre-warm type + tag caches once so per-product upserts are cheap.
   const typeCache = await fetchAllProductTypes(productModule)
   const tagCache = await fetchAllProductTags(productModule)
@@ -201,6 +228,7 @@ export default async function backfillProductTaxonomy({ container }: ExecArgs) {
         "tags.value",
         "metadata",
       ],
+      ...(onlyIds ? { filters: { id: [...onlyIds] } } : {}),
       pagination: { take: PAGE_SIZE, skip: offset },
     })
     const rows = (data ?? []) as ProductRow[]
@@ -211,7 +239,7 @@ export default async function backfillProductTaxonomy({ container }: ExecArgs) {
 
       // Skip drafts / archived — only operate on published catalog. Saves
       // noise on old test products we'd never sell anyway.
-      if ((product.status ?? "") !== "published") continue
+      if (onlyIds ? !onlyIds.has(product.id) : (product.status ?? "") !== "published") continue
 
       const currentType = product.type?.value ?? null
       const currentTags = (product.tags ?? []).map((t) => t.value)
@@ -262,6 +290,10 @@ export default async function backfillProductTaxonomy({ container }: ExecArgs) {
           (supplierResult?.productType !== "Shorts" ? supplierResult?.productType : null) ??
           applyTitleFallbacks({ productType: null, tags: currentTags }, title, unknownLog, brandHandle).productType
         if (retyped && retyped !== currentType) newType = retyped
+      } else if (currentType === "Kids") {
+        // "Kids" is who it's for, not a garment (the alias catches kids-only titles); the shop menus need the garment.
+        const retyped = applyTitleFallbacks({ productType: null, tags: currentTags }, title, unknownLog, brandHandle).productType
+        if (retyped && retyped !== "Kids") newType = retyped
       } else if (
         rebuildTypes &&
         supplierResult &&
@@ -424,11 +456,12 @@ export default async function backfillProductTaxonomy({ container }: ExecArgs) {
   //    the LIVE product.type — so any product that just got its type
   //    filled will now resolve to a `<audience>-<sub>` handle.
   logger.info("---")
-  logger.info("Re-assigning Shop categories on the full catalog…")
+  logger.info(onlyIds ? "Re-assigning Shop categories on the listed products…" : "Re-assigning Shop categories on the full catalog…")
   const byHandle = await ensureCategoryTree(container, { dryRun, logger })
   const summary = await assignCategoriesToProducts(container, byHandle, {
     dryRun,
     logger,
+    ...(onlyIds ? { productIds: [...onlyIds] } : {}),
   })
   logger.info(`Shop categories — updated: ${summary.updated}, skipped: ${summary.skipped}, untyped: ${summary.untyped}, failed: ${summary.failures}`)
 

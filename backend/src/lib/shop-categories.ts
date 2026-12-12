@@ -506,6 +506,10 @@ export function inferAudiences(ctx: InferenceContext): AudienceKey[] {
   if (isCorporatesBrand(ctx.brandHandle)) {
     audiences.add("corporates")
   }
+  // Cardigans are office knitwear; the gender sections have nowhere to list them.
+  if (normalizedType === "cardigans" || KW_CARDIGAN.test(title)) {
+    audiences.add("corporates")
+  }
 
   // Demographic-based audience (cross-listed with workwear/corporates if applicable).
   if (KW_KIDS.test(title)) {

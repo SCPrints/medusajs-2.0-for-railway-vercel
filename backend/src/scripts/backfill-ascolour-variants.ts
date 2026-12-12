@@ -5,11 +5,13 @@ import {
 } from "@medusajs/framework/utils"
 import {
   createInventoryLevelsWorkflow,
+  createProductOptionsWorkflow,
   createProductVariantsWorkflow,
   setProductProductOptionsWorkflow,
 } from "@medusajs/medusa/core-flows"
 
 import { ASCOLOUR_MODULE } from "../modules/ascolour"
+import { writeInventoryLevels } from "../lib/inventory-level-writes"
 import AsColourService from "../modules/ascolour/service"
 import { buildPriceLadder, type PriceLadder } from "../modules/ascolour/pricing"
 import {
@@ -61,6 +63,7 @@ type ExistingProduct = {
 export default async function backfillAsColourVariants({ container }: ExecArgs) {
   const logger = container.resolve(ContainerRegistrationKeys.LOGGER)
   const query = container.resolve(ContainerRegistrationKeys.QUERY)
+  const pg = container.resolve(ContainerRegistrationKeys.PG_CONNECTION) as any
   const ascolour = container.resolve(ASCOLOUR_MODULE) as AsColourService
   const stockLocationService = container.resolve(Modules.STOCK_LOCATION) as any
 
@@ -142,6 +145,15 @@ export default async function backfillAsColourVariants({ container }: ExecArgs) 
   let processed = 0
   let totalMissing = 0
   let totalCreated = 0
+  const createdSkus: string[] = []
+  const goneByProduct = new Map<string, string[]>()
+  // Same quantity shapes the daily stock sync reads (flat, per-warehouse, legacy).
+  const itemQty = (it: any): number =>
+    typeof it.quantity === "number"
+      ? it.quantity
+      : it.warehouses?.length
+        ? it.warehouses.reduce((a: number, w: any) => a + (w.available ?? 0), 0)
+        : (it.available ?? 0)
   let productsWithChanges = 0
   let productsSkipped = 0
 
@@ -194,6 +206,12 @@ export default async function backfillAsColourVariants({ container }: ExecArgs) 
       (v) => v.sku && !dbSkus.has(v.sku)
     )
 
+    // Sizes AS Colour no longer lists: settled against its stock feed at the end of the run.
+    // Most of a style missing means a bad response, not a dropped colour.
+    const apiSkus = new Set(apiVariants.map((v) => v.sku).filter(Boolean))
+    const gone = [...dbSkus].filter((sku) => !apiSkus.has(sku))
+    if (gone.length && gone.length <= dbSkus.size / 2) goneByProduct.set(dbProduct.handle, gone)
+
     // One-line diagnostic per product so the run output shows which products
     // are in-sync vs which need backfill — without this you can't tell apart
     // "nothing to do" from "comparison broken".
@@ -209,12 +227,51 @@ export default async function backfillAsColourVariants({ container }: ExecArgs) 
     productsWithChanges++
 
     // Detect colour/size option ids on the DB product
-    const colourOption = dbProduct.options.find((o) =>
+    let colourOption = dbProduct.options.find((o) =>
       /colou?r/i.test(o.title ?? "")
     )
-    const sizeOption = dbProduct.options.find((o) =>
+    let sizeOption = dbProduct.options.find((o) =>
       /size/i.test(o.title ?? "")
     )
+
+    // Imported before AS Colour listed any sizes, the product got only a placeholder
+    // "Default" option, and every variant create failed against it. Swap it for
+    // Colour + Size, built the way the importer builds them.
+    if (!colourOption && !sizeOption && !(dbProduct.variants ?? []).length) {
+      const colours = [...new Set(missingVariants.map((v) => v.colour).filter(Boolean))] as string[]
+      const sizes = [...new Set(missingVariants.map((v) => v.sizeCode).filter(Boolean))] as string[]
+      const wanted: { title: string; values: string[] }[] = []
+      if (colours.length) wanted.push({ title: "Colour", values: colours })
+      if (sizes.length > 1 || (sizes.length === 1 && sizes[0] !== "OS")) wanted.push({ title: "Size", values: sizes })
+      if (wanted.length) {
+        logger.info(
+          `[${dbProduct.handle}] replacing placeholder option(s) ${dbProduct.options.map((o) => o.title).join(", ") || "(none)"} with ${wanted.map((o) => o.title).join(" + ")}`
+        )
+        let ids: Record<string, string> = {}
+        if (!dryRun) {
+          const { result: created } = await createProductOptionsWorkflow(container).run({
+            input: { product_options: wanted.map((o) => ({ ...o, is_exclusive: true })) },
+          })
+          ids = Object.fromEntries(created.map((o: any) => [o.title, o.id]))
+          await setProductProductOptionsWorkflow(container).run({
+            input: {
+              product_id: dbProduct.id,
+              add: Object.values(ids),
+              remove: dbProduct.options.map((o) => o.id),
+            },
+          })
+        }
+        const asOption = (o: { title: string; values: string[] }) => ({
+          id: ids[o.title] ?? "(dry-run)",
+          title: o.title,
+          values: o.values.map((value) => ({ value })),
+        })
+        const c = wanted.find((o) => o.title === "Colour")
+        const z = wanted.find((o) => o.title === "Size")
+        colourOption = c ? asOption(c) : undefined
+        sizeOption = z ? asOption(z) : undefined
+      }
+    }
 
     // Compute new option values (colours, sizes) we need to add to product
     // options before variant creation. Medusa rejects variants that reference
@@ -330,6 +387,34 @@ export default async function backfillAsColourVariants({ container }: ExecArgs) 
       skuToSeed.push(v.sku)
     }
 
+    // One code another record already holds fails the product's whole batch, every night
+    // (Dec 2026: one marle barcode blocked 24 new Staple Tee colours). Skip a size whose SKU is
+    // live on another product (AS Colour moved it, e.g. to an outlet style) or whose stock record
+    // survived a staff removal; drop a barcode another variant holds. Add the rest.
+    if (variantPayloads.length) {
+      const skus = variantPayloads.map((p) => p.sku)
+      const barcodes = variantPayloads.map((p) => p.barcode).filter(Boolean)
+      const taken = new Set<string>([
+        ...(await pg("product_variant").whereIn("sku", skus).whereNull("deleted_at").pluck("sku")),
+        ...(await pg("inventory_item").whereIn("sku", skus).whereNull("deleted_at").pluck("sku")),
+      ])
+      const takenBarcodes = new Set<string>(
+        barcodes.length ? await pg("product_variant").whereIn("barcode", barcodes).whereNull("deleted_at").pluck("barcode") : []
+      )
+      if (taken.size || takenBarcodes.size) {
+        logger.info(
+          `[${dbProduct.handle}] skipping ${taken.size} size(s) whose code is already used (${[...taken].slice(0, 3).join(", ")}${taken.size > 3 ? ", …" : ""}); ${takenBarcodes.size} barcode(s) dropped`
+        )
+      }
+      for (let i = variantPayloads.length - 1; i >= 0; i--) {
+        if (taken.has(variantPayloads[i].sku)) {
+          variantPayloads.splice(i, 1)
+          skuToSeed.splice(i, 1)
+        } else if (takenBarcodes.has(variantPayloads[i].barcode)) {
+          delete variantPayloads[i].barcode
+        }
+      }
+    }
     if (!variantPayloads.length) continue
 
     if (dryRun) {
@@ -345,6 +430,7 @@ export default async function backfillAsColourVariants({ container }: ExecArgs) 
         input: { product_variants: variantPayloads },
       })
       totalCreated += variantPayloads.length
+      createdSkus.push(...skuToSeed)
       logger.info(
         `[${dbProduct.handle}] created ${variantPayloads.length} variants`
       )
@@ -397,13 +483,42 @@ export default async function backfillAsColourVariants({ container }: ExecArgs) 
           input: { inventory_levels: creates },
         })
         logger.info(
-          `[${dbProduct.handle}] seeded ${creates.length} inventory levels (0 qty — the hourly sync job will fill them).`
+          `[${dbProduct.handle}] seeded ${creates.length} inventory levels (0 qty — filled from AS Colour's stock at the end of this run).`
         )
       }
     } catch (err: any) {
       logger.warn(
         `[${dbProduct.handle}] inventory seed failed: ${err?.message ?? err}. Variants exist; the hourly sync will fill stock once it picks them up.`
       )
+    }
+  }
+
+  // The stock sync is a delta: it only reports a SKU when its stock changes. So a new size sat
+  // at 0 while AS Colour had plenty, and a dropped colour kept its last figure and stayed
+  // buyable (Dec 2026: Surf Cap Slate showed 91). Settle both from the full stock feed. A
+  // dropped colour still in the feed is selling through and keeps its real stock.
+  if (asColourLocationId && (createdSkus.length || goneByProduct.size)) {
+    try {
+      const feed = new Map<string, number>()
+      for (const it of (await ascolour.fetchInventoryDelta(undefined)) as any[]) {
+        if (it?.sku) feed.set(it.sku, (feed.get(it.sku) ?? 0) + itemQty(it))
+      }
+      // shortcut: an empty feed means the call failed quietly; settle nothing rather than zero everything.
+      if (!feed.size) throw new Error("AS Colour stock feed came back empty")
+      const write = (stockBySku: Map<string, number>) =>
+        dryRun ? Promise.resolve(null) : writeInventoryLevels(container as any, { stockBySku, locationId: asColourLocationId, logger })
+      for (const [handle, skus] of goneByProduct) {
+        const dropped = skus.filter((sku) => !feed.has(sku))
+        if (!dropped.length) continue
+        logger.info(`[${handle}] ${dropped.length} size(s) gone from AS Colour's list and stock feed → 0 stock${dryRun ? " (DRY RUN)" : ""}`)
+        await write(new Map(dropped.map((sku) => [sku, 0])))
+      }
+      if (createdSkus.length) {
+        await write(new Map(createdSkus.filter((sku) => feed.has(sku)).map((sku) => [sku, feed.get(sku)!])))
+        logger.info(`Stock filled for ${createdSkus.filter((sku) => feed.has(sku)).length} of ${createdSkus.length} new size(s).`)
+      }
+    } catch (err: any) {
+      logger.warn(`Settling stock failed: ${err?.message ?? err}. The daily sync fills sizes once their stock changes.`)
     }
   }
 

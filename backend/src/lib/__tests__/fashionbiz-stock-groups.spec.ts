@@ -1,4 +1,4 @@
-import { loadFashionBizStockGroups } from "../fashionbiz-stock-groups"
+import { loadFashionBizStockGroups, skusGoneFrom } from "../fashionbiz-stock-groups"
 
 const fbVariant = (sku: string, slug: string, colour: string) => ({
   sku,
@@ -68,5 +68,23 @@ describe("loadFashionBizStockGroups (review 2-6)", () => {
     const { groups } = await loadFashionBizStockGroups(query, { pageSize: 2 })
     expect(skips).toEqual([0, 2])
     expect(groups.size).toBe(2)
+  })
+})
+
+describe("skusGoneFrom", () => {
+  const group = { brand: "biz-collection" as const, slug: "cs952ls", colour: "Purple", skus: new Set(["A-S", "A-M", "A-L"]) }
+
+  it("a colour FashionBiz no longer sells: every size is gone", () => {
+    expect(skusGoneFrom(group, { message: "Color is not available." }).sort()).toEqual(["A-L", "A-M", "A-S"])
+    expect(skusGoneFrom(group, { message: "Product is not available." })).toHaveLength(3)
+  })
+
+  it("a size missing from a normal answer is gone; listed ones stay", () => {
+    expect(skusGoneFrom(group, { items: [{ sku: "A-S" }, { sku: "A-M" }] as any })).toEqual(["A-L"])
+  })
+
+  it("an empty answer without the not-available message zeroes nothing", () => {
+    expect(skusGoneFrom(group, {})).toEqual([])
+    expect(skusGoneFrom(group, { items: [] })).toEqual([])
   })
 })

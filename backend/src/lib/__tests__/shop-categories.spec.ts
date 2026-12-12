@@ -97,6 +97,13 @@ describe("inferAudiences", () => {
 })
 
 describe("resolveCategoryHandles — multi-audience cross-listing", () => {
+  it("a Biz Collection womens cardigan lands in corporates knitwear", () => {
+    const handles = resolveCategoryHandles(
+      ctx({ title: "Roma Womens Knit Cardigan", typeValue: "Cardigans", brandHandle: "biz-collection" })
+    )
+    expect(handles).toContain("corporates-knitwear")
+  })
+
   it("Hi-Viz Womens Polo from Syzmik lands in 3 categories", () => {
     const handles = resolveCategoryHandles(
       ctx({

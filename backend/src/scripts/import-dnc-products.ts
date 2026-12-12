@@ -156,7 +156,7 @@ const splitCsvRecords = (raw: string): string[] => {
   return records.filter((r) => r.trim().length > 0)
 }
 
-const parseCsv = (raw: string): CsvRow[] => {
+export const parseCsv = (raw: string): CsvRow[] => {
   const lines = splitCsvRecords(raw)
   if (!lines.length) {
     return []
@@ -172,7 +172,7 @@ const parseCsv = (raw: string): CsvRow[] => {
   })
 }
 
-const isDiscontinued = (row: CsvRow) =>
+export const isDiscontinued = (row: CsvRow) =>
   (row["Condition"] || "").trim().toLowerCase() === "discontinued"
 
 const isHeaderRow = (row: CsvRow) => !(row["Description2"] || "").trim() && !(row["Description3"] || "").trim()

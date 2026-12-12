@@ -18,8 +18,9 @@
  *   1. Walk every dnc-* product with its variants (id, sku).
  *   2. Build candidate URL set per product: distinct codes derived from
  *      each variant's SKU.
- *   3. HEAD-check each candidate. Drop URLs already on the product.
- *   4. Merge survivors into images[], set thumbnail if missing.
+ *   3. Add DNC's style photo (/images/ProductImages/<STYLE>.jpg) as a candidate too.
+ *   4. Write through writeProductImages: only 200s are added, only confirmed-dead
+ *      images are removed, the gallery is never emptied (CLAUDE.md image rules).
  *
  * Throttled ~10 req/sec, 8s per-URL timeout.
  *
@@ -34,10 +35,12 @@
  * Env:
  *   DNC_CDN_LIMIT=N    cap how many products to process (testing)
  *   DNC_CDN_APPLY=1    same as passing --apply
+ *   ONLY_HANDLES=a,b   only these products (e.g. drafts being fixed before publishing)
  */
 
 import { ExecArgs } from "@medusajs/framework/types"
-import { ContainerRegistrationKeys, Modules } from "@medusajs/framework/utils"
+import { ContainerRegistrationKeys } from "@medusajs/framework/utils"
+import { writeProductImages } from "../lib/safe-product-images"
 
 const CDN_BASE = "https://www.dncworkwear.com.au/images/hires/"
 const FETCH_TIMEOUT_MS = 8000
@@ -68,24 +71,6 @@ const skuToImageCode = (sku: string): string | null => {
   return s.slice(0, -2)
 }
 
-const headOk = async (url: string): Promise<boolean> => {
-  const controller = new AbortController()
-  const timer = setTimeout(() => controller.abort(), FETCH_TIMEOUT_MS)
-  try {
-    const res = await fetch(url, {
-      method: "HEAD",
-      headers: { "User-Agent": USER_AGENT },
-      signal: controller.signal,
-      redirect: "follow",
-    })
-    clearTimeout(timer)
-    return res.ok
-  } catch {
-    clearTimeout(timer)
-    return false
-  }
-}
-
 type DncProduct = {
   id: string
   handle: string
@@ -100,7 +85,7 @@ export default async function backfillDncCdnImages({
 }: ExecArgs) {
   const logger = container.resolve(ContainerRegistrationKeys.LOGGER)
   const query = container.resolve(ContainerRegistrationKeys.QUERY) as any
-  const productModule = container.resolve(Modules.PRODUCT) as any
+  const onlyHandles = new Set((process.env.ONLY_HANDLES ?? "").split(",").map((h) => h.trim()).filter(Boolean))
 
   const apply = getApplyFlag(args)
   const limitEnv = Number.parseInt(process.env.DNC_CDN_LIMIT ?? "", 10)
@@ -112,7 +97,7 @@ export default async function backfillDncCdnImages({
   const { data: all } = await query.graph({
     entity: "product",
     fields: ["id", "handle", "thumbnail", "images.url", "variants.id", "variants.sku"],
-    filters: { handle: { $like: "dnc-%" } },
+    filters: onlyHandles.size ? { handle: [...onlyHandles] } : { handle: { $like: "dnc-%" } },
     pagination: { take: 5000 },
   })
   const products = (all ?? []) as DncProduct[]
@@ -120,7 +105,7 @@ export default async function backfillDncCdnImages({
 
   let processed = 0
   let noCodes = 0
-  let nothingNew = 0
+  let removedTotal = 0
   let addedTotal = 0
   let missedTotal = 0
   let updatedProducts = 0
@@ -141,68 +126,35 @@ export default async function backfillDncCdnImages({
       continue
     }
 
-    const existingUrls = new Set(
-      (p.images ?? []).map((i) => i.url).filter(Boolean)
-    )
-    const candidates = Array.from(codes).map((c) => `${CDN_BASE}${c}.jpg`)
-    const toCheck = candidates.filter((u) => !existingUrls.has(u))
-    if (toCheck.length === 0) {
-      nothingNew++
-      continue
-    }
-
-    const hits: string[] = []
-    const misses: string[] = []
-    for (const url of toCheck) {
-      if (await headOk(url)) hits.push(url)
-      else misses.push(url)
-      await sleep(DELAY_MS)
-    }
-
-    if (hits.length === 0) {
-      missedTotal += misses.length
-      logger.info(
-        `  [${processed}] ${p.handle}: 0/${toCheck.length} hits`
-      )
-      continue
-    }
-
-    addedTotal += hits.length
-    missedTotal += misses.length
-    for (const u of hits) existingUrls.add(u)
-
-    if (apply) {
-      try {
-        await productModule.updateProducts(p.id, {
-          thumbnail: p.thumbnail || hits[0],
-          images: Array.from(existingUrls).map((url) => ({ url })),
-        })
-        updatedProducts++
-        logger.info(
-          `  [${processed}] ${p.handle}: +${hits.length} / -${misses.length} ✓`
-        )
-      } catch (e: any) {
-        logger.warn(
-          `  [${processed}] ${p.handle}: update failed — ${e?.message ?? e}`
-        )
+    const candidates = [
+      ...Array.from(codes).map((c) => `${CDN_BASE}${c}.jpg`),
+      `https://www.dncworkwear.com.au/images/ProductImages/${p.handle.slice(4).toUpperCase()}.jpg`,
+    ]
+    try {
+      const res = await writeProductImages(container, p.id, candidates, {
+        allowRepairRemovals: true,
+        dryRun: !apply,
+        logger,
+      })
+      if (!res.abortReason) {
+        addedTotal += res.added.length
+        removedTotal += res.removed.length
       }
-    } else {
-      logger.info(
-        `  [${processed}] [dry] ${p.handle}: would add ${hits.length}, missed ${misses.length}`
-      )
-      if (processed <= 5) {
-        for (const u of hits) logger.info(`        +${u}`)
-        for (const u of misses) logger.info(`        ×${u}`)
-      }
+      missedTotal += res.rejected.length
+      if (res.wrote) updatedProducts++
+      logger.info(`  [${processed}] ${p.handle}: ${res.before} → ${res.after} image(s)${res.abortReason ? ` (${res.abortReason})` : ""}`)
+    } catch (e: any) {
+      logger.warn(`  [${processed}] ${p.handle}: update failed — ${e?.message ?? e}`)
     }
+    await sleep(DELAY_MS)
   }
 
   logger.info("=== Summary ===")
   logger.info(`Processed:              ${processed}`)
   logger.info(`No derivable codes:     ${noCodes}`)
-  logger.info(`Nothing new:            ${nothingNew}`)
+  logger.info(`Dead URLs removed:      ${removedTotal}`)
   logger.info(`URLs added:             ${addedTotal}`)
-  logger.info(`URLs missed (404):      ${missedTotal}`)
+  logger.info(`URLs not live (skipped): ${missedTotal}`)
   logger.info(
     `Products updated:       ${updatedProducts}${apply ? "" : " (dry run — no writes)"}`
   )
