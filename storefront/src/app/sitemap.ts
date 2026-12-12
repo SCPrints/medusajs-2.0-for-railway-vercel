@@ -2,9 +2,9 @@ import { MetadataRoute } from "next"
 
 import { listBrands } from "@lib/data/brands"
 import { listBundles } from "@lib/data/bundles"
-import { listCategories } from "@lib/data/categories"
 import { listLookbookJobs } from "@lib/data/lookbook"
 import { listAllProductHandles } from "@lib/data/products"
+import { listShopCategoriesMenu } from "@lib/data/shop-categories-menu"
 import { getBaseURL } from "@lib/util/env"
 import { industries } from "@modules/industries/data/industries"
 import { locations } from "@modules/locations/data/locations"
@@ -57,10 +57,10 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
 
   // Dynamic sets. Every helper already swallows backend errors → [] so one
   // slow/failing set never empties the whole sitemap.
-  const [products, categories, brands, bundles, lookbookJobs] =
+  const [products, menu, brands, bundles, lookbookJobs] =
     await Promise.all([
       listAllProductHandles(),
-      listCategories().catch(() => []),
+      listShopCategoriesMenu(),
       listBrands().catch(() => []),
       listBundles().catch(() => []),
       listLookbookJobs({ limit: 500 }),
@@ -77,11 +77,12 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     priority: path === `/${cc}` ? 1 : 0.7,
   }))
 
-  const categoryEntries: MetadataRoute.Sitemap = categories
-    .filter((c) => c?.handle)
-    .map((c) => ({
-      url: toAbsoluteUrl(`/${cc}/categories/${encodeURIComponent(c.handle)}`),
-      ...changed(c as { updated_at?: string | null }),
+  // The shop menu's tree: every category with a published product, active and not hidden.
+  // (The plain category list stopped at its first page of 50: 17 empty pages in, 75 live ones out.)
+  const categoryEntries: MetadataRoute.Sitemap = menu
+    .flatMap((a) => [a.handle, ...a.subs.map((s) => s.handle)])
+    .map((handle) => ({
+      url: toAbsoluteUrl(`/${cc}/categories/${encodeURIComponent(handle)}`),
       changeFrequency: "weekly",
       priority: 0.7,
     }))

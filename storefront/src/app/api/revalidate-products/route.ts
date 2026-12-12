@@ -17,7 +17,7 @@ import { safeEqual } from "@lib/util/api-guard"
  * Tags used by the storefront's `'use cache'` fetchers (see `src/lib/data/`):
  *   products, product-{handle}        — getProductByHandle, getProductsById, getProductsList, getProductsListWithSort
  *   brands, brand-{handle}            — listBrands, retrieveBrandByHandle, getBrandProducts
- *   categories, category-{path}       — listCategories, getCategoryByHandle
+ *   categories, category-{path}       — listShopCategoriesMenu, getCategoryByHandle
  *   collections, collection-{handle}  — getCollectionsList, retrieveCollection, getCollectionByHandle
  *   regions, region-{id}              — listRegions, retrieveRegion
  *   instagram                         — getInstagramFeedMedia

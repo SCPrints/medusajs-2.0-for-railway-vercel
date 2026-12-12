@@ -14,7 +14,7 @@ import { cacheLife, cacheTag } from "next/cache"
  * we never render a dead trigger.
  *
  * Caching: 10 min revalidate, 1 day expire — same window as `listBrands()`
- * and `listCategories()`. Invalidated via the `categories` tag if the
+ * and the category fetchers. Invalidated via the `categories` tag if the
  * backend ever wants to push an update.
  */
 

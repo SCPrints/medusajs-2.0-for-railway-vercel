@@ -1,15 +1,6 @@
 import { sdk } from "@lib/config"
 import { cacheLife, cacheTag } from "next/cache"
 
-export async function listCategories() {
-  "use cache: remote"
-  cacheTag("categories")
-  cacheLife({ revalidate: 600, stale: 600, expire: 86400 })
-  return sdk.store.category
-    .list({ fields: "+category_children" })
-    .then(({ product_categories }) => product_categories)
-}
-
 export async function getCategoriesList(
   offset: number = 0,
   limit: number = 100
