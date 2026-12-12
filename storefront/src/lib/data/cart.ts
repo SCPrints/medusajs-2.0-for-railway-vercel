@@ -17,7 +17,10 @@ import { getRegion } from "./regions"
 import { getTeamStorePassword } from "./team-stores"
 
 const CART_DEBUG_TAG = "[DEBUG-CART-a91f]"
+// Added 5 May 2026 for a lost-cart bug; it logged every cart read in production.
+// Failures always log; the step-by-step trail only with CART_DEBUG=1.
 const cartDebug = (message: string, extra?: Record<string, unknown>) => {
+  if (process.env.CART_DEBUG !== "1" && !message.includes("failed")) return
   if (extra) {
     console.info(CART_DEBUG_TAG, message, extra)
     return
