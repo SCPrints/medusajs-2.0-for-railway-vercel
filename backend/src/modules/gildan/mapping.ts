@@ -349,6 +349,10 @@ const SIZE_ORDER: Record<string, number> = {
   "6XL": 8,
 }
 
+/** The size shoppers see: Gildan's size code (S, 2XL), except toddler sizes, which Gildan codes S–2XL but labels 2T–6T. */
+export const gildanSizeName = (s: { sizeCode: string; sizeLabel: string }): string =>
+  /^\d+T$/i.test(s.sizeLabel.trim()) ? s.sizeLabel.trim().toUpperCase() : s.sizeCode
+
 export function compareSizeCodes(a: string, b: string): number {
   const ai = SIZE_ORDER[a.toUpperCase()] ?? 1000
   const bi = SIZE_ORDER[b.toUpperCase()] ?? 1000

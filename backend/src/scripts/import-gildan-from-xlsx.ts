@@ -48,6 +48,7 @@ import type { GildanProduct } from "../modules/gildan/types"
 import {
   buildGildanGarmentImages,
   handleForGildanProduct,
+  gildanSizeName,
   renderGildanDescription,
 } from "../modules/gildan/mapping"
 import { GildanImageScraper } from "../modules/gildan/image-scraper"
@@ -304,7 +305,7 @@ export default async function importGildanFromXlsx({
     const allSizes = new Set<string>()
     for (const c of product.colours) {
       for (const s of c.sizes) {
-        if (s.sizeCode) allSizes.add(s.sizeCode)
+        if (s.sizeCode) allSizes.add(gildanSizeName(s))
       }
     }
     const hasSize = allSizes.size > 1 || (allSizes.size === 1 && !allSizes.has(""))
@@ -344,9 +345,9 @@ export default async function importGildanFromXlsx({
         seenSkus.add(size.sku)
         const variantOptions: Record<string, string> = {}
         if (hasColour) variantOptions.Colour = colour.name
-        if (hasSize) variantOptions.Size = size.sizeCode
+        if (hasSize) variantOptions.Size = gildanSizeName(size)
         if (!hasColour && !hasSize) variantOptions.Default = "Default"
-        const titleParts = [colour.name, size.sizeCode].filter(Boolean)
+        const titleParts = [colour.name, gildanSizeName(size)].filter(Boolean)
         const variantTitle = titleParts.join(" / ") || size.sku
 
         productVariants.push({

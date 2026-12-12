@@ -61,6 +61,7 @@ import type { GildanProduct } from "../../../../modules/gildan/types"
 import {
   buildGildanGarmentImages,
   handleForGildanProduct,
+  gildanSizeName,
   renderGildanDescription,
 } from "../../../../modules/gildan/mapping"
 import { GildanImageScraper } from "../../../../modules/gildan/image-scraper"
@@ -310,7 +311,7 @@ export async function POST(req: MedusaRequest, res: MedusaResponse) {
 
       const allSizes = new Set<string>()
       for (const c of product.colours)
-        for (const s of c.sizes) if (s.sizeCode) allSizes.add(s.sizeCode)
+        for (const s of c.sizes) if (s.sizeCode) allSizes.add(gildanSizeName(s))
       const hasSize = allSizes.size > 0
       const hasColour = product.colours.length > 0
 
@@ -350,10 +351,10 @@ export async function POST(req: MedusaRequest, res: MedusaResponse) {
           seenSkus.add(size.sku)
           const variantOptions: Record<string, string> = {}
           if (hasColour) variantOptions.Colour = colour.name
-          if (hasSize) variantOptions.Size = size.sizeCode
+          if (hasSize) variantOptions.Size = gildanSizeName(size)
           if (!hasColour && !hasSize) variantOptions.Default = "Default"
           productVariants.push({
-            title: [colour.name, size.sizeCode].filter(Boolean).join(" / ") || size.sku,
+            title: [colour.name, gildanSizeName(size)].filter(Boolean).join(" / ") || size.sku,
             sku: size.sku,
             manage_inventory: false,
             allow_backorder: true,

@@ -7,6 +7,7 @@ import {
   isActiveStatus,
   parseGildanRow,
   renderGildanDescription,
+  gildanSizeName,
 } from "../mapping"
 import {
   extractColorImageMapFromGildanHtml,
@@ -117,6 +118,17 @@ describe("parseGildanRow", () => {
       "102_Blush_02.jpg",
       "102_Blush_04.jpg",
     ])
+  })
+})
+
+describe("gildanSizeName", () => {
+  it("uses the toddler label (2T–6T) where Gildan codes toddler sizes S–2XL", () => {
+    expect(gildanSizeName({ sizeCode: "S", sizeLabel: "2T" })).toBe("2T")
+    expect(gildanSizeName({ sizeCode: "2XL", sizeLabel: "6t " })).toBe("6T")
+  })
+  it("keeps the code for adult and one-size labels", () => {
+    expect(gildanSizeName({ sizeCode: "2XL", sizeLabel: "2XLARGE" })).toBe("2XL")
+    expect(gildanSizeName({ sizeCode: "One Size", sizeLabel: "ONE SIZE" })).toBe("One Size")
   })
 })
 
