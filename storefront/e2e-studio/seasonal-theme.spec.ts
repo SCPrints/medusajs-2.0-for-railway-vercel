@@ -66,8 +66,10 @@ for (const theme of ["christmas", "halloween"]) {
     const [a, b] = [await toggle.boundingBox(), await chat.boundingBox()]
     const overlaps = !!a && !!b && a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height
     expect(overlaps, `switch ${JSON.stringify(a)} vs chat ${JSON.stringify(b)}`).toBe(false)
-    // And a real click reaches the switch.
+    // And a real click reaches the switch: the look changes. Not necessarily to
+    // classic: the switch belongs to the season by date, so a Halloween preview
+    // in December shows "Christmas look" and clicking it turns Christmas on.
     await toggle.click()
-    await expect(page.locator("html[data-theme='classic']")).toHaveCount(1)
+    await expect(page.locator(`html[data-theme='${theme}']`)).toHaveCount(0)
   })
 }
