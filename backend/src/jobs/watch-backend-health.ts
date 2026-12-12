@@ -25,6 +25,10 @@ import { captureEvent } from "../lib/posthog"
  *    seconds, so a per-minute read would miss it); above 80 % of the VM's
  *    memory, alert. 30-minute cooldown.
  *
+ * 3. Emails that failed to send (13 Dec 2026: the staff quote alert failed all 55
+ *    sends over two months and nobody knew). Every 15 minutes, any email marked
+ *    failed since the last look is reported by type and count, never by address.
+ *
  * Email goes to OPS_ALERT_EMAIL (falls back to ORDER_ / CONTACT_NOTIFICATION_EMAIL).
  */
 const RSS_ALERT_RATIO = 0.8
@@ -34,6 +38,9 @@ let bootChecked = false
 let peakRss = 0
 let lastMemoryAlertAt = 0
 let sampler: NodeJS.Timeout | null = null
+const EMAIL_CHECK_MS = 15 * 60_000
+let emailsCheckedSince = new Date() // start at boot: older failures are not reported again
+let lastEmailCheckAt = 0
 
 const vmMemoryBytes = () => (Number(process.env.FLY_VM_MEMORY_MB) || 4096) * 1024 * 1024
 const recipient = () =>
@@ -62,6 +69,38 @@ async function sendAlert(
   } catch (err: any) {
     logger.error(`backend-health: alert email failed: ${err?.message ?? err}`)
   }
+}
+
+/** Templates of emails that failed since `since`; the alert's own template is left out so a Resend outage can't loop. */
+export async function failedEmailTemplates(container: MedusaContainer, since: Date): Promise<string[]> {
+  const pg = container.resolve(ContainerRegistrationKeys.PG_CONNECTION) as any
+  const { rows } = await pg.raw(
+    `select template from notification where status = 'failure' and created_at >= ? and coalesce(template, '') <> ?`,
+    [since, EmailTemplates.THRESHOLD_ALERT]
+  )
+  return rows.map((r: { template: string | null }) => r.template ?? "unknown")
+}
+
+/** "quote-customer-action ×3, order-placed" */
+export const summariseTemplates = (templates: string[]): string =>
+  Object.entries(templates.reduce<Record<string, number>>((n, t) => ({ ...n, [t]: (n[t] ?? 0) + 1 }), {}))
+    .sort((a, b) => b[1] - a[1])
+    .map(([t, n]) => (n > 1 ? `${t} ×${n}` : t))
+    .join(", ")
+
+async function checkEmailFailures(container: MedusaContainer) {
+  if (Date.now() - lastEmailCheckAt < EMAIL_CHECK_MS) return
+  lastEmailCheckAt = Date.now()
+  const now = new Date()
+  const failed = await failedEmailTemplates(container, emailsCheckedSince)
+  emailsCheckedSince = now // only after the read worked, so a database blip can't skip a window
+  if (!failed.length) return
+  await sendAlert(container, {
+    name: `Emails failed to send: ${summariseTemplates(failed)}`,
+    metricLabel: "Emails that failed in the last 15 minutes",
+    threshold: 1,
+    value: failed.length,
+  })
 }
 
 async function checkBoot(container: MedusaContainer) {
@@ -115,6 +154,7 @@ export default async function watchBackendHealthJob(container: MedusaContainer) 
         value: Math.round(peak / 1048576),
       })
     }
+    await checkEmailFailures(container)
   } catch (err: any) {
     logger.error(`backend-health: ${err?.message ?? err}`)
   }
