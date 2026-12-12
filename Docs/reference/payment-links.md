@@ -12,6 +12,7 @@ Staff create a Stripe-hosted Payment Link for an order (deposit / balance / full
 | Stripe SDK wrapper + create-link + webhook handler | [backend/src/services/stripe-payment-link/](../../backend/src/services/stripe-payment-link/) |
 | Admin API — create / list links | [backend/src/api/admin/orders/\[id\]/payment-link/route.ts](../../backend/src/api/admin/orders/[id]/payment-link/route.ts) |
 | Admin API — deactivate link | [backend/src/api/admin/orders/\[id\]/payment-link/\[link_id\]/route.ts](../../backend/src/api/admin/orders/[id]/payment-link/[link_id]/route.ts) |
+| Switch off links once paid | [backend/src/subscribers/payment-captured-close-links.ts](../../backend/src/subscribers/payment-captured-close-links.ts) + [close-paid-links.ts](../../backend/src/services/stripe-payment-link/close-paid-links.ts): on `payment.captured`, when the order is fully paid (net of refunds) every other open link is deactivated in Stripe and marked `deactivated`. The link that made the payment is left to its webhook. Until 12 Dec 2026 nothing did this: 8 orders marked paid by hand kept live links, and the invoice email still showed their Pay by card button. |
 | Webhook endpoint | [backend/src/api/hooks/stripe-payment-link/route.ts](../../backend/src/api/hooks/stripe-payment-link/route.ts) |
 | Raw-body middleware registration | [backend/src/api/middlewares.ts](../../backend/src/api/middlewares.ts) |
 | Admin widget (extends deposit widget) | [backend/src/admin/components/job/widgets/order-deposit.tsx](../../backend/src/admin/components/job/widgets/order-deposit.tsx) |
