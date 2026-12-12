@@ -57,7 +57,7 @@
     "@tsparticles/react": "4.6.0",
     "@tsparticles/slim": "4.6.0",
     "axios": "^1.22.0",
-    "botid": "1.5.14",
+    "botid": "1.5.15",
     "canvas-confetti": "^1.9.4",
     "fabric": "^7.4.0",
     "framer-motion": "^15.0.1",
