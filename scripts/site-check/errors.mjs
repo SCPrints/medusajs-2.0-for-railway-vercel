@@ -91,10 +91,17 @@ const posthogQueries = {
 // Signed-in customer pages (account, organisation portal, checkout). Anything here
 // fails the job, so GitHub emails the run: we hear about it before the customer tells us.
 // shortcut: nightly, not instant; move to a PostHog alert if a morning email is too late.
+// A request cut off mid-step ("Load failed" on iPhone Safari) on a visit that still
+// ended in an order lost nothing (9 Dec 2026: the shopper reached the confirmation two
+// minutes later). It stays in the browser-errors table, but doesn't fail the job.
+const blipThenOrdered = `(event = '$exception'
+    AND match(toString(properties.$exception_values), '(?i)load failed|failed to fetch|networkerror|network error')
+    AND $session_id IN (SELECT $session_id FROM events WHERE event = 'order_completed' AND ${since}))`
 const portalQuery = `SELECT event, properties.$pathname AS path,
       coalesce(toString(properties.$exception_values), arrayStringConcat(elements_chain_texts, ' / ')) AS detail,
       count() AS n, uniq(person_id) AS people
     FROM events WHERE event IN ('$exception', '$rageclick', 'navigation_stalled') AND ${since} AND ${notTextFieldRageclick}
+      AND NOT ${blipThenOrdered}
       AND match(toString(properties.$pathname), '^/[a-z]{2}/(account|checkout|allowance)(/|$)')
     GROUP BY event, path, detail ORDER BY n DESC LIMIT 30`
 const unjson = (s) => {
