@@ -13,13 +13,19 @@
  * page (its gallery stays as it was), while the feed puts the bigger picture first.
  *
  * Input: APPEND_IMAGES_JSON = {"<product handle>": ["https://…", …], …}
+ * An entry "file:/abs/path.jpg" is uploaded to our storage first (applied runs
+ * only) and its URL added: for a photo we made, like Gildan Hammer H000's
+ * enlarged 520 px copy (12 Dec 2026), whose supplier only has 386 px photos.
+ * Name the file without a colour name, so it stays out of the colour galleries.
  * Dry run unless APPEND_IMAGES_APPLY=1.
  *
  * Fly (env vars, since `-- --flags` don't reach scripts there):
  *   cd /app/.medusa/server && APPEND_IMAGES_JSON='{…}' APPEND_IMAGES_APPLY=1 npx medusa exec src/scripts/append-product-images.js
  */
 import type { ExecArgs } from "@medusajs/framework/types"
-import { ContainerRegistrationKeys } from "@medusajs/framework/utils"
+import { readFileSync } from "fs"
+import { basename } from "path"
+import { ContainerRegistrationKeys, Modules } from "@medusajs/framework/utils"
 
 import { writeProductImages } from "../lib/safe-product-images"
 import { revalidateStorefrontTags, tagsForProduct } from "../lib/storefront-revalidate"
@@ -40,9 +46,31 @@ export default async function appendProductImages({ container }: ExecArgs) {
   const missing = handles.filter((h) => !products.some((p: any) => p.handle === h))
   if (missing.length) logger.warn(`append-images: no product with handle ${missing.join(", ")}`)
 
+  const fileModule = container.resolve(Modules.FILE)
   for (const p of products as any[]) {
     const current = (p.images ?? []).map((i: any) => i.url).filter(Boolean) as string[]
-    const result = await writeProductImages(container, p.id, [...current, ...wanted[p.handle]], {
+    const additions: string[] = []
+    for (const entry of wanted[p.handle]) {
+      if (!entry.startsWith("file:")) {
+        additions.push(entry)
+        continue
+      }
+      const path = entry.slice("file:".length)
+      if (!apply) {
+        logger.info(`append-images ${p.handle}: would upload ${basename(path)} (dry run)`)
+        continue
+      }
+      const [uploaded] = await fileModule.createFiles([
+        {
+          filename: basename(path),
+          mimeType: path.toLowerCase().endsWith(".png") ? "image/png" : "image/jpeg",
+          content: readFileSync(path).toString("base64"),
+        },
+      ])
+      logger.info(`append-images ${p.handle}: uploaded ${uploaded.url}`)
+      additions.push(uploaded.url)
+    }
+    const result = await writeProductImages(container, p.id, [...current, ...additions], {
       currentUrls: current,
       thumbnail: p.thumbnail ?? undefined,
       dryRun: !apply,

@@ -541,4 +541,10 @@ describe("brand photos named by colour CODE stay out of every colour's gallery (
       }
     }
   )
+  it("the enlarged Hammer H000 photo on our storage matches neither Black nor White", () => {
+    const url = "https://pub-4b98c1b8d55d4d9597ff5cfac6aa611a.r2.dev/gildan-h000-feed-01M9KVR8V9VVSAP0G3MD1KMK3R.jpg"
+    for (const colour of ["Black", "White"]) {
+      expect(urlMatchesColorAmongSiblings(url, colour, ["Black", "White"])).toBe(false)
+    }
+  })
 })
