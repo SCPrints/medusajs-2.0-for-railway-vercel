@@ -175,7 +175,7 @@ export default async function auditOrderPricing({ container }: ExecArgs) {
               .slice(0, 200)}`
           )
         }
-        getPostHog()?.capture({
+        if (!dryRun) getPostHog()?.capture({
           distinctId: `order_${order.id}`,
           event: "order_pricing_audit_flagged",
           properties: {
