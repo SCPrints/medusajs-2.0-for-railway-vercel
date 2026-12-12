@@ -60,7 +60,7 @@ export async function POST(req: MedusaRequest, res: MedusaResponse) {
         template: EmailTemplates.CONTACT_SUBMISSION,
         data: {
           emailOptions: {
-            subject: `[Has cart $${(cart?.item_total ?? 0).toFixed(2)}] Quote / proof requested from cart ${result.public_id}`,
+            subject: `Quote / proof requested from cart ${result.public_id}`,
             replyTo: cart?.email ?? undefined,
           },
           carts: cart ? [cart] : [],

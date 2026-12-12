@@ -166,8 +166,6 @@ export async function POST(req: MedusaRequest, res: MedusaResponse) {
     console.error("Open-cart lookup for contact submission failed", error)
     return []
   })
-  const cartTag = `${relay.bot ? "[⚠ Possible bot] " : ""}${carts.length ? `[Has cart $${carts[0].item_total.toFixed(2)}] ` : ""}`
-
   if (notificationRecipient) {
     try {
       const notificationModuleService: INotificationModuleService = req.scope.resolve(Modules.NOTIFICATION)
@@ -178,13 +176,16 @@ export async function POST(req: MedusaRequest, res: MedusaResponse) {
         template: EmailTemplates.CONTACT_SUBMISSION,
         data: {
           emailOptions: {
-            subject: `${cartTag}${subject ? `New contact submission: ${subject}` : "New contact form submission"}`,
+            // No [bot] / [cart] tags here: staff reply to this email, so the
+            // subject reaches the customer. Both show in the body instead.
+            subject: subject ? `New contact submission: ${subject}` : "New contact form submission",
             // Replying from Gmail goes to the customer AND the job's own
             // address, so the answer shows on the job too.
             replyTo: job && ORDER_INBOX_DOMAIN ? [email, quoteInboxAddress(job.quote_id)!] : email,
           },
           jobUrl: job ? adminJobUrl(job.quote_id) : null,
           carts,
+          possibleBot: relay.bot,
           submission: {
             id: submissionId,
             firstName,

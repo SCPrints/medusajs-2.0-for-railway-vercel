@@ -178,9 +178,10 @@ export async function POST(req: MedusaRequest, res: MedusaResponse) {
         template: EmailTemplates.CONTACT_SUBMISSION,
         data: {
           emailOptions: {
-            subject: `${relay.bot ? "[⚠ Possible bot] " : ""}New quote request ${publicId}${parsed.subject ? `: ${parsed.subject}` : ""}`,
+            subject: `New quote request ${publicId}${parsed.subject ? `: ${parsed.subject}` : ""}`,
             replyTo: email,
           },
+          possibleBot: relay.bot,
           submission: {
             id: quote.id,
             firstName: parsed.contact_name ?? null,

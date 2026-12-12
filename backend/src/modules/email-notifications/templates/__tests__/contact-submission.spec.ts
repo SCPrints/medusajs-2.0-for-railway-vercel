@@ -27,6 +27,26 @@ describe("contact-submission staff email", () => {
     expect(html).toContain("Needed by:</strong> Fri 11 December 2026")
   })
 
+  it("shows the bot warning in the body only when flagged", async () => {
+    expect(await text({ ...base, possibleBot: true })).toContain("Possible bot")
+    expect(await text(base)).not.toContain("Possible bot")
+  })
+
+  // Staff reply to these alerts, so the subject reaches the customer (14-8).
+  it("no staff alert puts a [tag] in its subject", () => {
+    const fs = require("fs")
+    const path = require("path")
+    for (const route of [
+      "api/contact/route.ts",
+      "api/store/quotes/route.ts",
+      "api/store/quotes/poa-request/route.ts",
+      "api/store/cart-quote-requests/route.ts",
+    ]) {
+      const src: string = fs.readFileSync(path.join(__dirname, "../../../../", route), "utf8")
+      expect(src).not.toMatch(/Possible bot\] |\[Has cart/)
+    }
+  })
+
   it("leaves the needed-by row out when there is no date", async () => {
     const html = await text({ ...base, submission: { ...base.submission, neededBy: null } })
     expect(html).toContain("Phone:</strong> 0400 000 000")

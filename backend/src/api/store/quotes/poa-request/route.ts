@@ -228,13 +228,14 @@ export async function POST(req: MedusaRequest, res: MedusaResponse) {
         template: EmailTemplates.CONTACT_SUBMISSION,
         data: {
           emailOptions: {
-            subject: `${relay.bot ? "[⚠ Possible bot] " : ""}${
+            subject: `${
               isPoa
                 ? `New POA quote request ${publicId}: embroidery over ${MAX_AUTO_PRICED_STITCHES.toLocaleString()} stitches`
                 : `New Studio quote request ${publicId}: ${productTitle}`
             }`,
             replyTo: email,
           },
+          possibleBot: relay.bot,
           submission: {
             id: quote.id,
             firstName: contactName,
