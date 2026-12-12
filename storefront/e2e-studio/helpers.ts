@@ -69,15 +69,22 @@ export async function prepareContext(context: BrowserContext) {
   )
   await context.route(KEEP_ONE_COPY, async (route) => {
     const url = route.request().url()
-    let copy = runCopies.get(url)
-    if (!copy) {
-      const res = await route.fetch()
-      // The body comes back decoded, so its old encoding and length no longer apply.
-      const { "content-encoding": _e, "content-length": _l, "transfer-encoding": _t, ...headers } = res.headers()
-      copy = { status: res.status(), headers, body: await res.body() }
-      if (res.ok()) runCopies.set(url, copy)
+    try {
+      let copy = runCopies.get(url)
+      if (!copy) {
+        const res = await route.fetch()
+        // The body comes back decoded, so its old encoding and length no longer apply.
+        const { "content-encoding": _e, "content-length": _l, "transfer-encoding": _t, ...headers } = res.headers()
+        copy = { status: res.status(), headers, body: await res.body() }
+        if (res.ok()) runCopies.set(url, copy)
+      }
+      await route.fulfill(copy)
+    } catch {
+      // Usually the test ended (page closed) mid-download: "Response has been
+      // disposed", which must not fail the test. Otherwise it was a network
+      // failure, so fail the request as the browser would have.
+      await route.abort().catch(() => {})
     }
-    await route.fulfill(copy)
   })
   // Links load their pages ahead of a click; tests go by address, so skip those.
   await context.route(
