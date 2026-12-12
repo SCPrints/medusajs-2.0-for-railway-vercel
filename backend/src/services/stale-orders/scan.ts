@@ -26,6 +26,15 @@ import {
 
 const TERMINAL_STAGES = new Set(["shipped", "delivered"])
 
+/**
+ * Orders the stale check leaves alone (and un-flags): cancelled/refunded ones,
+ * and team store buyers' orders. Those wait at Received until the store closes
+ * by design, and staff follow the store's run job, not each order: AAF's store
+ * raised 13 stale alerts for one job (12 Dec 2026).
+ */
+export const skipStaleCheck = (o: { metadata?: Record<string, unknown> | null } & Record<string, any>): boolean =>
+  isNotProceeding(o) || typeof o?.metadata?.team_store_id === "string"
+
 export type StaleOrderEntry = {
   order_id: string
   display_id: number | null
@@ -241,7 +250,7 @@ export async function scanStaleOrders(
   for (const o of (orders as any[]) ?? []) {
     const meta = (o?.metadata as Record<string, unknown> | undefined) ?? {}
     const plan = planStaleUpdate(meta, now, {
-      notProceeding: isNotProceeding(o),
+      notProceeding: skipStaleCheck(o),
       receivedLimit: thresholdDays,
     })
     considered += 1

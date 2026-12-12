@@ -1,4 +1,4 @@
-import { findStuckTrack, planStaleUpdate } from "../scan"
+import { findStuckTrack, planStaleUpdate, skipStaleCheck } from "../scan"
 
 // 2026-10-12 is a Monday; 00:00Z is 11:00 in Sydney.
 const MON = "2026-10-12T00:00:00.000Z"
@@ -147,5 +147,17 @@ describe("planStaleUpdate", () => {
 
   it("writes nothing when an unflagged order is fine", () => {
     expect(planStaleUpdate({ production_stage: "received" }, fri).metadata).toBeNull()
+  })
+})
+
+describe("skipStaleCheck", () => {
+  it("skips team store buyers' orders, which wait at Received until the store closes", () => {
+    expect(skipStaleCheck({ status: "pending", metadata: { team_store_id: "ts_01", production_stage: "received" } })).toBe(true)
+  })
+  it("checks an ordinary order", () => {
+    expect(skipStaleCheck({ status: "pending", metadata: { production_stage: "received" } })).toBe(false)
+  })
+  it("still skips a cancelled order", () => {
+    expect(skipStaleCheck({ status: "canceled", metadata: {} })).toBe(true)
   })
 })
