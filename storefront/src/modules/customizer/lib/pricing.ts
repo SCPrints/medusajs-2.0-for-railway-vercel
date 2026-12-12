@@ -69,6 +69,22 @@ const resolveBulkTierForQuantity = (tiers: BulkPricingTier[], quantity: number) 
     return true
   }) ?? tiers[tiers.length - 1]
 
+/**
+ * One print's unit price (dollars) on the garment's full-colour card: DTF, or
+ * Supacolour for poly/blend garments. null = no price on that card (quote).
+ * The Studio price breakdown uses this too, so its rows match the total.
+ */
+export const fullColourUnitMajor = (
+  card: PricingInput["fullColourCard"],
+  sizeId: Parameters<typeof scpPrintUnitMajorForTier>[0],
+  tierIndex: number
+): number | null =>
+  card !== "supacolour"
+    ? scpPrintUnitMajorForTier(sizeId, tierIndex)
+    : SUPACOLOUR_QUOTE_ONLY_SIZES.has(sizeId)
+      ? null
+      : supacolourUnitMajorForTier(sizeId, tierIndex)
+
 export const calculatePricing = ({
   basePriceCents,
   decoratedSidesCount,
@@ -91,16 +107,13 @@ export const calculatePricing = ({
   // returns 0 and raises the quote flag (the UI disables that tile anyway).
   const supacolour = fullColourCard === "supacolour"
   let supacolourQuoteRequired = false
-  const fullColourUnitMajor = (
+  const printUnit = (
     sizeId: Parameters<typeof scpPrintUnitMajorForTier>[0],
     tierIndex: number
   ): number => {
-    if (!supacolour) return scpPrintUnitMajorForTier(sizeId, tierIndex)
-    if (SUPACOLOUR_QUOTE_ONLY_SIZES.has(sizeId)) {
-      supacolourQuoteRequired = true
-      return 0
-    }
-    return supacolourUnitMajorForTier(sizeId, tierIndex) ?? 0
+    const unit = fullColourUnitMajor(fullColourCard, sizeId, tierIndex)
+    if (unit === null && SUPACOLOUR_QUOTE_ONLY_SIZES.has(sizeId)) supacolourQuoteRequired = true
+    return unit ?? 0
   }
 
   // Embroidered and screen-printed sides are priced by their own rate cards,
@@ -136,7 +149,7 @@ export const calculatePricing = ({
         sides.reduce(
           (sum, side) =>
             sum +
-            fullColourUnitMajor(
+            printUnit(
               resolveScpPrintSizeForSide(side, scpPrint.printSizeId),
               tierIndex
             ),
@@ -167,7 +180,7 @@ export const calculatePricing = ({
     sideSurchargePerUnit = round2(
       prints.reduce((sum, print) => {
         const sizeId = resolveScpPrintSizeForSide(print.side, print.sizeId)
-        return sum + fullColourUnitMajor(sizeId, tierIndex)
+        return sum + printUnit(sizeId, tierIndex)
       }, 0)
     )
   }

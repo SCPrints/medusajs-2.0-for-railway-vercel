@@ -8,6 +8,7 @@ import {
   calculateTierSavingsPercents,
 } from "@lib/util/calculate-tier-savings"
 import { SUPACOLOUR_MINIMUM_MESSAGE } from "@modules/customizer/lib/scp-supacolour-pricing"
+import { fullColourUnitMajor } from "@modules/customizer/lib/pricing"
 import FlyToCartAddButton from "@modules/common/components/fly-to-cart-add-button"
 import StockWarningIcon from "@modules/products/components/stock-warning-icon"
 import {
@@ -501,7 +502,7 @@ function PricingPanel({
         )}
       </div>
 
-      {showDtfTierEstimator ? (
+      {showDtfTierEstimator && pricing.fullColourCard !== "supacolour" ? (
         <details className="group rounded-lg border border-ui-border-base p-3">
           <summary className="cursor-pointer list-none text-xs font-semibold text-ui-fg-base marker:hidden [&::-webkit-details-marker]:hidden">
             <span className="flex items-center justify-between gap-2">
@@ -571,7 +572,7 @@ function PricingPanel({
               <ul className="space-y-1 pl-2 text-[11px]">
                 {prints.map((print, idx) => {
                   const sizeId = resolveScpPrintSizeForSide(print.side, print.sizeId)
-                  const unit = scpPrintUnitMajorForTier(sizeId, scpTierIndex)
+                  const unit = fullColourUnitMajor(pricing.fullColourCard, sizeId, scpTierIndex)
                   const sideLabel = (print.side ?? "").replace(/_/g, " ") || "side"
                   const allowed =
                     allowedPrintSizesBySide?.[print.side] ??
@@ -644,7 +645,7 @@ function PricingPanel({
                           </button>
                         ) : null}
                         <span className="font-medium text-ui-fg-base">
-                          {formatMoney(unit, currencyCode)}
+                          {unit === null ? "Quote" : formatMoney(unit, currencyCode)}
                         </span>
                       </span>
                     </li>

@@ -1,4 +1,4 @@
-import { calculatePricing } from "./pricing"
+import { calculatePricing, fullColourUnitMajor } from "./pricing"
 
 // Field names retain `Cents` for stability; values are major-unit decimals (dollars).
 describe("calculatePricing", () => {
@@ -113,6 +113,27 @@ describe("calculatePricing", () => {
     })
     expect(pricing.sideSurchargePerUnitCents).toBe(0)
     expect(pricing.supacolourQuoteRequired).toBe(true)
+  })
+
+  // The Studio breakdown rows use this; they showed DTF prices on poly garments (14-9).
+  it("per-print unit follows the garment's card", () => {
+    expect(fullColourUnitMajor("supacolour", "up_to_a4", 0)).toBe(16)
+    expect(fullColourUnitMajor("supacolour", "oversize", 0)).toBeNull()
+    expect(fullColourUnitMajor(undefined, "up_to_a4", 0)).not.toBe(16)
+    const pricing = calculatePricing({
+      basePriceCents: 20,
+      decoratedSidesCount: 2,
+      decoratedSides: ["front", "back"],
+      totalQuantity: 20,
+      scpPrint: { printSizeId: "up_to_a4" },
+      prints: [{ side: "front", sizeId: "up_to_a6" }, { side: "back", sizeId: "up_to_a4" }],
+      fullColourCard: "supacolour",
+    })
+    const tier = 2 // 20-49
+    expect(pricing.sideSurchargePerUnitCents).toBeCloseTo(
+      fullColourUnitMajor("supacolour", "up_to_a6", tier)! + fullColourUnitMajor("supacolour", "up_to_a4", tier)!,
+      2
+    )
   })
 
   it("prices screen sides by colour tier and excludes them from the DTF matrix", () => {
