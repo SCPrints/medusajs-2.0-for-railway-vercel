@@ -3,6 +3,7 @@ import {
   groupOrderLinesByDesign,
   groupPastOrderDesigns,
   hasApprovedProof,
+  proofArtworkWithoutLayout,
 } from "./design-groups"
 
 const line = (id: string, opts: { product?: string; files?: string[]; print?: string; qty?: number; studio?: boolean } = {}) =>
@@ -97,5 +98,26 @@ describe("hasApprovedProof", () => {
     expect(hasApprovedProof([{ line_item_id: "z", design: { objects: [] } }], ["a"])).toBe(false)
     expect(hasApprovedProof([{ line_item_id: "a", design_url: "https://r2/p.json" }], ["a"])).toBe(true)
     expect(hasApprovedProof(undefined, ["a"])).toBe(false)
+  })
+})
+
+describe("proofArtworkWithoutLayout", () => {
+  const art = "https://pub.example.r2.dev/art.png"
+  it("is true when the newest proof for a side changed the artwork without a layout", () => {
+    const proofs = [
+      { line_item_id: "li_1", side: "front", artwork_url: art, design: { objects: [] }, uploaded_at: "2026-11-01" },
+      { line_item_id: "li_1", side: "front", artwork_url: art, uploaded_at: "2026-11-02" },
+    ]
+    expect(proofArtworkWithoutLayout(proofs, ["li_1"])).toBe(true)
+    expect(proofArtworkWithoutLayout(proofs, ["li_2"])).toBe(false)
+  })
+  it("is false once a newer proof saved the layout, or when the proof sent no new artwork", () => {
+    const proofs = [
+      { line_item_id: "li_1", side: "front", artwork_url: art, uploaded_at: "2026-11-01" },
+      { line_item_id: "li_1", side: "front", artwork_url: art, design_url: "https://x/d.json", uploaded_at: "2026-12-04" },
+      { line_item_id: "li_1", side: "back", url: "https://x/mockup.png", uploaded_at: "2026-11-01" },
+    ]
+    expect(proofArtworkWithoutLayout(proofs, ["li_1"])).toBe(false)
+    expect(proofArtworkWithoutLayout(null, ["li_1"])).toBe(false)
   })
 })

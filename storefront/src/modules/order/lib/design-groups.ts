@@ -104,6 +104,31 @@ export function hasApprovedProof(revisedProofs: unknown, lineIds: string[]): boo
   })
 }
 
+/**
+ * The newest proof for one of these lines changed the artwork but was saved
+ * without its layout (Studio proofs before 3 Dec 2026). The Studio would open
+ * with the artwork from before that proof, so only our team re-orders it
+ * (backend lib/reorder-lines.ts proofSidesWithoutLayout, same rule).
+ */
+export function proofArtworkWithoutLayout(revisedProofs: unknown, lineIds: string[]): boolean {
+  if (!Array.isArray(revisedProofs)) return false
+  const ids = new Set(lineIds)
+  const newest = new Map<string, Record<string, any>>()
+  for (const p of revisedProofs as Array<Record<string, any> | null>) {
+    if (!p || typeof p.line_item_id !== "string" || !ids.has(p.line_item_id) || typeof p.side !== "string") continue
+    const key = `${p.line_item_id}|${p.side}`
+    const prev = newest.get(key)
+    if (!prev || String(p.uploaded_at ?? "") >= String(prev.uploaded_at ?? "")) newest.set(key, p)
+  }
+  return [...newest.values()].some(
+    (p) =>
+      !Array.isArray(p.design?.objects) &&
+      typeof p.design_url !== "string" &&
+      typeof p.artwork_url === "string" &&
+      p.artwork_url.startsWith("http")
+  )
+}
+
 /** A design the customer has ordered before, rolled up across orders. */
 export type PastOrderDesign = {
   key: string

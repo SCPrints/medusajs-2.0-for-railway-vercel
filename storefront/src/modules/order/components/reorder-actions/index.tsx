@@ -19,6 +19,7 @@ import {
   groupOrderLinesByDesign,
   hasApprovedProof,
   isStudioLine,
+  proofArtworkWithoutLayout,
   type AnyLineItem,
 } from "@modules/order/lib/design-groups"
 
@@ -182,6 +183,8 @@ const ReorderActions = ({ order }: Props) => {
           const lineIds = group.lines.map((l) => l.id)
           const showVariantsCollapsed = group.lines.length > 5
           const approved = hasApprovedProof(revisedProofs, lineIds)
+          // Proof saved without its layout: the Studio would show the old artwork.
+          const teamOnly = proofArtworkWithoutLayout(revisedProofs, lineIds)
           const isSample = group.lines.every((l) => isSampleLine(l))
 
           return (
@@ -242,29 +245,37 @@ const ReorderActions = ({ order }: Props) => {
               </div>
 
               <div className="flex flex-col gap-2 border-t border-ui-border-base px-4 py-3 tablet:flex-row tablet:flex-wrap tablet:items-start tablet:justify-end">
-                <button
-                  type="button"
-                  className={BTN_SECONDARY}
-                  onClick={() => setPickerFor(line.id)}
-                  data-testid="reorder-other-garment"
-                >
-                  Put on another garment
-                </button>
-                <LocalizedClientLink
-                  href={studioHref(group.productHandle, order.id, line.id)}
-                  className={isSample ? `${BTN} bg-ink text-white hover:opacity-90` : BTN_SECONDARY}
-                  data-testid="reorder-design-link"
-                  onClick={() =>
-                    phCapture("reorder_design_clicked", {
-                      order_id: order.id,
-                      product_title: group.productTitle,
-                      total_qty: group.totalQty,
-                    })
-                  }
-                >
-                  {isSample ? "Happy with the sample? Order the full run" : "Change & re-order"}
-                </LocalizedClientLink>
-                {isSample ? null : (
+                {teamOnly ? (
+                  <p className="text-xs text-ui-fg-subtle tablet:mr-auto tablet:self-center">
+                    We changed the artwork on your last proof, so we&apos;ll set this one up for you.
+                  </p>
+                ) : (
+                  <>
+                    <button
+                      type="button"
+                      className={BTN_SECONDARY}
+                      onClick={() => setPickerFor(line.id)}
+                      data-testid="reorder-other-garment"
+                    >
+                      Put on another garment
+                    </button>
+                    <LocalizedClientLink
+                      href={studioHref(group.productHandle, order.id, line.id)}
+                      className={isSample ? `${BTN} bg-ink text-white hover:opacity-90` : BTN_SECONDARY}
+                      data-testid="reorder-design-link"
+                      onClick={() =>
+                        phCapture("reorder_design_clicked", {
+                          order_id: order.id,
+                          product_title: group.productTitle,
+                          total_qty: group.totalQty,
+                        })
+                      }
+                    >
+                      {isSample ? "Happy with the sample? Order the full run" : "Change & re-order"}
+                    </LocalizedClientLink>
+                  </>
+                )}
+                {isSample && !teamOnly ? null : (
                   <OrderAgainButton orderId={order.id} lineIds={lineIds} className="w-full tablet:w-auto" />
                 )}
               </div>

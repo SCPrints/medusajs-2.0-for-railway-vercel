@@ -153,6 +153,16 @@ r = await S("POST", `/store/customers/me/orders/${order1?.id}/order-again`, view
 check("viewer cannot re-order", r.status === 404 || r.status === 403, r.status)
 r = await S("POST", `/store/customers/me/orders/${order1?.id}/order-again`, outsider, { cart_id: (await newCart(outsider.token)).id })
 check("outsider cannot re-order", r.status === 404, r.status)
+// A proof that changed the artwork but was saved without its layout (before 3 Dec 2026):
+// re-ordering would reprint the old artwork, so the line goes to staff instead.
+const proofLine = (await db.query(`select item_id from order_item where order_id=$1 and deleted_at is null limit 1`, [order1?.id])).rows[0]?.item_id
+await db.query(`update "order" set metadata = metadata || $1::jsonb where id=$2`, [
+  JSON.stringify({ revised_proofs: [{ line_item_id: proofLine, side: "front", artwork_url: "https://example.com/new-art.png", url: "https://example.com/mockup.png", uploaded_at: "2026-11-20T00:00:00Z" }] }),
+  order1?.id,
+])
+r = await S("POST", `/store/customers/me/orders/${order1?.id}/order-again`, owner, { cart_id: (await newCart(owner.token)).id })
+check("a proof saved without its layout sends the re-order to staff", r.status === 200 && r.body.requires_approval === true && (r.body.needs_staff ?? []).some((n) => n.line_item_id === proofLine), r.body)
+await db.query(`update "order" set metadata = metadata - 'revised_proofs' where id=$1`, [order1?.id])
 
 describe("Staff: put a job's designs in the range")
 // A personal order by the owner (not tagged) that staff file under the organisation.

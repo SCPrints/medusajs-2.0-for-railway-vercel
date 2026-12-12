@@ -15,6 +15,7 @@ import {
   isGeneratedLine,
   lineTitle,
   linePrintSizeId,
+  proofSidesWithoutLayout,
 } from "../../../../../../../lib/reorder-lines"
 import { requireCustomer } from "../../../../../../../lib/require-customer"
 import { archiveLineDesigns } from "../../../../../../../lib/side-layouts-archive"
@@ -83,7 +84,11 @@ export async function POST(req: AuthenticatedMedusaRequest, res: MedusaResponse)
 
   const items: any[] = []
   let usedApprovedArtwork = false
+  // Proofs saved without their layout: this quote shows the artwork from before the proof.
+  const unsavedProofs: string[] = []
   for (const l of lines) {
+    const sides = proofSidesWithoutLayout(order.metadata.revised_proofs, l.id)
+    if (sides.length) unsavedProofs.push(`• ${lineTitle(l)} (${sides.join(", ")})`)
     const hasDesign = !!l.metadata?.customizerDesign && typeof l.metadata.customizerDesign === "object"
     const groupId = String(l.metadata?.customizerDesign?.group_id || l.id)
     let metadata: Record<string, unknown> = { product_handle: l.metadata?.product_handle ?? l.product_handle ?? null }
@@ -138,6 +143,13 @@ export async function POST(req: AuthenticatedMedusaRequest, res: MedusaResponse)
     `Re-order requested from order #${displayId}.`,
     ...lines.map((l) => `• ${l.quantity ?? 1} × ${lineTitle(l)}`),
     ...(usedApprovedArtwork ? ["", "Uses the artwork approved on the last proof."] : []),
+    ...(unsavedProofs.length
+      ? [
+          "",
+          `Check the artwork: the last proof on #${displayId} changed it but its layout wasn't saved, so these lines show the artwork from before that proof. Print from the approved artwork on #${displayId}:`,
+          ...unsavedProofs,
+        ]
+      : []),
     ...(note ? ["", `Customer note: ${note}`] : []),
   ].join("\n")
 

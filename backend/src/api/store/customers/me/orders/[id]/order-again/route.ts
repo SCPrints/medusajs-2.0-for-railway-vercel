@@ -11,6 +11,7 @@ import {
   linePrintSizeId,
   lineTitle,
   reorderNeedsApproval,
+  proofSidesWithoutLayout,
   setupFeesByGroup,
   type NeedsStaff,
 } from "../../../../../../../lib/reorder-lines"
@@ -82,6 +83,14 @@ export async function POST(req: AuthenticatedMedusaRequest, res: MedusaResponse)
   const items: Array<ScpAddLineInput & { group_id: string; old_group: string }> = []
   let usedApprovedArtwork = false
   for (const line of designLines) {
+    if (proofSidesWithoutLayout(order.metadata.revised_proofs, line.id).length) {
+      needs_staff.push({
+        line_item_id: line.id,
+        title: lineTitle(line),
+        reason: "We changed the artwork on your last proof, so we'll set this one up for you.",
+      })
+      continue
+    }
     const merged = await approvedDesignFor(order, line)
     const printSizeId = linePrintSizeId(line, merged.design)
     if (!printSizeId) {

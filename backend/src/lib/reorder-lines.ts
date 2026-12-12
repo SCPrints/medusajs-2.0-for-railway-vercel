@@ -24,6 +24,28 @@ export type NeedsStaff = { line_item_id: string; title: string; reason: string }
 
 const isObj = (v: unknown): v is Record<string, any> => !!v && typeof v === "object" && !Array.isArray(v)
 
+/**
+ * Sides of this line whose newest proof changed the artwork but was saved
+ * without its layout (Studio proofs before 3 Dec 2026). mergeApprovedProofs
+ * can't use those, so a re-order would quietly reprint the customer's first
+ * upload: send the line to staff instead. 13 live orders had one (12 Dec 2026).
+ */
+export function proofSidesWithoutLayout(revisedProofs: unknown, lineItemId: string): string[] {
+  if (!Array.isArray(revisedProofs)) return []
+  const newest = new Map<string, Record<string, any>>()
+  for (const p of revisedProofs) {
+    if (!isObj(p) || p.line_item_id !== lineItemId || typeof p.side !== "string") continue
+    const prev = newest.get(p.side)
+    if (!prev || String(p.uploaded_at ?? "") >= String(prev.uploaded_at ?? "")) newest.set(p.side, p)
+  }
+  return [...newest.entries()]
+    .filter(([, p]) => {
+      const hasLayout = Array.isArray(p.design?.objects) || typeof p.design_url === "string"
+      return !hasLayout && typeof p.artwork_url === "string" && p.artwork_url.startsWith("http")
+    })
+    .map(([side]) => side)
+}
+
 export const lineTitle = (l: OrderLineLike): string =>
   [l.product_title || l.title || "Item", l.variant_title].filter(Boolean).join(" — ")
 

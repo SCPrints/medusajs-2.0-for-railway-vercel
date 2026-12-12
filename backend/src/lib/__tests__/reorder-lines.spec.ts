@@ -3,6 +3,7 @@ import {
   buildReorderLineMetadata,
   classifyReorderLines,
   linePrintSizeId,
+  proofSidesWithoutLayout,
   reorderNeedsApproval,
   setupFeesByGroup,
   type OrderLineLike,
@@ -149,5 +150,27 @@ describe("cleanPoNumber", () => {
     expect(cleanPoNumber("   ")).toBeNull()
     expect(cleanPoNumber(undefined)).toBeNull()
     expect(cleanPoNumber(4501)).toBe("4501")
+  })
+})
+
+describe("proofSidesWithoutLayout", () => {
+  const art = "https://pub.example.r2.dev/art.png"
+  it("flags a side whose newest proof changed the artwork without a layout", () => {
+    const proofs = [
+      { line_item_id: "li_1", side: "front", artwork_url: art, design: { objects: [] }, uploaded_at: "2026-11-01" },
+      { line_item_id: "li_1", side: "front", artwork_url: art, uploaded_at: "2026-11-02" },
+      { line_item_id: "li_1", side: "back", artwork_url: art, design_url: "https://x/d.json", uploaded_at: "2026-11-02" },
+      { line_item_id: "li_2", side: "front", artwork_url: art, uploaded_at: "2026-11-02" },
+    ]
+    expect(proofSidesWithoutLayout(proofs, "li_1")).toEqual(["front"])
+  })
+  it("leaves a side alone once a newer proof saved its layout, or when no new artwork was sent", () => {
+    const proofs = [
+      { line_item_id: "li_1", side: "front", artwork_url: art, uploaded_at: "2026-11-01" },
+      { line_item_id: "li_1", side: "front", artwork_url: art, design: { objects: [] }, uploaded_at: "2026-12-04" },
+      { line_item_id: "li_1", side: "back", url: "https://x/mockup.png", uploaded_at: "2026-11-01" },
+    ]
+    expect(proofSidesWithoutLayout(proofs, "li_1")).toEqual([])
+    expect(proofSidesWithoutLayout(undefined, "li_1")).toEqual([])
   })
 })
