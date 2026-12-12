@@ -32,6 +32,8 @@ export type ScpAddLineInput = {
   thumbnail?: string
   /** null = plain garment line (no decoration pricing). */
   print_size_id: string | null
+  /** Server-set keys for this line only, stamped after the client allowlist (e.g. bundle ids). */
+  server_metadata?: Record<string, unknown>
 }
 
 export type ScpAddLinesResult = {
@@ -48,8 +50,10 @@ export async function addScpLinesToCart(
   opts: {
     /**
      * Check embroidery digitizing against the customer's prior orders, as the
-     * single-line route does (lib/digitizing-waiver.ts). One SQL query per
-     * embroidered line, so off for the 300-line bulk grid; order-again sets it.
+     * single-line route does (lib/digitizing-waiver.ts). One small SQL query per
+     * embroidered line of a signed-in customer (none otherwise). On unless a
+     * caller passes false: without it the client's "embroidered before" tick
+     * waived the $60 fee on every batch, bundle and group-order add.
      */
     digitizingWaivers?: boolean
     /** Server-set keys stamped on every line after the client allowlist (e.g. home_delivery). */
@@ -115,7 +119,7 @@ export async function addScpLinesToCart(
           cart: cartForDescriptor,
           query,
           tier,
-          ...(opts.digitizingWaivers ? { container: scope as never } : {}),
+          ...(opts.digitizingWaivers !== false ? { container: scope as never } : {}),
         })
       } catch (error) {
         if (error instanceof MedusaError) {
@@ -153,13 +157,13 @@ export async function addScpLinesToCart(
                 variant_id: d.variantId,
                 quantity: d.quantity,
                 unit_price: d.unitPriceMajor,
-                metadata: { ...d.metadata, ...opts.extraMetadata, ...(item.metadata?.colour_thumbnail ? { colour_thumbnail: true } : {}) },
+                metadata: { ...d.metadata, ...item.server_metadata, ...opts.extraMetadata, ...(item.metadata?.colour_thumbnail ? { colour_thumbnail: true } : {}) },
                 ...(item.thumbnail ? { thumbnail: item.thumbnail } : {}),
               }
             : {
                 variant_id: item.variant_id,
                 quantity: item.quantity,
-                metadata: { ...item.metadata, ...opts.extraMetadata },
+                metadata: { ...item.metadata, ...item.server_metadata, ...opts.extraMetadata },
                 ...(item.thumbnail ? { thumbnail: item.thumbnail } : {}),
               }
         }),

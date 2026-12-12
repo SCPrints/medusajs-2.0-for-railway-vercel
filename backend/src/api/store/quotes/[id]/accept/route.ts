@@ -15,6 +15,7 @@ import { verifyQuoteAccept } from "../../../../../services/quote-accept/sign"
 import { convertQuoteToOrder } from "../../../../../services/quote/convert"
 import { isQuoteExpired } from "../../../../../services/quote/expire"
 import { createPaymentLink } from "../../../../../services/stripe-payment-link"
+import { owingCents } from "../../../../../lib/payment-link-amount"
 
 const schema = z.object({
   sig: z.string().min(16).max(64),
@@ -53,18 +54,15 @@ const payUrlForOrder = async (
       relations: ["summary"],
     })
     // Order aggregates come back 0 from retrieveOrder; the summary is reliable.
-    const total = Number(
-      order?.summary?.raw_current_order_total?.value ??
-        order?.summary?.current_order_total ??
-        0
-    )
-    const amountCents = Math.round(total * 100)
+    // Only what is still owed: a re-POST from an old tab after paying must not
+    // open a second full payment.
+    const { amountCents, paidSome } = owingCents(order?.summary)
     if (!Number.isFinite(amountCents) || amountCents < 50) return null
     const link = await createPaymentLink(req.scope, {
       amountCents,
       currency: String(order.currency_code ?? "aud").toLowerCase(),
-      scenario: "full",
-      label: `Order #${displayId ?? ""}`.trim(),
+      scenario: paidSome ? "balance" : "full",
+      label: `${paidSome ? "Balance — " : ""}Order #${displayId ?? ""}`.trim(),
       orderId,
       quoteId,
     })

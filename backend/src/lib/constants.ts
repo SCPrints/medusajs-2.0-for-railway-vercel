@@ -768,16 +768,9 @@ export const POSTHOG_PROJECT_ID = process.env.POSTHOG_PROJECT_ID
  *    `status = expired`, appends a QuoteEvent + audit row. Off by
  *    default so dry-running quote workflows in dev doesn't auto-expire
  *    stale test data.
- *
- *  - `EMAIL_SUPPRESSION_TABLE_ENABLED`: enables the suppression-table
- *    check inside `shouldSendMarketingEmail()`. Phase 8 ships the table
- *    and flips this to `true`. Until then the helper short-circuits the
- *    suppression check and relies only on `customer.metadata.marketing_consent_email`.
  */
 export const QUOTE_EXPIRY_CRON_ENABLED =
   String(process.env.QUOTE_EXPIRY_CRON_ENABLED).toLowerCase() === "true"
-export const EMAIL_SUPPRESSION_TABLE_ENABLED =
-  String(process.env.EMAIL_SUPPRESSION_TABLE_ENABLED).toLowerCase() === "true"
 
 /**
  * `MARKETING_EMAILS_SINCE` (ISO date): reorder reminders and win-back skip

@@ -26,8 +26,9 @@
  *
  * Legitimate writers of the trust keys never pass through here:
  * services/quote/convert.ts stamps quote_locked_price on ORDER lines via
- * createOrderWorkflow, and the embroidery-line-items route builds
- * decorationDesign server-side before its own addToCartWorkflow call.
+ * createOrderWorkflow. (The embroidery-line-items route that built
+ * decorationDesign was removed 13 Dec 2026: no screen used it and it trusted
+ * the stitch count it was sent.)
  */
 
 import { cleanSampleMetadata } from "./sample-line"
@@ -51,6 +52,10 @@ export const SERVER_TRUST_METADATA_KEYS = [
   // the cart's shipping.
   "home_delivery",
   "home_delivery_postage",
+  // Pack discount (lib/bundle-lines.ts bundleDiscountByLine): a forged copy on
+  // any garment took up to 30% off. Set only by the server (line server_metadata).
+  "bundle_id",
+  "bundle_item_id",
 ] as const
 
 export const CLIENT_LINE_METADATA_KEYS = [
@@ -68,10 +73,8 @@ export const CLIENT_LINE_METADATA_KEYS = [
   "designId",
   "design_id",
   // Bundle packs — lib/bundle-lines.ts buildBundleLineMetadata
-  "bundle_id",
   "bundle_handle",
   "bundle_title",
-  "bundle_item_id",
   "bundle_item_label",
   "decoration_type",
   "artwork_url",
@@ -88,6 +91,17 @@ export const CLIENT_LINE_METADATA_KEYS = [
   // Our range — the organisation the line was ordered for (services/org-range)
   "organisation_id",
 ] as const
+
+/**
+ * A line whose price was fixed by the server (quote, team store, staff or
+ * postage override, a stitch-priced embroidery line). The recompute and the
+ * checkout check both skip these, so nothing may re-price them.
+ */
+export function isFixedPriceLine(metadata: unknown): boolean {
+  if (!metadata || typeof metadata !== "object") return false
+  const m = metadata as Record<string, unknown>
+  return Boolean(m.quote_locked_price || m.team_store_locked_price || m.price_override || m.decorationDesign)
+}
 
 const isObject = (v: unknown): v is Record<string, unknown> =>
   !!v && typeof v === "object" && !Array.isArray(v)

@@ -24,6 +24,11 @@ import {
 } from "../../lib/constants"
 import { isWalkInEmail } from "../../lib/walk-in"
 import { createPaymentLink } from "../stripe-payment-link"
+import { recomputeScpCartPricingPure } from "../../lib/recompute-scp-cart-pricing"
+import {
+  resolveTierForCartCustomer,
+  type RemoteJoinerGraphLike,
+} from "../../lib/scp-resolve-garment-unit-price"
 import type { Scenario } from "../stripe-payment-link/create-link"
 
 export type POSLineItemInput = {
@@ -119,6 +124,60 @@ export function draftCustomer(
   }
 }
 
+/**
+ * Price the sale's Studio lines together, as the online cart does: the tier is
+ * the sale's total decorated quantity, not each size's own. Each line was
+ * priced alone when it was added, so 20 tees as 5 sizes x 4 sat in the 1-9
+ * band, small-order charge included. Plain (standard) lines keep their price.
+ */
+export async function priceStudioLinesTogether(
+  container: MedusaContainer,
+  items: POSLineItemInput[],
+  customerId: string | null | undefined
+): Promise<POSLineItemInput[]> {
+  const studio = items
+    .map((it, i) => ({ it, id: `pos_${i}` }))
+    .filter(({ it }) => it.kind === "customizer" && it.variant_id && typeof it.unit_price_cents === "number")
+  // Even one line: staff can change a line's quantity after it was priced.
+  if (!studio.length) return items
+  const query = container.resolve(ContainerRegistrationKeys.QUERY) as RemoteJoinerGraphLike
+  const { data: variants } = await query.graph({
+    entity: "product_variant",
+    fields: ["id", "metadata"],
+    filters: { id: [...new Set(studio.map(({ it }) => it.variant_id as string))] },
+  })
+  const variantMeta = new Map(
+    ((variants ?? []) as Array<{ id: string; metadata?: Record<string, unknown> | null }>).map((v) => [v.id, v.metadata ?? null])
+  )
+  const tier = await resolveTierForCartCustomer(query, customerId ?? null)
+  const { prices } = recomputeScpCartPricingPure(
+    studio.map(({ it, id }) => ({
+      id,
+      quantity: it.quantity,
+      unit_price: (it.unit_price_cents as number) / 100,
+      variant_id: it.variant_id,
+      metadata: it.metadata ?? null,
+      variant: { id: it.variant_id as string, metadata: variantMeta.get(it.variant_id as string) ?? null },
+    })),
+    tier
+  )
+  const out = [...items]
+  for (const { id } of studio) {
+    const major = prices.get(id)
+    const i = Number(id.slice(4))
+    if (typeof major === "number" && Number.isFinite(major)) out[i] = { ...out[i], unit_price_cents: Math.round(major * 100) }
+  }
+  return out
+}
+
+/** What the sale comes to: the order summary, never the graph's undecorated `total`. */
+export function posOrderTotal(order: { summary?: Record<string, any> | null }): number {
+  const s = order?.summary ?? {}
+  const total = Number(s.raw_current_order_total?.value ?? s.current_order_total)
+  if (!Number.isFinite(total)) throw new Error("POS order has no summary total")
+  return total
+}
+
 export async function relinkDraftCustomer(
   container: MedusaContainer,
   orderId: string,
@@ -164,7 +223,8 @@ export const checkoutPOSSession = async (
   // unit_price proportionally and keeps the original prices auditable.
   const discountCents = Math.max(0, Math.round(input.discount_cents ?? 0))
 
-  const lineItemPayloads: any[] = input.items.map((it) => ({
+  const pricedItems = await priceStudioLinesTogether(container, input.items, input.customer_id)
+  const lineItemPayloads: any[] = pricedItems.map((it) => ({
     title: it.product_title,
     variant_id: it.variant_id ?? undefined,
     quantity: it.quantity,
@@ -235,19 +295,15 @@ export const checkoutPOSSession = async (
   // 3. Hydrate the (now pending) order so we know the actual total.
   const query = container.resolve(ContainerRegistrationKeys.QUERY) as any
   const { data: orders } = await query.graph({
-    entity: "orders",
+    entity: "order",
     filters: { id: draftId } as any,
-    fields: [
-      "id",
-      "display_id",
-      "total",
-      "currency_code",
-      "email",
-      "metadata",
-    ],
+    fields: ["id", "display_id", "currency_code", "email", "metadata", "summary.*"],
   })
   const order = orders?.[0]
   if (!order) throw new Error("order not found after draft conversion")
+  // The graph's own `total` is shipping only (no line quantities) or adds GST
+  // again on inc-GST lines; the summary is what the order really comes to.
+  order.total = posOrderTotal(order)
 
   // 4. Apply payment.
   if (input.payment_method === "cash") {

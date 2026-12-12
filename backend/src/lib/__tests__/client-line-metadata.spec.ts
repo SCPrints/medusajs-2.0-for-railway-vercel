@@ -1,5 +1,6 @@
 import {
   allowlistClientLineMetadata,
+  isFixedPriceLine,
   stripServerTrustMetadata,
 } from "../client-line-metadata"
 import { stripLineItemTrustMetadataMiddleware } from "../../api/middlewares/strip-line-item-trust-metadata"
@@ -36,7 +37,7 @@ describe("allowlistClientLineMetadata (scp add descriptor)", () => {
     )
   })
 
-  it("keeps the server-side bundle and group-order keys", () => {
+  it("keeps the bundle and group-order display keys; the pack-discount ids come via server_metadata", () => {
     const { metadata, dropped } = allowlistClientLineMetadata({
       bundle_id: "b1",
       bundle_item_id: "bi1",
@@ -45,9 +46,9 @@ describe("allowlistClientLineMetadata (scp add descriptor)", () => {
       group_order_id: "go1",
       group_order_participants: [{ id: "p1" }],
     })
-    expect(dropped).toEqual([])
+    expect(dropped.sort()).toEqual(["bundle_id", "bundle_item_id"])
     expect(Object.keys(metadata).sort()).toEqual(
-      ["artwork_url", "bundle_id", "bundle_item_id", "group_order_id", "group_order_participants", "printNotes"].sort()
+      ["artwork_url", "group_order_id", "group_order_participants", "printNotes"].sort()
     )
   })
 
@@ -95,11 +96,51 @@ describe("stripLineItemTrustMetadataMiddleware", () => {
     expect(next).toHaveBeenCalledTimes(1)
   })
 
+  it("strips every line of a new cart (POST /store/carts items[])", () => {
+    const req: any = {
+      body: { region_id: "r1", items: [{ variant_id: "v1", quantity: 1, metadata: poisoned() }, { variant_id: "v2", quantity: 1 }] },
+    }
+    const next = jest.fn()
+    stripLineItemTrustMetadataMiddleware(req, {} as any, next)
+    const meta = req.body.items[0].metadata
+    expect(meta).not.toHaveProperty("price_override")
+    expect(meta).not.toHaveProperty("decorationDesign")
+    expect(meta.customizerDesign.pricing).not.toHaveProperty("server")
+    expect(req.body.items[1]).toEqual({ variant_id: "v2", quantity: 1 })
+    expect(next).toHaveBeenCalledTimes(1)
+  })
+
   it("leaves a body without metadata alone", () => {
     const req: any = { body: { quantity: 3 } }
     const next = jest.fn()
     stripLineItemTrustMetadataMiddleware(req, {} as any, next)
     expect(req.body).toEqual({ quantity: 3 })
     expect(next).toHaveBeenCalledTimes(1)
+  })
+})
+
+describe("isFixedPriceLine", () => {
+  it("team store, quote, override and embroidery-panel lines are fixed", () => {
+    for (const m of [
+      { team_store_locked_price: true },
+      { quote_locked_price: true },
+      { price_override: true },
+      { decorationDesign: { method: "embroidery" } },
+    ]) {
+      expect(isFixedPriceLine(m)).toBe(true)
+    }
+  })
+
+  it("a normal Studio line is not", () => {
+    expect(isFixedPriceLine({ customizerDesign: {}, team_store_locked_price: false })).toBe(false)
+    expect(isFixedPriceLine(null)).toBe(false)
+  })
+})
+
+describe("bundle ids are server-only", () => {
+  it("a client can't tag a line into a discounted pack", () => {
+    const tagged = { bundle_id: "bun_1", bundle_item_id: "bi_1", bundle_title: "Club pack" }
+    expect(stripServerTrustMetadata(tagged)).toEqual({ bundle_title: "Club pack" })
+    expect(allowlistClientLineMetadata(tagged).metadata).toEqual({ bundle_title: "Club pack" })
   })
 })

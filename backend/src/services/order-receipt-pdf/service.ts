@@ -18,6 +18,7 @@ import {
 import { isSystemPaymentProvider } from "../../lib/org-account"
 import { poNumberFromMetadata, resolveOrderPoNumber } from "../../lib/po-number"
 import { lineVariantLabel } from "../../lib/line-variant-label"
+import { taxExemptStamp } from "../../lib/tax-exempt"
 
 const ASSETS_DIR = path.join(__dirname, "../../assets")
 const FONTS_DIR = path.join(ASSETS_DIR, "fonts")
@@ -215,7 +216,15 @@ export function computeReceiptTotals(
  */
 export async function loadReceiptOrder(
   container: MedusaContainer,
-  orderId: string
+  orderId: string,
+  opts: {
+    /**
+     * order.placed only: the invoice can be built before the tax-exempt stamp
+     * lands, so read the customer's flag when the order has no stamp yet.
+     * Later downloads keep the order's own snapshot.
+     */
+    readThroughTaxExempt?: boolean
+  } = {}
 ): Promise<ReceiptOrder | null> {
   const orderModule = container.resolve(Modules.ORDER) as IOrderModuleService
   let raw: any
@@ -272,6 +281,15 @@ export async function loadReceiptOrder(
   // stamp lands — read it through to the cart.
   const poNumber = await resolveOrderPoNumber(container, orderId, raw?.metadata)
   if (poNumber) raw = { ...raw, metadata: { ...(raw?.metadata ?? {}), po_number: poNumber } }
+  if (opts.readThroughTaxExempt && raw?.metadata?.tax_exempt === undefined && raw?.customer_id) {
+    try {
+      const customer = await (container.resolve(Modules.CUSTOMER) as any).retrieveCustomer(raw.customer_id)
+      const stamp = taxExemptStamp(customer?.metadata)
+      if (stamp) raw = { ...raw, metadata: { ...(raw?.metadata ?? {}), ...stamp } }
+    } catch {
+      // no customer → the order's own metadata stands
+    }
+  }
 
   return computeReceiptTotals(raw, paidTotal)
 }

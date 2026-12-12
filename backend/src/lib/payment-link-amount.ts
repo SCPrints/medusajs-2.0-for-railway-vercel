@@ -26,3 +26,14 @@ export function paymentLinkAmount(
     ? { amount_cents: owing, scenario: "balance", label: `Balance — ${order}` }
     : { amount_cents: owing, scenario: "full", label: order }
 }
+
+/** Cents still owed on an order, from its summary (total minus what's been paid). */
+export function owingCents(summary: Record<string, any> | null | undefined): {
+  amountCents: number
+  paidSome: boolean
+} {
+  const s = summary ?? {}
+  const total = Number(s.raw_current_order_total?.value ?? s.current_order_total ?? 0)
+  const paid = Number(s.raw_paid_total?.value ?? s.paid_total ?? 0) || 0
+  return { amountCents: Math.round((total - paid) * 100), paidSome: paid > 0.005 }
+}

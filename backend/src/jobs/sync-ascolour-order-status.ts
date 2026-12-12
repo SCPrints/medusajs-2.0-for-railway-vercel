@@ -1,7 +1,7 @@
 import { MedusaContainer } from "@medusajs/framework/types"
-import type { IOrderModuleService } from "@medusajs/framework/types"
-import { ContainerRegistrationKeys, Modules } from "@medusajs/framework/utils"
+import { ContainerRegistrationKeys } from "@medusajs/framework/utils"
 import { ASCOLOUR_MODULE } from "../modules/ascolour"
+import { mergeOrderMetadata } from "../lib/order-metadata"
 import AsColourService from "../modules/ascolour/service"
 import {
   AscolourShipmentSummary,
@@ -33,8 +33,6 @@ export default async function syncAsColourOrderStatus(container: MedusaContainer
     logger.warn("AS Colour module not registered — skipping order-status sync.")
     return
   }
-
-  const orderModuleService = container.resolve<IOrderModuleService>(Modules.ORDER)
 
   const since = new Date(Date.now() - LOOKBACK_DAYS * 24 * 60 * 60 * 1000).toISOString()
   const { data: candidates } = await query.graph({
@@ -82,14 +80,14 @@ export default async function syncAsColourOrderStatus(container: MedusaContainer
       }
 
       const nextStatus = remote?.status ?? meta.ascolour_status ?? null
-      await orderModuleService.updateOrders(order.id, {
-        metadata: {
-          ...meta,
-          ascolour_status: nextStatus,
-          ascolour_shipments: shipments,
-          ascolour_last_synced_at: new Date().toISOString(),
-          ascolour_last_sync_error: null,
-        },
+      // Only our own keys, merged in the database: `meta` was read before the
+      // AS Colour calls, so writing it back undid any stage change or proof
+      // approval made in between.
+      await mergeOrderMetadata(container, order.id, {
+        ascolour_status: nextStatus,
+        ascolour_shipments: shipments,
+        ascolour_last_synced_at: new Date().toISOString(),
+        ascolour_last_sync_error: null,
       })
       updated += 1
     } catch (err: any) {
@@ -98,12 +96,9 @@ export default async function syncAsColourOrderStatus(container: MedusaContainer
         `AS Colour order-status sync failed for ${ascolourOrderId}: ${err?.message ?? err}`
       )
       try {
-        await orderModuleService.updateOrders(order.id, {
-          metadata: {
-            ...meta,
-            ascolour_last_sync_error: String(err?.message ?? err),
-            ascolour_last_synced_at: new Date().toISOString(),
-          },
+        await mergeOrderMetadata(container, order.id, {
+          ascolour_last_sync_error: String(err?.message ?? err),
+          ascolour_last_synced_at: new Date().toISOString(),
         })
       } catch {
         // Swallow — we already logged the underlying problem.

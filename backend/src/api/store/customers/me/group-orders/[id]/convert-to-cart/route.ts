@@ -144,12 +144,40 @@ export async function POST(
     }
   }
 
+  // Every failure below must hand the group order back: left "converting",
+  // people can't join and the organiser has no buttons (the 5-minute self-heal
+  // only runs on another Convert, which the page no longer offers).
+  // Reset before replying, so a page that reloads on the error sees it.
+  const reopenTo = groupOrder.status === "open" ? "open" : "closed"
+  let out: Reply
+  try {
+    out = await convertClaimed(req, service, groupOrder, groupOrderId, existingMeta)
+  } finally {
+    const fresh: any = await service.retrieveGroupOrder(groupOrderId).catch(() => null)
+    if (fresh?.status === "converting") {
+      await service.updateGroupOrders([{ id: groupOrderId, status: reopenTo }]).catch(() => undefined)
+    }
+  }
+  res.status(out.status).json(out.body)
+}
+
+type Reply = { status: number; body: unknown }
+const reply = (status: number, body: unknown): Reply => ({ status, body })
+
+/** The conversion itself, once this request holds the "converting" claim. */
+async function convertClaimed(
+  req: AuthenticatedMedusaRequest,
+  service: GroupOrderModuleService,
+  groupOrder: any,
+  groupOrderId: string,
+  existingMeta: Record<string, unknown>
+): Promise<Reply> {
   const participants = await service.listGroupOrderParticipants(
     { group_order_id: groupOrderId },
     { take: 1000 }
   )
   if (participants.length === 0) {
-    return res.status(400).json({
+    return reply(400, {
       error: "no_participants",
       detail: "Add at least one participant before converting.",
     })
@@ -164,7 +192,7 @@ export async function POST(
     const roster = rosterToBundleLines(items, participants as any[])
     if (!roster.items.length) {
       await service.updateGroupOrders([{ id: groupOrderId, status: "closed" }])
-      return res.status(400).json({
+      return reply(400, {
         error: "no_matching_variants",
         detail: "No participant had a valid size for every item in the pack.",
         skipped: roster.skipped,
@@ -177,7 +205,7 @@ export async function POST(
       items: roster.items,
     })
     const cart = await createGroupCart(query, req.scope, groupOrder, groupOrderId)
-    if ("error" in cart) return res.status(500).json(cart)
+    if ("error" in cart) return reply(500, cart)
     const result = await addScpLinesToCart(req.scope, cart.id, lines)
     await service.updateGroupOrders([
       {
@@ -202,7 +230,7 @@ export async function POST(
         bundle_team_order: true,
       },
     })
-    return res.json({
+    return reply(200, {
       cart_id: cart.id,
       lines_added: result.items_added,
       skipped: roster.skipped,
@@ -225,7 +253,7 @@ export async function POST(
   })
   const product = (products as any[])?.[0]
   if (!product) {
-    return res.status(404).json({
+    return reply(404, {
       error: "product_not_found",
       detail:
         "The base product for this group order no longer exists. Pick a new product.",
@@ -268,7 +296,7 @@ export async function POST(
   })
   if (cartLines.length === 0) {
     await service.updateGroupOrders([{ id: groupOrderId, status: "closed" }])
-    return res.status(400).json({
+    return reply(400, {
       error: "no_matching_variants",
       detail:
         "None of the participants' sizes matched the base product's variants.",
@@ -278,7 +306,7 @@ export async function POST(
 
   // ---- Build the cart ----
   const cart = await createGroupCart(query, req.scope, groupOrder, groupOrderId)
-  if ("error" in cart) return res.status(500).json(cart)
+  if ("error" in cart) return reply(500, cart)
 
   let linesAdded = 0
   try {
@@ -287,7 +315,7 @@ export async function POST(
     // e.g. a saved design with unconfirmed embroidery size — reopen so the
     // owner can fix the design and convert again.
     await service.updateGroupOrders([{ id: groupOrderId, status: "closed" }])
-    return res.status(400).json({
+    return reply(400, {
       error: "pricing_failed",
       detail: err?.message ?? "Couldn't price this design. Contact us and we'll sort it.",
       skipped,
@@ -321,7 +349,7 @@ export async function POST(
     },
   })
 
-  res.json({
+  return reply(200, {
     cart_id: cart.id,
     lines_added: linesAdded,
     skipped,

@@ -104,6 +104,33 @@ export function cleanRosterMember(raw: unknown): RosterMemberInput | null {
 
 export const ROSTER_MAX_MEMBERS = 1000
 
+/**
+ * Pair each uploaded row with the person already on the roster: same email,
+ * or same name where either has no email. Each existing person pairs once.
+ */
+export function matchRoster(
+  existing: Array<{ id: string; name: string; email: string | null }>,
+  members: RosterMemberInput[]
+): { updates: Array<RosterMemberInput & { id: string }>; creates: RosterMemberInput[]; removeIds: string[] } {
+  const used = new Set<string>()
+  const norm = (v: string | null | undefined) => (v ?? "").trim().toLowerCase()
+  const take = (pred: (e: (typeof existing)[number]) => boolean) => {
+    const hit = existing.find((e) => !used.has(e.id) && pred(e))
+    if (hit) used.add(hit.id)
+    return hit
+  }
+  const updates: Array<RosterMemberInput & { id: string }> = []
+  const creates: RosterMemberInput[] = []
+  for (const m of members) {
+    const hit =
+      (m.email ? take((e) => norm(e.email) === norm(m.email)) : undefined) ??
+      (norm(m.name) ? take((e) => (!e.email || !m.email) && norm(e.name) === norm(m.name)) : undefined)
+    if (hit) updates.push({ ...m, id: hit.id })
+    else creates.push(m)
+  }
+  return { updates, creates, removeIds: existing.filter((e) => !used.has(e.id)).map((e) => e.id) }
+}
+
 // ── The copy an order carries ───────────────────────────────────────────────
 
 export type OrderRosterPerson = {

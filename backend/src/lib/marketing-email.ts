@@ -1,7 +1,7 @@
 import { ContainerRegistrationKeys } from "@medusajs/framework/utils"
 import type { MedusaContainer } from "@medusajs/framework/types"
 
-import { EMAIL_SUPPRESSION_TABLE_ENABLED, MARKETING_EMAILS_SINCE } from "./constants"
+import { MARKETING_EMAILS_SINCE } from "./constants"
 import { ADMIN_WORKSPACE_MODULE } from "../modules/admin-workspace"
 import { captureEvent } from "./posthog"
 
@@ -33,9 +33,10 @@ const CUTOFF_KINDS: MarketingTemplateKind[] = ["reorder_reminder", "winback"]
 /**
  * Single gate every marketing-email send path must pass through. Composes:
  *
- *  1. Suppression-table check (Phase 8 surface) — global row or
- *     per-stream row. Gated by `EMAIL_SUPPRESSION_TABLE_ENABLED` so
- *     this helper is safe to deploy before the table exists.
+ *  1. Suppression-table check — global row or per-stream row (unsubscribe
+ *     links, bounces, complaints). Always on since 13 Dec 2026: behind the
+ *     old EMAIL_SUPPRESSION_TABLE_ENABLED flag an unsubscribe did nothing
+ *     whenever the flag was off.
  *  2. Customer consent — `customer.metadata.marketing_consent_email`.
  *     `false` blocks. `null`/`undefined`/`true` all allow (default-allow
  *     mirrors existing newsletter-sync subscriber semantics).
@@ -61,33 +62,31 @@ export async function shouldSendMarketingEmail(
   const lowered = String(email).trim().toLowerCase()
 
   // --- 1. Suppression table check (Phase 8 surface) ---
-  if (EMAIL_SUPPRESSION_TABLE_ENABLED) {
-    try {
-      const ws = container.resolve(ADMIN_WORKSPACE_MODULE) as any
-      if (typeof ws.listEmailSuppressions === "function") {
-        const rows: Array<{ email: string; template_kind: string | null }> =
-          await ws.listEmailSuppressions(
-            { email: lowered },
-            { take: 10 }
-          )
-        for (const row of rows) {
-          if (!row.template_kind) {
-            emitSkipped(email, template_kind, "suppressed_global")
-            return { ok: false, reason: "suppressed_global" }
-          }
-          if (row.template_kind === template_kind) {
-            emitSkipped(email, template_kind, "suppressed_stream")
-            return { ok: false, reason: "suppressed_stream" }
-          }
+  try {
+    const ws = container.resolve(ADMIN_WORKSPACE_MODULE) as any
+    if (typeof ws.listEmailSuppressions === "function") {
+      const rows: Array<{ email: string; template_kind: string | null }> =
+        await ws.listEmailSuppressions(
+          { email: lowered },
+          { take: 10 }
+        )
+      for (const row of rows) {
+        if (!row.template_kind) {
+          emitSkipped(email, template_kind, "suppressed_global")
+          return { ok: false, reason: "suppressed_global" }
+        }
+        if (row.template_kind === template_kind) {
+          emitSkipped(email, template_kind, "suppressed_stream")
+          return { ok: false, reason: "suppressed_stream" }
         }
       }
-    } catch (err: any) {
-      // Soft-fail: a broken suppression query shouldn't block sends.
-      // Operator sees the warn line if this fires repeatedly.
-      logger.warn(
-        `shouldSendMarketingEmail: suppression check failed: ${err?.message ?? err}`
-      )
     }
+  } catch (err: any) {
+    // Soft-fail: a broken suppression query shouldn't block sends.
+    // Operator sees the warn line if this fires repeatedly.
+    logger.warn(
+      `shouldSendMarketingEmail: suppression check failed: ${err?.message ?? err}`
+    )
   }
 
   // --- 2. Customer consent check ---

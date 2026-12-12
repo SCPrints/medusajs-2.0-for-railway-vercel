@@ -3,14 +3,11 @@ import { ContainerRegistrationKeys } from "@medusajs/framework/utils"
 import { shouldSendMarketingEmail } from "../marketing-email"
 import { ADMIN_WORKSPACE_MODULE } from "../../modules/admin-workspace"
 
-// Mocking the constants module so the suppression-table flag is
-// flippable per-test without env-var games.
+// Mocking the constants module so the cutoff date is settable per test.
 const constantsMock = jest.requireMock("../constants") as {
-  EMAIL_SUPPRESSION_TABLE_ENABLED: boolean
   MARKETING_EMAILS_SINCE: Date | null
 }
 jest.mock("../constants", () => ({
-  EMAIL_SUPPRESSION_TABLE_ENABLED: false,
   MARKETING_EMAILS_SINCE: null,
 }))
 
@@ -71,10 +68,6 @@ const buildContainer = (opts: {
 }
 
 describe("shouldSendMarketingEmail", () => {
-  beforeEach(() => {
-    constantsMock.EMAIL_SUPPRESSION_TABLE_ENABLED = false
-  })
-
   it("returns ok when no customer row exists (guest is allowed by default)", async () => {
     const container = buildContainer({ customers: [] })
     const result = await shouldSendMarketingEmail({
@@ -143,23 +136,7 @@ describe("shouldSendMarketingEmail", () => {
     expect(result).toEqual({ ok: false, reason: "no_email" })
   })
 
-  it("does not query the suppression table when the flag is off", async () => {
-    constantsMock.EMAIL_SUPPRESSION_TABLE_ENABLED = false
-    const container = buildContainer({
-      customers: [{ id: "c1", email: "x@y.z", metadata: {} }],
-      suppressions: [{ email: "x@y.z", template_kind: null }],
-    })
-    const result = await shouldSendMarketingEmail({
-      container,
-      email: "x@y.z",
-      template_kind: "winback",
-    })
-    expect(result).toEqual({ ok: true })
-    expect(container._spies.listEmailSuppressions).not.toHaveBeenCalled()
-  })
-
-  it("blocks on global suppression when the flag is on", async () => {
-    constantsMock.EMAIL_SUPPRESSION_TABLE_ENABLED = true
+  it("blocks on global suppression (always checked, no flag)", async () => {
     const container = buildContainer({
       customers: [{ id: "c1", email: "x@y.z", metadata: {} }],
       suppressions: [{ email: "x@y.z", template_kind: null }],
@@ -173,7 +150,6 @@ describe("shouldSendMarketingEmail", () => {
   })
 
   it("blocks on per-stream suppression matching the template_kind", async () => {
-    constantsMock.EMAIL_SUPPRESSION_TABLE_ENABLED = true
     const container = buildContainer({
       customers: [{ id: "c1", email: "x@y.z", metadata: {} }],
       suppressions: [{ email: "x@y.z", template_kind: "winback" }],
@@ -194,7 +170,6 @@ describe("shouldSendMarketingEmail", () => {
   })
 
   it("soft-fails the suppression check (allows send) when the query throws", async () => {
-    constantsMock.EMAIL_SUPPRESSION_TABLE_ENABLED = true
     const container = buildContainer({
       customers: [{ id: "c1", email: "x@y.z", metadata: {} }],
       listEmailSuppressionsThrows: true,

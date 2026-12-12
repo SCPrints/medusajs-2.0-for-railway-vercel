@@ -40,6 +40,22 @@ check(
 )
 check("the L line names Ben only", JSON.stringify(people("/ L")) === JSON.stringify([{ name: "Ben Best", quantity: 1 }]), people("/ L"))
 
+describe("Uploading the roster again keeps the people still on it (13 Dec 2026)")
+const rosterId = async (name) => (await db.query(
+  "select id from organisation_roster_member where organisation_id = $1 and name = $2 and deleted_at is null", [org.id, name]
+)).rows[0]?.id
+const annBefore = await rosterId("Ann Able")
+r = await S("PUT", `${base}/roster`, buyer, { members: [
+  { name: "Ann Able", unit: "Depot", sizes: { tops: "M" } },
+  { name: "Cy New", unit: "HQ", sizes: { tops: "S" } },
+] })
+check("roster replaced", r.status < 300, r.body)
+check("Ann keeps her roster record (her allowance picks stay linked)", !!annBefore && (await rosterId("Ann Able")) === annBefore, { annBefore })
+check("Ann's unit is updated", r.body.members?.find((m) => m.name === "Ann Able")?.unit === "Depot", r.body.members)
+check("Ben, left off the list, is removed", !(await rosterId("Ben Best")))
+r = await P("GET", tok["Ann Able"])
+check("Ann's allowance link still opens with her picks", r.status === 200 && (r.body.picks ?? []).length > 0, r.body)
+
 // A customer can't forge names onto a line through the core line-items route? They can only through
 // the scp routes' allowlist, which is fine: names are information, not price.
 process.exit(summary("t17.json") ? 1 : 0)

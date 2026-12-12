@@ -62,6 +62,13 @@ export default defineMiddlewares({
       middlewares: [stripVariantCostMetadataMiddleware],
     },
     {
+      // Creating a cart takes lines too (items[].metadata); same strip, or a
+      // new cart could carry a forged price or team_store_delivery: "bulk".
+      matcher: "/store/carts",
+      methods: ["POST"],
+      middlewares: [stripLineItemTrustMetadataMiddleware],
+    },
+    {
       // Medusa's core line-items routes accept arbitrary metadata; the
       // recompute + checkout invariant trust quote_locked_price /
       // price_override / decorationDesign / customizerDesign.pricing.server.
@@ -84,11 +91,6 @@ export default defineMiddlewares({
     },
     {
       matcher: "/store/carts/:id/bundle-items",
-      methods: ["POST"],
-      middlewares: [refuseAddsToTeamStoreCart],
-    },
-    {
-      matcher: "/store/carts/:id/embroidery-line-items",
       methods: ["POST"],
       middlewares: [refuseAddsToTeamStoreCart],
     },
@@ -281,9 +283,12 @@ export default defineMiddlewares({
       bodyParser: { sizeLimit: "32mb" },
     },
     {
-      matcher: "/store/carts/:id/embroidery-line-items",
+      // POS Studio line: the walk-in's whole customizerDesign rides in
+      // `metadata` (the pos-bridge allows 6 MB). Without this a design over
+      // Medusa's ~100 KB default was refused with a 413.
+      matcher: "/store/pos-sessions/:id/items",
       methods: ["POST"],
-      bodyParser: { sizeLimit: "4mb" },
+      bodyParser: { sizeLimit: "8mb" },
     },
     {
       // Quote "Design in Studio" relay — the customiser posts the shared

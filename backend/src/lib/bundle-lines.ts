@@ -218,6 +218,14 @@ export function buildBundleLineMetadata(input: {
 
 // ─── Pack discount ─────────────────────────────────────────────────────────
 
+/** The two keys the pack discount reads. Server-only: pass as a line's server_metadata. */
+export function bundleLineKeys(metadata: Record<string, unknown> | null | undefined): Record<string, unknown> {
+  const out: Record<string, unknown> = {}
+  if (typeof metadata?.bundle_id === "string") out.bundle_id = metadata.bundle_id
+  if (typeof metadata?.bundle_item_id === "string") out.bundle_item_id = metadata.bundle_item_id
+  return out
+}
+
 export type BundleDiscountDef = { discountPct: number; itemIds: string[] }
 
 type LineLike = { id: string; metadata?: Record<string, unknown> | null }
@@ -368,7 +376,13 @@ export async function buildBundleCartLines(
           `A selected size/colour is no longer available for ${item.label}. Please refresh and try again.`
         )
       }
-      lines.push({ variant_id: line.variant_id, quantity: line.quantity, metadata, print_size_id: printSizeId })
+      lines.push({
+        variant_id: line.variant_id,
+        quantity: line.quantity,
+        metadata,
+        print_size_id: printSizeId,
+        server_metadata: bundleLineKeys(metadata),
+      })
     }
   }
   return { bundle: { ...bundle, discount_pct: Number(bundle.discount_pct) || 0 }, lines }

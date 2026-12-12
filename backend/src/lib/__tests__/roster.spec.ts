@@ -5,8 +5,7 @@ import {
   compactOrderRoster,
   garmentGroupFor,
   packingLabelRows,
-  teamOrderFromMetadata,
-} from "../roster"
+  teamOrderFromMetadata, matchRoster } from "../roster"
 
 describe("garmentGroupFor", () => {
   it("sorts garments into size slots", () => {
@@ -86,5 +85,35 @@ describe("lineNamesFromMetadata", () => {
     expect(lineNamesFromMetadata({ group_order_participants: [{ name: "Cy", quantity: 1, player_number: "7" }] })).toEqual(["Cy (#7)"])
     expect(lineNamesFromMetadata({ customizerDesign: {} })).toEqual([])
     expect(lineNamesFromMetadata(null)).toEqual([])
+  })
+})
+
+describe("matchRoster (a list upload that replaces the roster)", () => {
+  const row = (name: string, email: string | null = null) => ({
+    name, email, unit: null, number: null, sizes: {}, notes: null, is_active: true,
+  })
+  const existing = [
+    { id: "r1", name: "Ann Lee", email: "ann@x.com" },
+    { id: "r2", name: "Bob Ray", email: null },
+    { id: "r3", name: "Cat Moe", email: "cat@x.com" },
+  ]
+
+  it("keeps people still on the list, adds the new ones, removes only those left off", () => {
+    const out = matchRoster(existing, [row("Ann Lee-Smith", "ANN@x.com"), row("bob ray"), row("Dan Ng")])
+    expect(out.updates.map((u) => [u.id, u.name])).toEqual([["r1", "Ann Lee-Smith"], ["r2", "bob ray"]])
+    expect(out.creates.map((c) => c.name)).toEqual(["Dan Ng"])
+    expect(out.removeIds).toEqual(["r3"])
+  })
+
+  it("a same name with a different email is a different person", () => {
+    const out = matchRoster(existing, [row("Ann Lee", "other@x.com")])
+    expect(out.updates).toEqual([])
+    expect(out.removeIds).toEqual(["r1", "r2", "r3"])
+  })
+
+  it("each existing person pairs once", () => {
+    const out = matchRoster(existing, [row("Bob Ray"), row("Bob Ray")])
+    expect(out.updates.map((u) => u.id)).toEqual(["r2"])
+    expect(out.creates).toHaveLength(1)
   })
 })

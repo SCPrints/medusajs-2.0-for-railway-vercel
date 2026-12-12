@@ -6,6 +6,7 @@ import type {
 import { SubscriberArgs, SubscriberConfig } from "@medusajs/medusa"
 
 import { mergeOrderMetadata } from "../lib/order-metadata"
+import { taxExemptStamp } from "../lib/tax-exempt"
 
 /**
  * On `order.placed`, snapshot the customer's `tax_exempt` flag onto
@@ -42,15 +43,11 @@ export default async function stampOrderTaxExempt({
     const customer = await customerModuleService.retrieveCustomer(
       order.customer_id
     )
-    const customerMeta = ((customer as any).metadata ?? {}) as Record<string, unknown>
-    if (customerMeta.tax_exempt !== true) return
+    const stamp = taxExemptStamp((customer as any).metadata)
+    if (!stamp) return
     // Atomic JSONB merge — concurrent order.placed stamps would otherwise
-    // clobber each other (Medusa update REPLACES the metadata jsonb).
-    await mergeOrderMetadata(container, orderId, {
-      tax_exempt: true,
-      tax_exempt_reason: customerMeta.tax_exempt_reason ?? null,
-      tax_exempt_abn: customerMeta.tax_exempt_abn ?? null,
-    })
+    // clobber each other's keys.
+    await mergeOrderMetadata(container, orderId, stamp)
   } catch (err: any) {
     logger.warn(
       `stamp-order-tax-exempt: failed for ${orderId}: ${err?.message ?? err}`

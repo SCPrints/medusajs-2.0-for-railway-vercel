@@ -25,6 +25,22 @@ import { captureEvent } from "../../../lib/posthog"
  * mass-unsubscribe by guessing emails.
  */
 export async function GET(req: MedusaRequest, res: MedusaResponse) {
+  return unsubscribe(req, res, false)
+}
+
+/**
+ * POST /email/unsubscribe?email=&kind=&sig=
+ *
+ * RFC 8058 one-click: the reminder emails send `List-Unsubscribe-Post`, so
+ * Gmail / Yahoo / Apple Mail POST to the same link. Same write, no redirect.
+ * (Until 13 Dec 2026 only GET existed: the POST got a 404, the inbox showed
+ * the customer as unsubscribed and the reminders kept coming.)
+ */
+export async function POST(req: MedusaRequest, res: MedusaResponse) {
+  return unsubscribe(req, res, true)
+}
+
+async function unsubscribe(req: MedusaRequest, res: MedusaResponse, oneClick: boolean) {
   const q = req.query ?? {}
   const verified = verifyUnsubscribe({
     email: String(q.email ?? ""),
@@ -81,41 +97,43 @@ export async function GET(req: MedusaRequest, res: MedusaResponse) {
       entity: "customer",
       fields: ["id", "email", "metadata"],
       filters: { email },
-      pagination: { take: 1 },
+      pagination: { take: 10 },
     })
-    const customer = (data as any[])?.[0]
-    if (customer?.id) {
-      await writeAudit({
-        container: req.scope as any,
-        entity: AUDIT_ENTITY.CUSTOMER,
-        entity_id: customer.id,
-        action: AUDIT_ACTION.EMAIL_SUPPRESSED,
-        actor_id: null,
-        actor_email: email,
-        details: {
-          template_kind: templateKind,
-          reason: "user_unsubscribe",
-          via: "one_click_email",
-        },
-      })
-      // Also flip the customer-level marketing_consent_email flag when
-      // the unsubscribe is global. Per-stream unsubscribe leaves the
-      // flag alone so the customer can still receive other streams.
-      if (!templateKind) {
-        try {
-          const meta = (customer.metadata ?? {}) as Record<string, unknown>
-          const customerModule = req.scope.resolve("customer") as any
-          await customerModule.updateCustomers(customer.id, {
-            metadata: {
-              ...meta,
-              marketing_consent_email: false,
-              marketing_consent_updated_at: new Date().toISOString(),
-              marketing_consent_source: "one_click_unsubscribe",
-            },
-          })
-        } catch {
-          /* metadata update is best-effort; the suppression row is the
-           * load-bearing thing */
+    // A guest row and an account row can share an email: unsubscribe them all.
+    for (const customer of (data as any[]) ?? []) {
+      if (customer?.id) {
+        await writeAudit({
+          container: req.scope as any,
+          entity: AUDIT_ENTITY.CUSTOMER,
+          entity_id: customer.id,
+          action: AUDIT_ACTION.EMAIL_SUPPRESSED,
+          actor_id: null,
+          actor_email: email,
+          details: {
+            template_kind: templateKind,
+            reason: "user_unsubscribe",
+            via: "one_click_email",
+          },
+        })
+        // Also flip the customer-level marketing_consent_email flag when
+        // the unsubscribe is global. Per-stream unsubscribe leaves the
+        // flag alone so the customer can still receive other streams.
+        if (!templateKind) {
+          try {
+            const meta = (customer.metadata ?? {}) as Record<string, unknown>
+            const customerModule = req.scope.resolve("customer") as any
+            await customerModule.updateCustomers(customer.id, {
+              metadata: {
+                ...meta,
+                marketing_consent_email: false,
+                marketing_consent_updated_at: new Date().toISOString(),
+                marketing_consent_source: "one_click_unsubscribe",
+              },
+            })
+          } catch {
+            /* metadata update is best-effort; the suppression row is the
+             * load-bearing thing */
+          }
         }
       }
     }
@@ -145,5 +163,6 @@ export async function GET(req: MedusaRequest, res: MedusaResponse) {
       ? MARKETING_PREFERENCE_CENTER_URL
       : "/"
   const target = `${base}${base.includes("?") ? "&" : "?"}email=${encodeURIComponent(email)}&kind=${encodeURIComponent(kind)}&sig=${encodeURIComponent(String(q.sig ?? ""))}&unsubscribed=1`
+  if (oneClick) return res.status(200).send("Unsubscribed.")
   return res.redirect(303, target)
 }

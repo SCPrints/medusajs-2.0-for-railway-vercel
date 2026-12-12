@@ -254,7 +254,7 @@ export default async function orderPlacedHandler({
       // Reload with computed order-level totals — the event's order (from
       // retrieveOrder) has $0 subtotal/tax/total, which would render a $0
       // invoice. loadReceiptOrder pulls the graph-computed totals.
-      const receiptOrder = await loadReceiptOrder(container, data.id)
+      const receiptOrder = await loadReceiptOrder(container, data.id, { readThroughTaxExempt: true })
       if (receiptOrder) {
         const pdf = await generateReceiptPdf(receiptOrder)
         invoiceAttachments = [

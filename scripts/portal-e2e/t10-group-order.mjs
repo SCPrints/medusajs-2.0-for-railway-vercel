@@ -46,4 +46,16 @@ check("cart belongs to the organiser's login, not a new guest record", cart?.cus
 const lines = (await db.query("select variant_id, quantity from cart_line_item where cart_id=$1 and deleted_at is null", [r.body.cart_id])).rows
 check("line is Navy / M x2", lines.length === 1 && lines[0].variant_id === base.id && Number(lines[0].quantity) === 2, lines)
 
+describe("Group order: a failed convert hands the order back (13 Dec 2026)")
+r = await S("POST", "/store/group-orders", owner, {
+  title: "GO empty", owner_email: owner.email, owner_name: "Gary Owner",
+  base_product_id: base.product_id, base_variant_id: base.id, base_design_id: des?.id, customizer_metadata: design(base.id),
+})
+const empty = r.body.group_order
+await S("POST", `/store/customers/me/group-orders/${empty.id}/status`, owner, { status: "closed" })
+r = await S("POST", `/store/customers/me/group-orders/${empty.id}/convert-to-cart`, owner, {})
+check("convert with no one joined is refused", r.status === 400, r.body)
+const after = (await db.query("select status from group_order where id=$1", [empty.id])).rows[0]
+check("and the group order is back to closed, not stuck converting", after?.status === "closed", after)
+
 process.exit(summary("t10.json") ? 1 : 0)

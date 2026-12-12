@@ -5,6 +5,7 @@ import {
   ROSTER_GARMENT_GROUPS,
   ROSTER_MAX_MEMBERS,
   cleanRosterMember,
+  matchRoster,
   type RosterMemberInput,
 } from "../../../../../../../lib/roster"
 import { ORGANISATION_MODULE } from "../../../../../../../modules/organisation"
@@ -85,6 +86,8 @@ export async function POST(req: AuthenticatedMedusaRequest, res: MedusaResponse)
 /**
  * PUT /store/customers/me/organisations/:id/roster  { members: [...] }
  *   → { members }. Replaces the whole roster with the list sent (owner / purchaser).
+ * People still on the list keep their record, so their allowance picks and
+ * links keep working; only those left off are removed.
  */
 export async function PUT(req: AuthenticatedMedusaRequest, res: MedusaResponse) {
   const membership = await requireMembership(req)
@@ -95,14 +98,14 @@ export async function PUT(req: AuthenticatedMedusaRequest, res: MedusaResponse) 
   const members = cleanMembers((req.body as any).members)
   const service = req.scope.resolve<OrganisationModuleService>(ORGANISATION_MODULE)
   const existing = await listRoster(service, membership.organisation_id)
-  // Create first: if it fails the old roster is still there.
-  if (members.length) {
+  const { updates, creates, removeIds } = matchRoster(existing, members)
+  // Write first, remove last: if a write fails nobody has been taken off.
+  if (updates.length) await service.updateOrganisationRosterMembers(updates as any)
+  if (creates.length) {
     await service.createOrganisationRosterMembers(
-      members.map((m) => ({ ...m, organisation_id: membership.organisation_id })) as any
+      creates.map((m) => ({ ...m, organisation_id: membership.organisation_id })) as any
     )
   }
-  if (existing.length) {
-    await service.softDeleteOrganisationRosterMembers(existing.map((m) => m.id))
-  }
+  if (removeIds.length) await service.softDeleteOrganisationRosterMembers(removeIds)
   res.json({ members: await listRoster(service, membership.organisation_id) })
 }

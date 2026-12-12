@@ -1,4 +1,5 @@
 import {
+  bundleLineKeys,
   applyBundleDiscount,
   buildBundleLineMetadata,
   bundleDiscountByLine,
@@ -124,5 +125,15 @@ describe("bundle-lines", () => {
     const discounted = recomputeScpCartPricingPure(lines, null, new Map([["l1", 10]])).prices.get("l1")!
     expect(full).toBeGreaterThan(30)
     expect(discounted).toBeCloseTo(Math.round(full * 0.9 * 100) / 100, 2)
+  })
+})
+
+describe("bundleLineKeys", () => {
+  it("lifts just the two pack-discount ids for server_metadata", () => {
+    expect(bundleLineKeys({ bundle_id: "b1", bundle_item_id: "bi1", bundle_title: "Pack" })).toEqual({
+      bundle_id: "b1",
+      bundle_item_id: "bi1",
+    })
+    expect(bundleLineKeys(null)).toEqual({})
   })
 })

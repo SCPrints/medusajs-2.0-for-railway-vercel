@@ -17,6 +17,7 @@ import {
 } from "../../../../../../../lib/reorder-lines"
 import { requireCustomer } from "../../../../../../../lib/require-customer"
 import { addScpLinesToCart, type ScpAddLineInput } from "../../../../../../../lib/scp-add-lines"
+import { bundleLineKeys } from "../../../../../../../lib/bundle-lines"
 import { resolveTierForCartCustomer } from "../../../../../../../lib/scp-resolve-garment-unit-price"
 import { approvedDesignFor, loadReorderableOrder } from "../../../../../../../services/reorder/load"
 
@@ -117,6 +118,8 @@ export async function POST(req: AuthenticatedMedusaRequest, res: MedusaResponse)
         groupSize: groupSizes.get(old) ?? 1,
         order: { id: order.id, display_id: order.display_id },
       }),
+      // A re-ordered pack keeps its pack discount (bundle ids are server-only).
+      server_metadata: bundleLineKeys(line.metadata),
       group_id: groupId,
       old_group: old,
     })

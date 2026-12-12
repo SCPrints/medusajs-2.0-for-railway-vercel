@@ -24,6 +24,7 @@ import {
 import { SCP_SCREEN_PRICING_VERSION } from "../../../../../lib/scp-screen-print-pricing"
 import { SCP_SUPACOLOUR_PRICING_VERSION } from "../../../../../lib/scp-supacolour-pricing"
 import { applyDigitizingWaivers } from "../../../../../lib/digitizing-waiver"
+import { isFixedPriceLine } from "../../../../../lib/client-line-metadata"
 import {
   computeDecorationTotals,
   resolveDecorationProductFlags,
@@ -249,6 +250,16 @@ async function scpUpdateDesignPostHandler(
       `Lines not found on cart: ${missing.slice(0, 5).join(", ")}${
         missing.length > 5 ? `, +${missing.length - 5} more` : ""
       }. Refresh the cart and try again.`
+    )
+  }
+
+  // A fixed-price line (team store, quote, override) keeps its lock through the
+  // metadata merge below, so a new price here would skip every later check.
+  const fixed = lineIds.filter((id) => isFixedPriceLine(cartItemsById.get(id)?.metadata))
+  if (fixed.length > 0) {
+    throw new MedusaError(
+      MedusaError.Types.NOT_ALLOWED,
+      "This item's price is fixed, so its design can't be changed here. Contact us to change it."
     )
   }
 
