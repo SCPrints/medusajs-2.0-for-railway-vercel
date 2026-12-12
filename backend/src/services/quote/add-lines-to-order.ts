@@ -35,9 +35,9 @@ async function load(container: MedusaContainer, quoteId: string) {
   if (typeof orderId !== "string" || !orderId) {
     throw new MedusaError(MedusaError.Types.NOT_ALLOWED, "This quote hasn't become an order yet.")
   }
-  const order = await (container.resolve(Modules.ORDER) as any).retrieveOrder(orderId, { relations: ["items"] })
+  const order = await (container.resolve(Modules.ORDER) as any).retrieveOrder(orderId, { relations: ["items", "shipping_methods"] })
   const lines: Array<Record<string, any>> = quote.line_items?.items ?? []
-  const missing = quoteLinesMissingFromOrder(lines, order.items ?? [])
+  const missing = quoteLinesMissingFromOrder(lines, order.items ?? [], order.shipping_methods ?? [])
     // A garment line needs a price to land on the order (a SKU line without one would take catalog price; keep that to conversion).
     .filter((li) => li.id && (li.unit_price != null || (li.variant_id && !quoteLineNeedsSizes(li))))
   const changed = orderLinesChangedOnQuote(lines, order.items ?? [])

@@ -23,6 +23,18 @@ describe("quoteLinesMissingFromOrder", () => {
     expect(quoteLinesMissingFromOrder(lines, items).map((l) => l.id)).toEqual(["b"])
   })
 
+  it("counts postage that conversion made the order's shipping as on the order (no second postage)", () => {
+    const lines = [
+      { id: "a", title: "Tee", quantity: 10, unit_price: 25 },
+      { id: "p", title: "Postage", quantity: 1, unit_price: 28 },
+      { id: "r", title: "Rush fee", quantity: 1, unit_price: 30 },
+    ]
+    const items = [{ title: "Tee", quantity: 10, unit_price: 25, metadata: { quote_line_id: "a" } }]
+    const shipping = [{ data: { source: "quote", quote_line_id: "p" } }]
+    expect(quoteLinesMissingFromOrder(lines, items, shipping).map((l) => l.id)).toEqual(["r"])
+    expect(quoteLinesMissingFromOrder(lines, items).map((l) => l.id)).toEqual(["p", "r"])
+  })
+
   it("treats a legacy design group split by Enter sizes as on the order", () => {
     const lines = [{ id: "a", title: "Tee", quantity: 20, unit_price: 25, group_id: "g1" }]
     const items = [

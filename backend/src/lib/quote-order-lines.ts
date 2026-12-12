@@ -42,8 +42,17 @@ export const num = (v: unknown): number => {
 
 const norm = (s: unknown) => String(s ?? "").trim().toLowerCase()
 
-export function quoteLinesMissingFromOrder<T extends QuoteLineLike>(lines: T[], items: OrderItemLike[]): T[] {
-  const linked = new Set(items.map((i) => i.metadata?.quote_line_id).filter((v): v is string => typeof v === "string"))
+export function quoteLinesMissingFromOrder<T extends QuoteLineLike>(
+  lines: T[],
+  items: OrderItemLike[],
+  // Conversion turns postage lines into the order's shipping (data.quote_line_id), not items.
+  shippingMethods: Array<{ data?: Record<string, unknown> | null }> = []
+): T[] {
+  const linked = new Set(
+    [...items.map((i) => i.metadata?.quote_line_id), ...shippingMethods.map((m) => m.data?.quote_line_id)].filter(
+      (v): v is string => typeof v === "string"
+    )
+  )
   const legacy = items.filter((i) => typeof i.metadata?.quote_line_id !== "string")
   const legacyGroups = new Set(legacy.map((i) => i.metadata?.group_id).filter((v): v is string => typeof v === "string"))
   const pool = [...legacy]
