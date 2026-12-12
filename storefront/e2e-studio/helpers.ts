@@ -51,12 +51,41 @@ export type StudioObject = {
 }
 
 /**
+ * Each test gets a fresh browser, so it used to download the site's code and
+ * pictures all over again: 12,000-20,000 Vercel requests a run, after every
+ * deploy, most of our CDN requests (12 Dec 2026). Hashed code files and resized
+ * pictures can't change during a run, so the run keeps one copy of each.
+ */
+const runCopies = new Map<string, { status: number; headers: Record<string, string>; body: Buffer }>()
+const KEEP_ONE_COPY = /\/_next\/static\/|\/_next\/image\?|\/images\/brands\//
+
+/**
  * Test runs must not look like customers: block analytics, and switch on the
  * Studio's read-only `window.__scpStudio` hook (see templates/index.tsx).
  */
 export async function prepareContext(context: BrowserContext) {
   await context.route(/posthog|google-analytics|googletagmanager|_vercel\/insights|connect\.facebook|clarity\.ms/, (r) =>
     r.abort()
+  )
+  await context.route(KEEP_ONE_COPY, async (route) => {
+    const url = route.request().url()
+    let copy = runCopies.get(url)
+    if (!copy) {
+      const res = await route.fetch()
+      // The body comes back decoded, so its old encoding and length no longer apply.
+      const { "content-encoding": _e, "content-length": _l, "transfer-encoding": _t, ...headers } = res.headers()
+      copy = { status: res.status(), headers, body: await res.body() }
+      if (res.ok()) runCopies.set(url, copy)
+    }
+    await route.fulfill(copy)
+  })
+  // Links load their pages ahead of a click; tests go by address, so skip those.
+  await context.route(
+    (url) => url.searchParams.has("_rsc"),
+    (route) => {
+      const h = route.request().headers()
+      return h["next-router-prefetch"] || h["next-router-segment-prefetch"] ? route.abort() : route.fallback()
+    }
   )
   await context.addInitScript(() => {
     try {

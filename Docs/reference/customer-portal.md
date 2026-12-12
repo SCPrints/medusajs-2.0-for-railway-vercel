@@ -57,6 +57,7 @@ The `Design` row carries `customer_id` denormalised on the table for cheap filte
 - The link is the garment page with `?design=gdes_…&key=…`; the Studio loads it through `GET /store/designs/guest/:id?key=` as a read-only design (like someone else's design: Save makes their own copy). Links keep opening with the switch off.
 - When a **confirmed** account with the same email opens My designs, `claimGuestDesigns` copies its waiting designs in (once each, `claimed_design_id`). Unconfirmed accounts collect nothing, so nobody can register someone else's address to read their designs.
 - Check: `pnpm test:portal t25-guest-designs.mjs` (save, email, link, wrong key, caps, bot, claim, unconfirmed).
+- Live check (12 Dec 2026): a headless browser is always flagged by the bot check, so on the live site it gets "Sent" and nothing is saved or emailed. `e2e-studio/guest-save.spec.ts` therefore stops the request in the browser and checks what the Studio sends (runs every deploy). To test the real email and link, save that body with `GUEST_SAVE_BODY_OUT` and send it from the backend machine with [scripts/guest-save/post-on-server.cjs](../../scripts/guest-save/post-on-server.cjs) (steps in the file). First run: email in 1 s, link opened the design, a wrong key opened a blank garment.
 
 ### 3. Re-order from order history (with rehydration)
 
