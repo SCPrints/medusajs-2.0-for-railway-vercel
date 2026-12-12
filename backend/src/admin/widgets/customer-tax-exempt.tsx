@@ -51,8 +51,9 @@ const CustomerTaxExemptWidget = ({ data: customer }: { data: CustomerData }) => 
         credentials: "include",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
+          // Own keys only: Medusa merges metadata, and spreading the page-load copy
+          // put back whatever the payment-terms widget had saved since.
           metadata: {
-            ...meta,
             tax_exempt:
               next.tax_exempt !== undefined ? next.tax_exempt : enabled,
             tax_exempt_reason:

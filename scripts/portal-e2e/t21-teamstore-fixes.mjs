@@ -85,4 +85,14 @@ await api("POST", `/store/carts/${c2.id}/team-store-items`, { token: buyer.token
 const xlLine = (await getCart(c2.id, buyer.token)).items.find((i) => i.variant_id === xl)
 check("cart charges the XL its own price", xlLine?.unit_price === 39.5, xlLine?.unit_price)
 
+describe("A partial edit leaves the other settings alone")
+// zod 4 filled schema defaults into partial edits: "Remove password" reset a
+// ship-to-each-buyer store to bulk with 0 expected units (13 Dec 2026).
+r = await A("POST", "/admin/team-stores", { organisation_id: org.id, title: "Partial Edit Store", handle: `${handle}-partial`, closes_at: new Date(Date.now() + 7 * 86400000).toISOString(), delivery_mode: "individual", expected_quantity: 40 })
+const pid = r.body?.store?.id ?? r.body?.id
+r = await A("POST", `/admin/team-stores/${pid}`, { password: "" })
+r = await A("POST", `/admin/team-stores/${pid}`, { status: "cancelled" })
+const kept = (await db.query(`select delivery_mode, expected_quantity, status from team_store where id=$1`, [pid])).rows[0]
+check("removing the password and cancelling keep delivery per buyer and 40 expected", kept?.delivery_mode === "individual" && Number(kept?.expected_quantity) === 40 && kept?.status === "cancelled", kept)
+
 process.exit(summary(new URL("./t21.json", import.meta.url).pathname) ? 1 : 0)

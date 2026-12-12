@@ -288,10 +288,11 @@ const OrganisationsPage = () => {
   const removeMember = async (m: Member) => {
     if (!selected) return
     try {
-      await fetch(
+      const res = await fetch(
         `/admin/organisations/${selected.id}/members?customer_id=${encodeURIComponent(m.customer_id)}`,
         { method: "DELETE", credentials: "include" }
       )
+      if (!res.ok) throw new Error()
       await loadDetail(selected.id)
     } catch {
       toast.error("Remove failed")
@@ -302,7 +303,9 @@ const OrganisationsPage = () => {
     if (!selected) return null
     const primaryContactId = selected.primary_contact_customer_id ?? ""
     return (
-      <div className="grid grid-cols-1 small:grid-cols-2 gap-3">
+      // key: these inputs are uncontrolled; without it, text typed for one organisation
+      // stayed in the box and saved onto the next one picked.
+      <div key={selected.id} className="grid grid-cols-1 small:grid-cols-2 gap-3">
         <div>
           <Label size="xsmall">Name</Label>
           <Input
@@ -504,6 +507,7 @@ const OrganisationsPage = () => {
       case "designs":
         return (
           <DesignsTab
+            key={selected.id}
             organisationId={selected.id}
             onCountChange={setDesignCount}
           />
@@ -511,6 +515,7 @@ const OrganisationsPage = () => {
       case "destinations":
         return (
           <DestinationsTab
+            key={selected.id}
             organisationId={selected.id}
             onCountChange={setDestinationCount}
           />
@@ -518,6 +523,7 @@ const OrganisationsPage = () => {
       case "inventory":
         return (
           <InventoryTab
+            key={selected.id}
             organisationId={selected.id}
             onCountChange={setInventoryCount}
           />

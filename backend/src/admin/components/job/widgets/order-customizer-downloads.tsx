@@ -1,6 +1,6 @@
 import { withWidgetBoundary } from "../../../components/widget-error-boundary"
 import type { AdminOrder, DetailWidgetProps } from "@medusajs/framework/types"
-import { Badge, Button, Container, Heading, Input, Select, Text, Textarea } from "@medusajs/ui"
+import { Badge, Button, Container, Heading, Input, Select, Text, Textarea, toast } from "@medusajs/ui"
 import { ChevronDown, XMark } from "@medusajs/icons"
 import { useCallback, useEffect, useRef, useState } from "react"
 
@@ -870,9 +870,10 @@ const SideProofCard = ({
 type CustomiserModalProps = {
   src: string
   onClose: () => void
+  frameRef: React.RefObject<HTMLIFrameElement | null>
 }
 
-const CustomiserModal = ({ src, onClose }: CustomiserModalProps) => (
+const CustomiserModal = ({ src, onClose, frameRef }: CustomiserModalProps) => (
   <div
     className="fixed inset-0 z-[100] flex items-center justify-center bg-black/60 p-3"
     onClick={(e) => { if (e.target === e.currentTarget) onClose() }}
@@ -893,6 +894,7 @@ const CustomiserModal = ({ src, onClose }: CustomiserModalProps) => (
         </button>
       </div>
       <iframe
+        ref={frameRef}
         src={src}
         className="flex-1 w-full border-0 bg-white"
         allow="clipboard-read; clipboard-write"
@@ -1099,6 +1101,7 @@ const OrderCustomizerDownloadsWidget = ({ data }: DetailWidgetProps<AdminOrder>)
 
   // Modal state — null = closed, string = customiser iframe src
   const [modalSrc, setModalSrc] = useState<string | null>(null)
+  const frameRef = useRef<HTMLIFrameElement>(null)
 
   // Fetch scp-config once
   useEffect(() => {
@@ -1117,6 +1120,10 @@ const OrderCustomizerDownloadsWidget = ({ data }: DetailWidgetProps<AdminOrder>)
   useEffect(() => {
     if (!orderId) return
     const handler = async (event: MessageEvent) => {
+      // Only this widget's own Studio frame: the job window can mount the widget twice
+      // (Artwork section + proof drawer), which saved every proof twice, and any other
+      // window could post a "proof" here.
+      if (!frameRef.current || event.source !== frameRef.current.contentWindow) return
       if (!event.data || event.data.type !== "ADMIN_PROOF_SAVED") return
       const { mockupUrl, artworkUrl, lineItemId, side, design } = event.data as {
         mockupUrl: string
@@ -1150,12 +1157,13 @@ const OrderCustomizerDownloadsWidget = ({ data }: DetailWidgetProps<AdminOrder>)
           res = await post(false)
           body = await res.json().catch(() => ({}))
         }
-        if (res.ok) {
-          setAllProofs(body.proofs ?? [])
-        }
-      } catch { /* handled silently — user can verify the result */ }
-
-      setModalSrc(null)
+        if (!res.ok) throw new Error(body?.error ?? body?.message ?? `HTTP ${res.status}`)
+        setAllProofs(body.proofs ?? [])
+        setModalSrc(null)
+      } catch (err: any) {
+        // Keep the Studio open: closing it looked like a good save, and the old mockup went out.
+        toast.error(`Proof not saved: ${err?.message ?? err}`)
+      }
     }
     window.addEventListener("message", handler)
     return () => window.removeEventListener("message", handler)
@@ -1279,7 +1287,7 @@ const OrderCustomizerDownloadsWidget = ({ data }: DetailWidgetProps<AdminOrder>)
     <>
       {/* Fullscreen customiser modal */}
       {modalSrc ? (
-        <CustomiserModal src={modalSrc} onClose={() => setModalSrc(null)} />
+        <CustomiserModal src={modalSrc} onClose={() => setModalSrc(null)} frameRef={frameRef} />
       ) : null}
 
       <Container className="divide-y p-0 border-t border-ui-border-base">

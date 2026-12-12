@@ -47,6 +47,7 @@ import {
 import type { TierMoneyMinor } from "../../../lib/spreadsheet-money"
 import { parseCsv, readCsvFile } from "../../../lib/csv-import"
 import { sdk, adminUrl } from "../../../lib/sdk"
+import { runTaxonomyBackfill } from "../../../lib/taxonomy-backfill"
 import { AppLink } from "../../../lib/nav"
 
 type TierApplyResult = { variant_id: string; ok: boolean; message?: string }
@@ -532,25 +533,10 @@ const SpreadsheetSyncPage = () => {
       if (createdProductIds.length) {
         log.push(`Running taxonomy backfill on ${createdProductIds.length} new product(s)…`)
         try {
-          const r = await fetch(adminUrl("/admin/taxonomy-audit/backfill"), {
-            method: "POST",
-            credentials: "include",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ product_ids: createdProductIds }),
-          })
-          if (r.ok) {
-            const body = (await r.json()) as {
-              type_filled?: number
-              tag_filled?: number
-              categories_updated?: number
-              failures?: number
-            }
-            log.push(
-              `Taxonomy backfill: ${body.type_filled ?? 0} type(s) filled, ${body.tag_filled ?? 0} demographic tag(s) added, ${body.categories_updated ?? 0} Shop categor(ies) assigned${body.failures ? `, ${body.failures} failed` : ""}.`
-            )
-          } else {
-            log.push(`Taxonomy backfill returned HTTP ${r.status} — products created without it; run the audit panel to fix manually.`)
-          }
+          const body = await runTaxonomyBackfill(createdProductIds)
+          log.push(
+            `Taxonomy backfill: ${body.type_filled} type(s) filled, ${body.tag_filled} demographic tag(s) added, ${body.categories_updated} Shop categor(ies) assigned${body.failures ? `, ${body.failures} failed` : ""}.`
+          )
         } catch (e) {
           log.push(
             `Taxonomy backfill failed: ${e instanceof Error ? e.message : String(e)} — products created without it; run the audit panel to fix manually.`

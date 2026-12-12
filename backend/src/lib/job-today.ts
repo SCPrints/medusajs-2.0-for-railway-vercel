@@ -6,7 +6,7 @@
  * and "needs us" is the default view: every open job whose next move is ours.
  * Done and Lost hold recently finished jobs; they never count as needing us.
  */
-import { businessDaysBetween } from "./business-days"
+import { businessDaysBetween, studioDate } from "./business-days"
 import { threadTimes, type JobState, type NextActionKind, type WaitingOn } from "./job-state"
 import type { JobMethod } from "./job-methods"
 import type { JobView } from "./job-view"
@@ -149,7 +149,7 @@ export function dateRisk(job: Pick<JobView, "order" | "quote">, needed_by: strin
   if (!needed_by) return null
   const d = job.order?.tracks.downstream
   if (d === "shipped" || d === "delivered") return null
-  const today = day(now.toISOString())
+  const today = studioDate(now) // a Sydney day: the UTC date showed a job due today as late until 10/11am
   if (day(needed_by) < today) return "late"
   const due = job.order?.production_due_date
   if (due && day(due) > day(needed_by)) return "at_risk"

@@ -7,7 +7,8 @@ import { useSearchParams } from "react-router-dom"
 import { tinted, NAV_COLOR } from "../../lib/nav-tint"
 import { JOB_METHODS, METHOD_COLOUR } from "../../../lib/job-methods"
 import { TODAY_QUEUES, type TodayQueue, type TodayRow, type TodayView } from "../../../lib/job-today"
-import { ONE_CLICK, performNextAction, takeJob } from "../../components/job/actions"
+import { EMAILS_CUSTOMER, ONE_CLICK, performNextAction, takeJob } from "../../components/job/actions"
+import { studioDate } from "../../../lib/business-days"
 import { Avatar, JobsBoard, TickNum } from "../../components/job/board"
 import { JobPanel } from "../../components/job/job-panel"
 import { useJob } from "../../components/job/use-job"
@@ -85,6 +86,13 @@ const JobsPage = () => {
   const { job, order, error: jobError, reload: reloadJob } = useJob(jobId)
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState<string | null>(null)
+  // List view: the first click on an action that emails the customer arms it, like the board.
+  const [armed, setArmed] = useState<string | null>(null)
+  useEffect(() => {
+    if (!armed) return
+    const t = setTimeout(() => setArmed(null), 4000)
+    return () => clearTimeout(t)
+  }, [armed])
   const [q, setQ] = useState("")
   const [seen, setSeen] = useState(readSeen)
   const splitRef = useRef<HTMLDivElement>(null)
@@ -210,7 +218,7 @@ const JobsPage = () => {
   // "Mine" on the board keeps unowned jobs in view, so nothing goes unseen.
   const dueOnly = params.get("due") === "1"
   const method = params.get("method")
-  const ymd = (d: Date) => d.toISOString().slice(0, 10)
+  const ymd = studioDate // due dates are Sydney days
   const weekAhead = ymd(new Date(Date.now() + 7 * 86_400_000))
   /** Late or at risk, or the customer's date (else ours) falls in the next 7 days. */
   const dueSoon = (r: TodayRow) => {
@@ -428,13 +436,17 @@ const JobsPage = () => {
               </Text>
               <Button
                 size="small"
-                variant={!row.closed && (oneClick || row.needs_us) ? "primary" : "secondary"}
+                variant={armed === row.id ? "danger" : !row.closed && (oneClick || row.needs_us) ? "primary" : "secondary"}
                 isLoading={busy === row.id}
                 disabled={!!busy}
-                onClick={() => act(row)}
+                onClick={() => {
+                  if (!row.closed && EMAILS_CUSTOMER.has(row.next_action.kind) && armed !== row.id) return setArmed(row.id)
+                  setArmed(null)
+                  void act(row)
+                }}
                 title={row.next_action.blockers?.length ? `Not ready: ${row.next_action.blockers.join("; ")}` : undefined}
               >
-                {row.closed ? "Open" : row.next_action.label}
+                {row.closed ? "Open" : armed === row.id ? "Yes, email customer" : row.next_action.label}
               </Button>
             </div>
           )

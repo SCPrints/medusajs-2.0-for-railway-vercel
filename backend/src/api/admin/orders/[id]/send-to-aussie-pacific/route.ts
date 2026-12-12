@@ -21,6 +21,7 @@ import {
 } from "../../../../../lib/constants"
 import { getPostHog } from "../../../../../lib/posthog"
 import { markBlanksOrdered } from "../../../../../lib/mark-blanks-ordered"
+import { isAussiePacificLine } from "../../../../../lib/sizes-pending"
 
 const paramsSchema = z.object({ id: z.string().min(1) })
 
@@ -238,21 +239,14 @@ function buildOrderPreview({
 }
 
 /**
- * Identify AP line items on a Medusa order. Primary signal: variant
- * metadata.aussiepacific (set by the importer). Secondary signal: any
- * line whose metadata.source === "aussiepacific".
- *
- * No SKU-pattern regex fallback for now — AP's style codes (often 4
- * digits) overlap too much with other supplier SKUs to safely guess.
+ * AP line items on a Medusa order (see isAussiePacificLine). No SKU-pattern
+ * fallback: AP's style codes (often 4 digits) overlap other suppliers' SKUs.
  */
 function buildItems(order: any): AussiePacificLineItem[] {
   const lineItems: any[] = order.items ?? []
   if (!lineItems.length) return []
 
-  const apLines = lineItems.filter((li) => {
-    const meta = li.metadata ?? {}
-    return Boolean(meta?.aussiepacific || meta?.source === "aussiepacific")
-  })
+  const apLines = lineItems.filter(isAussiePacificLine)
 
   const items: AussiePacificLineItem[] = []
   for (const li of apLines) {

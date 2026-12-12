@@ -6,6 +6,7 @@ import {
   matchesRegion,
   parseRegionFilter,
 } from "../../../../lib/reports/orders"
+import { studioDate, studioDay } from "../../../../lib/business-days"
 
 /**
  * GET /admin/reports/cohorts?months=12
@@ -52,8 +53,8 @@ export async function GET(req: MedusaRequest, res: MedusaResponse) {
 
   // Build the cohort horizon — last `horizonMonths` cohorts ending this
   // month. Cohort label is "YYYY-MM" of the first order's calendar month
-  // in UTC.
-  const now = new Date()
+  // in Sydney (UTC put a 1st-of-the-month morning order in the month before).
+  const now = studioDay(new Date())
   const cohorts: string[] = []
   for (let i = horizonMonths - 1; i >= 0; i--) {
     const d = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - i, 1))
@@ -69,7 +70,7 @@ export async function GET(req: MedusaRequest, res: MedusaResponse) {
   const cohortCustomers: Set<string>[] = cohorts.map(() => new Set<string>())
 
   for (const [cid, first] of firstOrderByCustomer.entries()) {
-    const cohortLabel = new Date(first.ms).toISOString().slice(0, 7)
+    const cohortLabel = studioDate(new Date(first.ms)).slice(0, 7)
     const idx = cohortIndex.get(cohortLabel)
     if (idx == null) continue
     cohortCustomers[idx].add(cid)
@@ -81,12 +82,12 @@ export async function GET(req: MedusaRequest, res: MedusaResponse) {
     if (!cid) continue
     const first = firstOrderByCustomer.get(cid)
     if (!first) continue
-    const cohortLabel = new Date(first.ms).toISOString().slice(0, 7)
+    const cohortLabel = studioDate(new Date(first.ms)).slice(0, 7)
     const idx = cohortIndex.get(cohortLabel)
     if (idx == null) continue
 
-    const orderDate = new Date(Date.parse(o.created_at))
-    const firstDate = new Date(first.ms)
+    const orderDate = studioDay(new Date(Date.parse(o.created_at)))
+    const firstDate = studioDay(new Date(first.ms))
     const monthOffset =
       (orderDate.getUTCFullYear() - firstDate.getUTCFullYear()) * 12 +
       (orderDate.getUTCMonth() - firstDate.getUTCMonth())

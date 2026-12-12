@@ -186,7 +186,15 @@ export async function importAsColourStyles(
       // Enrich with variants + images. ALWAYS hit fetchAllProductVariants —
       // the catalog's inline `variants` can be truncated and the per-product
       // endpoint paginates at 250 (see import-as-colour-from-api.ts).
-      const variants: AsColourVariant[] = await ascolour.fetchAllProductVariants(styleCode)
+      // Only variants on the price list: an unpriced one was created at $0 and sold free (13 Dec 2026).
+      // FashionBiz and Aussie Pacific already leave unpriced variants out.
+      const variants: AsColourVariant[] = (await ascolour.fetchAllProductVariants(styleCode)).filter((v) =>
+        costBySku.has(v.sku)
+      )
+      if (!variants.length) {
+        errors.push({ styleCode, error: "No variant of this style is on the AS Colour price list yet" })
+        continue
+      }
       const images: AsColourImage[] = product.images?.length
         ? product.images
         : extractArray<AsColourImage>(await ascolour.getClient().getProductImages(styleCode))
@@ -230,9 +238,8 @@ export async function importAsColourStyles(
 
         if (cost !== undefined) skuToInventory.push({ sku: v.sku })
 
-        const prices = tierMinor
-          ? tierMinorToPriceSetRows(tierMinor, PRICE_CURRENCY_CODE)
-          : [{ amount: 0, currency_code: PRICE_CURRENCY_CODE }]
+        if (!tierMinor) throw new Error(`No price for ${v.sku}`) // filtered above; never write a $0 price
+        const prices = tierMinorToPriceSetRows(tierMinor, PRICE_CURRENCY_CODE)
 
         return {
           title: [v.colour, v.sizeCode].filter(Boolean).join(" / ") || v.name || v.sku,

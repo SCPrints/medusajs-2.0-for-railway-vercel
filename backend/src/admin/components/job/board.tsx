@@ -8,7 +8,7 @@ import { isNewSince, type JobsSeen } from "../../lib/jobs-seen"
 import { AppLink } from "../../lib/nav"
 import { tick, useFlip } from "../../lib/motion"
 import { fetchUsers } from "../owner-picker"
-import { CHASEABLE, chaseDraft, ONE_CLICK, replyToJob, setJobOwner } from "./actions"
+import { CHASEABLE, chaseDraft, EMAILS_CUSTOMER, ONE_CLICK, replyToJob, setJobOwner } from "./actions"
 
 /**
  * The Jobs board (Docs/admin-ux-review §3): every open job is one card in one
@@ -16,9 +16,6 @@ import { CHASEABLE, chaseDraft, ONE_CLICK, replyToJob, setJobOwner } from "./act
  * and, when it's ours and one click, does it. Steps that email the customer
  * ask once first. Columns come from boardColumn (lib/job-today.ts).
  */
-
-/** One-click steps the customer sees, so the button asks once first. */
-const EMAILS_CUSTOMER = new Set(["send_proof", "start_production", "mark_shipped"])
 
 const DOT: Record<string, string> = {
   us: "bg-ui-tag-red-icon",

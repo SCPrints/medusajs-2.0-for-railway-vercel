@@ -13,6 +13,7 @@ import { useEffect, useState } from "react"
 
 import { PALETTE } from "../../lib/reports/palette"
 import { HelpTooltip } from "./help-tooltip"
+import { studioDate } from "../../../lib/business-days"
 
 type Annotation = {
   id: string
@@ -59,7 +60,7 @@ export const AnnotationsManager = () => {
   const [refreshNonce, setRefreshNonce] = useState(0)
 
   // Form state
-  const [date, setDate] = useState(() => new Date().toISOString().slice(0, 10))
+  const [date, setDate] = useState(() => studioDate(new Date()))
   const [label, setLabel] = useState("")
   const [description, setDescription] = useState("")
   const [color, setColor] = useState("slate")

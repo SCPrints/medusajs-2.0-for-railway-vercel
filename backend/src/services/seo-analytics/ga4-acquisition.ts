@@ -1,4 +1,5 @@
 import { buildGa4Caller } from "./ga4-caller"
+import { studioDate } from "../../lib/business-days"
 
 /**
  * Acquisition-focused GA4 queries. Distinct from `fetchGa4Summary` (which
@@ -24,9 +25,9 @@ const toNum = (raw: string | null | undefined): number => {
 
 const toIsoDate = (iso: string): string => {
   // GA4's date-range API expects YYYY-MM-DD strings.
+  // The GA4 property's days are Sydney days: a UTC date moved every range back one day.
   const d = new Date(iso)
-  if (!Number.isFinite(d.getTime())) return new Date().toISOString().slice(0, 10)
-  return d.toISOString().slice(0, 10)
+  return studioDate(Number.isFinite(d.getTime()) ? d : new Date())
 }
 
 export type Ga4SourceRow = {

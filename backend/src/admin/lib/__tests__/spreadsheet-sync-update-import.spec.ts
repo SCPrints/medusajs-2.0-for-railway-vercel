@@ -7,7 +7,6 @@ import {
   computeProductUpdatePreview,
   findVariantRowForCsvSku,
   parsedCsvHasVariantGarmentSourceRows,
-  PRODUCT_GALLERY_IMAGES_CSV_KEY,
   PRODUCT_UPDATE_BATCH_CHUNK_SIZE,
   PRODUCT_UPDATE_BATCH_CHUNK_SIZE_MEDIA,
   productUpdateBatchChunkSize,
@@ -33,15 +32,11 @@ const buildCsv = (rows: Record<string, string>[]): string => {
 }
 
 describe("spreadsheet-sync-update-import", () => {
-  it("productUpdateBatchChunkSize uses smaller batches for thumbnail or gallery columns", () => {
+  it("productUpdateBatchChunkSize uses smaller batches for the variant image column", () => {
     expect(productUpdateBatchChunkSize(["product title"])).toBe(PRODUCT_UPDATE_BATCH_CHUNK_SIZE)
-    expect(productUpdateBatchChunkSize([PRODUCT_GALLERY_IMAGES_CSV_KEY])).toBe(
-      PRODUCT_UPDATE_BATCH_CHUNK_SIZE_MEDIA
-    )
     expect(productUpdateBatchChunkSize([VARIANT_GARMENT_METADATA_CSV_KEY])).toBe(
       PRODUCT_UPDATE_BATCH_CHUNK_SIZE_MEDIA
     )
-    expect(productUpdateBatchChunkSize(["product thumbnail"])).toBe(PRODUCT_UPDATE_BATCH_CHUNK_SIZE_MEDIA)
   })
 
   it("validateProductUpdateHeaders requires product id column", () => {
@@ -82,7 +77,6 @@ describe("spreadsheet-sync-update-import", () => {
       title: "Updated Title",
       collection_id: "pcol_x",
       type_id: "ptyp_y",
-      tags: [{ id: "ptag_z" }],
     })
   })
 
@@ -142,78 +136,23 @@ describe("spreadsheet-sync-update-import", () => {
     expect(sub?.affectedProductCount).toBe(1)
   })
 
-  describe("product gallery images (virtual patch column)", () => {
-    it("emits a 2-image array when both Image Urls are filled and the column is enabled", () => {
+  describe("never writes images, thumbnail, tags or sales channels (13 Dec 2026)", () => {
+    it("a full export row patches the plain fields only, even with every column enabled", () => {
       const r = emptyRow()
       r["product id"] = "prod_g1"
+      r["product title"] = "T"
+      r["product thumbnail"] = "https://cdn.example.com/t.jpg"
       r["product image 1 url"] = "https://cdn.example.com/a.jpg"
       r["product image 2 url"] = "https://cdn.example.com/b.jpg"
+      r["product tag 1 id"] = "ptag_z"
+      r["product sales channel 1 id"] = "sc_1"
       r["variant sku"] = "SKU"
       const parsed = parseCsv(buildCsv([r]))
-      const { updates, errors } = buildBatchUpdatesFromParsedCsv(parsed, {
-        enabledCsvKeys: new Set([PRODUCT_GALLERY_IMAGES_CSV_KEY]),
-      })
+      const every = new Set(computeProductUpdateColumnCandidates(parsed).map((c) => c.csvKey))
+      const { updates, errors } = buildBatchUpdatesFromParsedCsv(parsed, { enabledCsvKeys: every })
       expect(errors.length).toBe(0)
-      expect(updates).toEqual([
-        {
-          id: "prod_g1",
-          images: [
-            { url: "https://cdn.example.com/a.jpg" },
-            { url: "https://cdn.example.com/b.jpg" },
-          ],
-        },
-      ])
-    })
-
-    it("emits a 1-image array when only one Image Url is filled", () => {
-      const r = emptyRow()
-      r["product id"] = "prod_g2"
-      r["product image 1 url"] = "https://cdn.example.com/only.jpg"
-      r["variant sku"] = "SKU"
-      const parsed = parseCsv(buildCsv([r]))
-      const { updates, errors } = buildBatchUpdatesFromParsedCsv(parsed, {
-        enabledCsvKeys: new Set([PRODUCT_GALLERY_IMAGES_CSV_KEY]),
-      })
-      expect(errors.length).toBe(0)
-      expect(updates[0]?.images).toEqual([{ url: "https://cdn.example.com/only.jpg" }])
-    })
-
-    it("does not emit an images key when both cells are empty (no accidental gallery wipe)", () => {
-      const r = emptyRow()
-      r["product id"] = "prod_g3"
-      r["product title"] = "Has Title"
-      r["variant sku"] = "SKU"
-      const parsed = parseCsv(buildCsv([r]))
-      const { updates } = buildBatchUpdatesFromParsedCsv(parsed, {
-        enabledCsvKeys: new Set([PRODUCT_GALLERY_IMAGES_CSV_KEY, "product title"]),
-      })
-      expect(updates[0]).toEqual({ id: "prod_g3", title: "Has Title" })
-      expect((updates[0] as Record<string, unknown>).images).toBeUndefined()
-    })
-
-    it("does not change images when the column is not enabled", () => {
-      const r = emptyRow()
-      r["product id"] = "prod_g4"
-      r["product image 1 url"] = "https://cdn.example.com/a.jpg"
-      r["product title"] = "T"
-      r["variant sku"] = "SKU"
-      const parsed = parseCsv(buildCsv([r]))
-      const { updates } = buildBatchUpdatesFromParsedCsv(parsed, {
-        enabledCsvKeys: new Set(["product title"]),
-      })
-      expect(updates[0]).toEqual({ id: "prod_g4", title: "T" })
-    })
-
-    it("computeProductUpdateColumnCandidates surfaces the gallery virtual column when source headers exist", () => {
-      const r = emptyRow()
-      r["product id"] = "prod_g5"
-      r["product image 1 url"] = "https://cdn.example.com/a.jpg"
-      r["variant sku"] = "SKU"
-      const parsed = parseCsv(buildCsv([r]))
-      const cand = computeProductUpdateColumnCandidates(parsed)
-      const gallery = cand.find((c) => c.csvKey === PRODUCT_GALLERY_IMAGES_CSV_KEY)
-      expect(gallery).toBeTruthy()
-      expect(gallery?.affectedProductCount).toBe(1)
+      expect(updates).toEqual([{ id: "prod_g1", title: "T" }])
+      expect(buildBatchUpdatesFromParsedCsv(parsed).updates).toEqual([{ id: "prod_g1", title: "T" }])
     })
 
     it("spreadsheetHeadersIgnoringPatchable consumes the two image source headers (not listed as ignored extras)", () => {

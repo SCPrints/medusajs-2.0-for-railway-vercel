@@ -1,14 +1,9 @@
 import { MedusaRequest, MedusaResponse } from "@medusajs/framework/http"
 import { ContainerRegistrationKeys } from "@medusajs/framework/utils"
-import { AUSSIE_PACIFIC_NAME, needsSizesForSupplier, noSkuForSupplier, type NeedsSizesOrder } from "../../../../lib/sizes-pending"
+import { AUSSIE_PACIFIC_NAME, isAussiePacificLine, needsSizesForSupplier, noSkuForSupplier, type NeedsSizesOrder } from "../../../../lib/sizes-pending"
 import { resolveTracksFromMeta } from "../../../../lib/production-stage"
 
 const LOOKBACK_DAYS = 90
-
-function isAussiePacificItem(li: any): boolean {
-  const meta = li.metadata ?? {}
-  return Boolean(meta?.aussiepacific || meta?.source === "aussiepacific")
-}
 
 function formatItem(li: any): { sku: string; quantity: number; title: string } {
   return {
@@ -54,6 +49,7 @@ export async function GET(req: MedusaRequest, res: MedusaResponse) {
         "shipping_address.last_name",
         "items.id",
         "items.variant_sku",
+        "items.product_handle",
         "items.title",
         "items.quantity",
         "items.metadata",
@@ -100,7 +96,7 @@ export async function GET(req: MedusaRequest, res: MedusaResponse) {
       if (unlinked) needs_sku.push(unlinked)
     }
 
-    const apItems = items.filter(isAussiePacificItem)
+    const apItems = items.filter(isAussiePacificLine)
     if (!apItems.length) continue
 
     const base = {
@@ -124,7 +120,9 @@ export async function GET(req: MedusaRequest, res: MedusaResponse) {
         supplier_last_synced_at: meta.aussiepacific_last_synced_at ?? null,
         supplier_last_error: meta.aussiepacific_last_error ?? null,
       })
-    } else {
+    } else if (resolveTracksFromMeta(meta).blanks === "not_started") {
+      // Only jobs still waiting on blanks. Until 13 Dec 2026 this queue never found an AP line,
+      // so staff ordered every AP garment another way: those jobs must not show as unsent.
       pending.push(base)
     }
   }

@@ -42,7 +42,9 @@ const CustomerPaymentTermsWidget = ({ data: customer }: { data: CustomerData }) 
         credentials: "include",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          metadata: { ...meta, payment_terms_days: value },
+          // Own key only: Medusa merges metadata, and spreading the page-load copy
+          // undid the tax-exempt widget's saves.
+          metadata: { payment_terms_days: value },
         }),
       })
       if (!res.ok) throw new Error(await res.text())

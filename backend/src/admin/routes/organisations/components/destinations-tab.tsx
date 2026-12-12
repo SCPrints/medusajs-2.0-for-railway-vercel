@@ -181,10 +181,11 @@ const DestinationsTab = ({ organisationId, onCountChange }: Props) => {
     )
       return
     try {
-      await fetch(
+      const res = await fetch(
         `/admin/organisations/${organisationId}/destinations/${d.id}`,
         { method: "DELETE", credentials: "include" }
       )
+      if (!res.ok) throw new Error()
       toast.success("Deactivated")
       await load()
     } catch {

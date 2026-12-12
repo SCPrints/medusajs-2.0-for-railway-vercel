@@ -507,13 +507,26 @@ export const loadOrdersOr500 = async (
   try {
     if (fields) {
       const trim = !!pg && fields.includes("items.metadata") && fields.includes("items.id")
+      // `total` needs the same summary override as fetchOrdersForReports: the decorated
+      // total re-adds GST on inc-GST lines (refund rate, payment mix, geo were 10% high).
+      const wantsTotal = fields.includes("total")
+      const graphFields = [
+        ...(trim ? fields.filter((f) => f !== "items.metadata") : fields),
+        ...(wantsTotal && !fields.includes("summary.*") ? ["summary.*"] : []),
+      ]
       const { data } = await query.graph({
         entity: "order",
-        fields: (trim ? fields.filter((f) => f !== "items.metadata") : fields) as string[],
+        fields: graphFields as string[],
         pagination: { take: 5000, skip: 0 },
       })
       const orders = (data as any[]) ?? []
       if (trim) await attachReportLineMetadata(pg, orders)
+      if (wantsTotal) {
+        for (const o of orders) {
+          const cur = o?.summary?.current_order_total
+          if (cur != null && Number.isFinite(Number(cur))) o.total = Number(cur)
+        }
+      }
       return orders
     }
     return await fetchOrdersForReports(query, { pg })

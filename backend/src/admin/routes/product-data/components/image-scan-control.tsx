@@ -64,7 +64,8 @@ const ImageScanControl = () => {
         headers: { "Content-Type": "application/json", Accept: "application/json" },
         body: JSON.stringify({}),
       })
-      const json = await res.json()
+      const json = await res.json().catch(() => ({}))
+      if (!res.ok) throw new Error(json?.message ?? `Image scan didn't start (HTTP ${res.status})`)
       if (json?.started === false && json?.in_progress) {
         toast.info("A scan is already running.")
       } else {

@@ -14,6 +14,12 @@ export type DueDateOnApproval =
  *   includes dates set before this field existed) is never moved. `tight`
  *   says it's earlier than the automatic date, so staff can be warned.
  */
+/** The order's production due date (YYYY-MM-DD), or null. */
+export function productionDueDateOf(meta: Record<string, unknown>): string | null {
+  const v = meta.production_due_date
+  return typeof v === "string" && v ? v.slice(0, 10) : null
+}
+
 /** The rush tier sold on the order, if any (stamped at quote conversion). */
 export function rushTierOf(meta: Record<string, unknown>): "priority" | "express" | null {
   return meta.rush_tier === "priority" || meta.rush_tier === "express" ? meta.rush_tier : null

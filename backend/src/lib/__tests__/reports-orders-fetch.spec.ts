@@ -1,4 +1,4 @@
-import { fetchOrdersForReports } from "../reports/orders"
+import { fetchOrdersForReports, loadOrdersOr500 } from "../reports/orders"
 
 describe("fetchOrdersForReports", () => {
   it("requests item detail + summary and overrides total with summary.current_order_total", async () => {
@@ -58,5 +58,16 @@ describe("fetchOrdersForReports", () => {
     expect(() => {
       two[0].items[0].metadata = null
     }).toThrow(TypeError)
+  })
+})
+
+describe("loadOrdersOr500 with a report's own fields", () => {
+  it("reads total from summary.current_order_total, not the GST-doubled total", async () => {
+    const graph = jest.fn().mockResolvedValue({
+      data: [{ id: "a", total: 110, summary: { current_order_total: 100 } }, { id: "b", total: 5 }],
+    })
+    const orders = await loadOrdersOr500({ graph }, {}, null, "t", ["id", "total"])
+    expect(graph.mock.calls[0][0].fields).toContain("summary.*")
+    expect(orders!.map((o) => o.total)).toEqual([100, 5])
   })
 })

@@ -508,11 +508,10 @@ export async function POST(req: MedusaRequest, res: MedusaResponse) {
   }
 
   if (idsOnly) {
-    res.json({
-      ids: raw.slice(0, idsLimit).map((p) => p.id),
-      count: dbCount ?? raw.length,
-      truncated: false,
-    })
+    const ids = raw.slice(0, idsLimit).map((p) => p.id)
+    const count = dbCount ?? raw.length
+    // Select-all on a bigger match only gets the first 1000: say so, so the bulk action isn't run on a silent part.
+    res.json({ ids, count, truncated: count > ids.length })
     return
   }
 

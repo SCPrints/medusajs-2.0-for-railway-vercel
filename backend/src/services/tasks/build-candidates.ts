@@ -3,7 +3,7 @@
  * the unit tests. Two queries:
  *
  *   - "due today" — open or in_progress, with due_at on the current
- *     calendar day (in UTC for now; localisation deferred).
+ *     calendar day in Sydney.
  *   - "overdue" — open or in_progress, with due_at in the past.
  *
  * Plus an idempotency guard: a row is considered "ready to notify" if
@@ -11,6 +11,8 @@
  * or older than the cron's window (default 23h, so we don't email
  * twice the same day).
  */
+
+import { studioDate } from "../../lib/business-days"
 
 export type TaskRow = {
   id: string
@@ -40,11 +42,7 @@ export function isDueToday(row: TaskRow, now: Date = new Date()): boolean {
   if (!ACTIVE_STATUSES.has(row.status)) return false
   const due = toMs(row.due_at)
   if (due === null) return false
-  const start = new Date(now)
-  start.setUTCHours(0, 0, 0, 0)
-  const end = new Date(start)
-  end.setUTCDate(end.getUTCDate() + 1)
-  return due >= start.getTime() && due < end.getTime()
+  return studioDate(new Date(due)) === studioDate(now)
 }
 
 export function isReadyForOverdueNotification(

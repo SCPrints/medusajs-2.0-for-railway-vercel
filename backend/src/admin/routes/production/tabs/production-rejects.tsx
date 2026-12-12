@@ -12,6 +12,7 @@ import {
 import { useCallback, useEffect, useMemo, useState } from "react"
 
 import { HelpTooltip } from "../../../components/reports/help-tooltip"
+import { studioDate } from "../../../../lib/business-days"
 
 type RejectRow = {
   id: string
@@ -45,12 +46,9 @@ const REASON_LABELS: Record<string, string> = {
 const fmtMoney = (cents: number) => `$${(cents / 100).toFixed(2)} AUD`
 
 const ProductionRejectsPage = () => {
-  const today = useMemo(() => new Date().toISOString().slice(0, 10), [])
-  const monthAgo = useMemo(() => {
-    const d = new Date()
-    d.setDate(d.getDate() - 30)
-    return d.toISOString().slice(0, 10)
-  }, [])
+  // Studio dates: toISOString gave yesterday's date before 10/11am Sydney time.
+  const today = useMemo(() => studioDate(new Date()), [])
+  const monthAgo = useMemo(() => studioDate(new Date(Date.now() - 30 * 86_400_000)), [])
 
   const [since, setSince] = useState(monthAgo)
   const [until, setUntil] = useState(today)

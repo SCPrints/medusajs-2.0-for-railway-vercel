@@ -1,4 +1,5 @@
 import { buildGa4Caller } from "./ga4-caller"
+import { studioDate } from "../../lib/business-days"
 
 /**
  * GA4 Enhanced Ecommerce queries — only meaningful once the storefront
@@ -14,9 +15,9 @@ const toNum = (raw: string | null | undefined): number => {
 }
 
 const toIsoDate = (iso: string): string => {
+  // The GA4 property's days are Sydney days: a UTC date moved every range back one day.
   const d = new Date(iso)
-  if (!Number.isFinite(d.getTime())) return new Date().toISOString().slice(0, 10)
-  return d.toISOString().slice(0, 10)
+  return studioDate(Number.isFinite(d.getTime()) ? d : new Date())
 }
 
 export type Ga4FunnelStep = {

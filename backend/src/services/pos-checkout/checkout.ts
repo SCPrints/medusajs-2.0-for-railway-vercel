@@ -182,6 +182,8 @@ export const checkoutPOSSession = async (
       title: "Walk-in discount",
       quantity: 1,
       unit_price: -(discountCents / 100),
+      // No variant, so Medusa would add GST on top: $10 off became $11 off.
+      is_tax_inclusive: true,
       metadata: {
         pos_line_kind: "discount",
         pos_manual_discount: true,

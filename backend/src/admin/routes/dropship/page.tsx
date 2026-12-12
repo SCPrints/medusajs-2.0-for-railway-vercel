@@ -1,9 +1,8 @@
 import { defineRouteConfig } from "@medusajs/admin-sdk"
 import { ArrowPath } from "@medusajs/icons"
 import { Tabs } from "@medusajs/ui"
-import { useState } from "react"
 
-import { initialHubTab } from "../../lib/hub-tab"
+import { useHubTab } from "../../lib/hub-tab"
 import { tinted, NAV_COLOR } from "../../lib/nav-tint"
 import AsColourDropshipPage from "./tabs/as-colour"
 import AussiePacificDropshipPage from "./tabs/aussie-pacific"
@@ -17,13 +16,7 @@ type Tab = (typeof TABS)[number]
  * entries; the old child URLs redirect here with ?tab=.
  */
 const DropshipPage = () => {
-  const [tab, setTab] = useState<Tab>(() => initialHubTab(TABS, "as-colour"))
-  const change = (v: string) => {
-    setTab(v as Tab)
-    const url = new URL(window.location.href)
-    url.searchParams.set("tab", v)
-    window.history.replaceState(window.history.state, "", url.toString()) // keep the router's entry state
-  }
+  const [tab, change] = useHubTab<Tab>(TABS, "as-colour")
   return (
     <Tabs value={tab} onValueChange={change}>
       <Tabs.List className="mb-3">

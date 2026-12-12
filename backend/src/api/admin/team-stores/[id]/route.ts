@@ -17,7 +17,12 @@ export async function GET(req: MedusaRequest, res: MedusaResponse) {
 
 /** Edit details, or move status by hand (draft / in_production / completed / cancelled). */
 export async function POST(req: MedusaRequest, res: MedusaResponse) {
-  const body = parseBody(updateSchema, req.body)
+  // zod 4 fills `.default()`s inside `.partial()`: keep only what was sent, or a
+  // status change would reset delivery_mode to "bulk" and expected_quantity to 0.
+  const sent = (req.body ?? {}) as Record<string, unknown>
+  const body = Object.fromEntries(
+    Object.entries(parseBody(updateSchema, sent)).filter(([k]) => k in sent)
+  ) as z.infer<typeof updateSchema>
   const service = req.scope.resolve(TEAM_STORE_MODULE) as any
   const store = await service.retrieveTeamStore(req.params.id)
   const fields = await storeFields(req.scope, body, store.id)

@@ -23,14 +23,11 @@ export type ProductUpdateColumnCandidate = ProductPatchColumnDef & {
   affectedProductCount: number
 }
 
-/** Virtual patch column key — combines `product image 1 url` + `product image 2 url` into the `images` field. */
-export const PRODUCT_GALLERY_IMAGES_CSV_KEY = "product gallery images"
-
 /**
  * Virtual column: per CSV row, writes `variant.metadata.garment_images` (+ optional `garment_color`)
  * from Product Image 1/2 URLs and variant colour — what the storefront PDP uses for per-variant photos.
- * Does not replace product-level gallery (`product.batch`); use alongside or instead of
- * {@link PRODUCT_GALLERY_IMAGES_CSV_KEY} depending on whether you need PDP variant imagery vs shared gallery.
+ * Never touches the product gallery: product images and thumbnails are not written from this tab
+ * (CLAUDE.md image rules: every image write goes through writeProductImages, never a wholesale replace).
  */
 export const VARIANT_GARMENT_METADATA_CSV_KEY = "variant garment images (PDP metadata)"
 
@@ -40,11 +37,7 @@ export const VARIANT_GARMENT_METADATA_CSV_KEY = "variant garment images (PDP met
  */
 export const PRODUCT_UPDATE_BATCH_CHUNK_SIZE_MEDIA = 5
 
-const PRODUCT_UPDATE_MEDIA_CSV_KEYS = new Set<string>([
-  PRODUCT_GALLERY_IMAGES_CSV_KEY,
-  VARIANT_GARMENT_METADATA_CSV_KEY,
-  "product thumbnail",
-])
+const PRODUCT_UPDATE_MEDIA_CSV_KEYS = new Set<string>([VARIANT_GARMENT_METADATA_CSV_KEY])
 
 /** Use smaller chunks when the user selected columns that pull remote images into Medusa. */
 export function productUpdateBatchChunkSize(enabledCsvKeys: ReadonlyArray<string>): number {
@@ -56,7 +49,7 @@ export function productUpdateBatchChunkSize(enabledCsvKeys: ReadonlyArray<string
   return PRODUCT_UPDATE_BATCH_CHUNK_SIZE
 }
 
-/** CSV columns whose data feeds the virtual gallery patch column (replaced by a single `images` field on update). */
+/** CSV image columns; they feed only the variant garment metadata column. */
 export const PRODUCT_GALLERY_IMAGES_SOURCE_KEYS = [
   "product image 1 url",
   "product image 2 url",
@@ -67,11 +60,9 @@ export const PRODUCT_PATCH_COLUMN_DEFS: readonly ProductPatchColumnDef[] = [
   { csvKey: "product subtitle", label: "Product subtitle" },
   { csvKey: "product description", label: "Product description" },
   { csvKey: "product handle", label: "Product handle" },
-  { csvKey: "product thumbnail", label: "Product thumbnail" },
-  {
-    csvKey: PRODUCT_GALLERY_IMAGES_CSV_KEY,
-    label: "Product gallery images (Image 1 + Image 2 URLs)",
-  },
+  // No thumbnail / gallery columns: they replaced the whole gallery with Image 1 + 2, unchecked
+  // (13 Dec 2026). No Tag 1 / Sales channel 1 either: they replaced every tag and channel with
+  // one. Use Browse & manage (add / remove) for those.
   {
     csvKey: VARIANT_GARMENT_METADATA_CSV_KEY,
     label: "Variant garment images — PDP metadata (Image 1 / 2 → variant.metadata.garment_images)",
@@ -82,8 +73,6 @@ export const PRODUCT_PATCH_COLUMN_DEFS: readonly ProductPatchColumnDef[] = [
   { csvKey: "product collection id", label: "Product collection id" },
   { csvKey: "product type id", label: "Product type id" },
   { csvKey: "shipping profile id", label: "Shipping profile id" },
-  { csvKey: "product sales channel 1 id", label: "Product sales channel 1 id" },
-  { csvKey: "product tag 1 id", label: "Product tag 1 id" },
   { csvKey: "product hs code", label: "Product HS code" },
   { csvKey: "product origin country", label: "Product origin country" },
   { csvKey: "product mid code", label: "Product MID code" },
@@ -131,13 +120,6 @@ function firstRowFeedsPatch(first: Record<string, string>, csvKey: string): bool
       return !!(first["product description"] ?? "").trim()
     case "product handle":
       return !!(first["product handle"] ?? "").trim()
-    case "product thumbnail":
-      return !!(first["product thumbnail"] ?? "").trim()
-    case PRODUCT_GALLERY_IMAGES_CSV_KEY:
-      return (
-        !!(first["product image 1 url"] ?? "").trim() ||
-        !!(first["product image 2 url"] ?? "").trim()
-      )
     case "product status":
       return (first["product status"] ?? "").trim() !== ""
     case "product discountable":
@@ -150,10 +132,6 @@ function firstRowFeedsPatch(first: Record<string, string>, csvKey: string): bool
       return !!(first["product type id"] ?? "").trim()
     case "shipping profile id":
       return !!(first["shipping profile id"] ?? "").trim()
-    case "product sales channel 1 id":
-      return !!(first["product sales channel 1 id"] ?? "").trim()
-    case "product tag 1 id":
-      return !!(first["product tag 1 id"] ?? "").trim()
     case "product hs code":
       return !!(first["product hs code"] ?? "").trim()
     case "product origin country":
@@ -216,9 +194,6 @@ export function computeProductUpdateColumnCandidates(parsed: ParsedCsv): Product
   const headerSet = new Set(parsed.headers)
   const galleryHeaderPresent = PRODUCT_GALLERY_IMAGES_SOURCE_KEYS.some((k) => headerSet.has(k))
   const defs = PRODUCT_PATCH_COLUMN_DEFS.filter((d) => {
-    if (d.csvKey === PRODUCT_GALLERY_IMAGES_CSV_KEY) {
-      return galleryHeaderPresent
-    }
     if (d.csvKey === VARIANT_GARMENT_METADATA_CSV_KEY) {
       return galleryHeaderPresent && headerSet.has("variant sku")
     }
@@ -380,22 +355,6 @@ function applyProductPatchColumns(
     }
   }
 
-  if (allow("product thumbnail")) {
-    const thumbnail = (first["product thumbnail"] ?? "").trim()
-    if (thumbnail) {
-      patch.thumbnail = thumbnail
-    }
-  }
-
-  if (allow(PRODUCT_GALLERY_IMAGES_CSV_KEY)) {
-    const u1 = (first["product image 1 url"] ?? "").trim()
-    const u2 = (first["product image 2 url"] ?? "").trim()
-    const images = [u1, u2].filter(Boolean).map((url) => ({ url }))
-    if (images.length) {
-      patch.images = images
-    }
-  }
-
   if (allow("product status")) {
     const statusRaw = (first["product status"] ?? "").trim()
     if (statusRaw !== "") {
@@ -435,20 +394,6 @@ function applyProductPatchColumns(
     const shippingProfileId = (first["shipping profile id"] ?? "").trim()
     if (shippingProfileId) {
       patch.shipping_profile_id = shippingProfileId
-    }
-  }
-
-  if (allow("product sales channel 1 id")) {
-    const salesChannelId = (first["product sales channel 1 id"] ?? "").trim()
-    if (salesChannelId) {
-      patch.sales_channels = [{ id: salesChannelId }]
-    }
-  }
-
-  if (allow("product tag 1 id")) {
-    const tagId = (first["product tag 1 id"] ?? "").trim()
-    if (tagId) {
-      patch.tags = [{ id: tagId }]
     }
   }
 

@@ -84,7 +84,8 @@ export async function POST(req: MedusaRequest, res: MedusaResponse) {
   let failures = 0
 
   for (const product of rows) {
-    if ((product.status ?? "") !== "published") continue
+    // Drafts too: spreadsheet and supplier imports land as drafts, so published-only skipped them all.
+    if (product.status !== "published" && product.status !== "draft") continue
     const currentType = product.type?.value ?? null
     const currentTags = (product.tags ?? []).map((t) => t.value)
 

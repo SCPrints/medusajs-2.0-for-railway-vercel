@@ -116,14 +116,15 @@ type AdminOrderItem = {
 // Helpers
 // ──────────────────────────────────────────────────────────────────────────────
 
-function formatMoney(cents: number, currencyCode: string): string {
+// Studio's `*Cents` pricing fields hold DOLLARS despite the name (CLAUDE.md): /100 showed a $25 tee as $0.25.
+function formatMoney(dollars: number, currencyCode: string): string {
   try {
     return new Intl.NumberFormat("en-AU", {
       style: "currency",
       currency: currencyCode.toUpperCase(),
-    }).format(cents / 100)
+    }).format(dollars)
   } catch {
-    return `${(cents / 100).toFixed(2)} ${currencyCode.toUpperCase()}`
+    return `${dollars.toFixed(2)} ${currencyCode.toUpperCase()}`
   }
 }
 

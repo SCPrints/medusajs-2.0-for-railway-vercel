@@ -12,7 +12,7 @@ import ProductTypeTagManagePage from "../product-type-tag-manage/page"
 import SpreadsheetSyncPage from "./tabs/spreadsheet-sync"
 import SpreadsheetSyncUpdatePage from "./tabs/spreadsheet-sync-update"
 import ProductsManagerTab from "./components/products-manager-tab"
-import { initialHubTab } from "../../lib/hub-tab"
+import { useHubTab } from "../../lib/hub-tab"
 import TaxonomyAuditPanel from "./components/taxonomy-audit-panel"
 
 /**
@@ -33,6 +33,7 @@ import TaxonomyAuditPanel from "./components/taxonomy-audit-panel"
 const PRODUCT_DATA_TABS = ["browse-manage", "import-new", "update-existing", "types-tags", "taxonomy-audit", "ascolour-import", "fashionbiz-import", "aussie-pacific-import", "gildan-import"] as const
 
 const ProductDataPage = () => {
+  const [tab, setTab] = useHubTab(PRODUCT_DATA_TABS, "browse-manage")
   return (
     <div className="flex flex-col gap-y-4">
       <Container className="flex flex-col gap-y-2">
@@ -61,7 +62,7 @@ const ProductDataPage = () => {
         </Text>
       </Container>
 
-      <Tabs defaultValue={initialHubTab(PRODUCT_DATA_TABS, "browse-manage")}>
+      <Tabs value={tab} onValueChange={setTab}>
         <Container>
           <Tabs.List>
             <Tabs.Trigger value="browse-manage">Browse &amp; manage</Tabs.Trigger>

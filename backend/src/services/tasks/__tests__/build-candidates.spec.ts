@@ -59,23 +59,15 @@ describe("isOverdue", () => {
 })
 
 describe("isDueToday", () => {
-  it("true when due_at falls on the current UTC day", () => {
-    expect(
-      isDueToday(mk({ due_at: "2026-05-19T08:00:00Z" }), now)
-    ).toBe(true)
-    expect(
-      isDueToday(mk({ due_at: "2026-05-19T23:59:00Z" }), now)
-    ).toBe(true)
+  // Noon on 19 May in Sydney (AEST, UTC+10): the day runs 18 May 14:00Z to 19 May 14:00Z.
+  const noon = new Date("2026-05-19T02:00:00Z")
+  it("true across the whole Sydney day, including its UTC-yesterday morning", () => {
+    expect(isDueToday(mk({ due_at: "2026-05-18T14:30:00Z" }), noon)).toBe(true)
+    expect(isDueToday(mk({ due_at: "2026-05-19T13:30:00Z" }), noon)).toBe(true)
   })
-  it("false when due_at is yesterday", () => {
-    expect(
-      isDueToday(mk({ due_at: "2026-05-18T12:00:00Z" }), now)
-    ).toBe(false)
-  })
-  it("false when due_at is tomorrow", () => {
-    expect(
-      isDueToday(mk({ due_at: "2026-05-20T01:00:00Z" }), now)
-    ).toBe(false)
+  it("false for yesterday and tomorrow in Sydney", () => {
+    expect(isDueToday(mk({ due_at: "2026-05-18T13:30:00Z" }), noon)).toBe(false)
+    expect(isDueToday(mk({ due_at: "2026-05-19T14:30:00Z" }), noon)).toBe(false)
   })
 })
 

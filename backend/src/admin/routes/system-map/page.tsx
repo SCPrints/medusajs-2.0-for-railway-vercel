@@ -924,7 +924,7 @@ const SECTIONS: Section[] = [
     subgraph IN[Inputs]
         ORDERS[(In-flight orders received to in_production)]
         LINES[Line item metadata customizerDesign / decorationDesign]
-        META[Order metadata: decoration_method, ink_colours, deadline_at, is_stale]
+        META[Order metadata: decoration_method, ink_colours, production_due_date, is_stale]
         RECIPES[(Linked print_recipe ids)]
     end
 

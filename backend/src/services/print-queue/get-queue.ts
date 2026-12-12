@@ -3,6 +3,7 @@ import { ContainerRegistrationKeys } from "@medusajs/framework/utils"
 
 import { buildPrintQueue, type PrintBucket, type PrintJobInput } from "./build"
 import { isNotProceeding } from "../../lib/reports/orders"
+import { productionDueDateOf } from "../../lib/production-due-date"
 
 const QUEUED_STAGES = new Set([
   "received",
@@ -135,10 +136,8 @@ export async function getPrintQueue(
         display_id: typeof order.display_id === "number" ? order.display_id : null,
         email: typeof order.email === "string" ? order.email : null,
         created_at: order.created_at as string,
-        deadline_at:
-          typeof meta.deadline_at === "string"
-            ? (meta.deadline_at as string)
-            : null,
+        // The job's production due date. metadata.deadline_at was never written by anything.
+        deadline_at: productionDueDateOf(meta),
         stage,
         is_stale: meta.is_stale === true,
         units,

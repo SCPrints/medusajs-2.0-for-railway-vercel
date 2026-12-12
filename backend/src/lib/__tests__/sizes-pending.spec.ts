@@ -1,5 +1,6 @@
 import {
   colourFromAnySizeTitle,
+  isAussiePacificLine,
   isSizesPendingLine,
   onlyVariantFor,
   quoteLineNeedsSizes,
@@ -88,5 +89,15 @@ describe("sizesPendingUnits", () => {
     expect(isSizesPendingLine(pending)).toBe(true)
     expect(isSizesPendingLine(fee)).toBe(false)
     expect(sizesPendingUnits([pending, fee, { quantity: 2, metadata: null }])).toBe(5)
+  })
+})
+
+describe("isAussiePacificLine", () => {
+  it("finds online AP orders by their product handle, and needs a SKU", () => {
+    expect(isAussiePacificLine({ variant_sku: "1001-BLK-M", product_handle: "aussie-pacific-1001" })).toBe(true)
+    expect(isAussiePacificLine({ variant_sku: "1001-BLK-M", metadata: { product_handle: "aussie-pacific-1001" } })).toBe(true)
+    expect(isAussiePacificLine({ variant_sku: "X", metadata: { aussiepacific: { sku: "X" } } })).toBe(true)
+    expect(isAussiePacificLine({ variant_sku: "5001-BLK-M", product_handle: "ascolour-staple-tee-5001" })).toBe(false)
+    expect(isAussiePacificLine({ variant_sku: null, product_handle: "aussie-pacific-1001" })).toBe(false)
   })
 })

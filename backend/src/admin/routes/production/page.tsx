@@ -3,7 +3,7 @@ import { Clock } from "@medusajs/icons"
 import { Tabs } from "@medusajs/ui"
 
 import { tinted, NAV_COLOR } from "../../lib/nav-tint"
-import { initialHubTab } from "../../lib/hub-tab"
+import { useHubTab } from "../../lib/hub-tab"
 import PrintQueuePage from "./tabs/print-queue"
 import PrintRecipesPage from "./tabs/print-recipes"
 import ProductionRejectsPage from "./tabs/production-rejects"
@@ -15,8 +15,10 @@ import ProductionCalendarPage from "./tabs/production-calendar"
  */
 const PRODUCTION_TABS = ["print-queue", "print-recipes", "calendar", "rejects"] as const
 
-const ProductionPage = () => (
-  <Tabs defaultValue={initialHubTab(PRODUCTION_TABS, "print-queue")}>
+const ProductionPage = () => {
+  const [tab, setTab] = useHubTab(PRODUCTION_TABS, "print-queue")
+  return (
+  <Tabs value={tab} onValueChange={setTab}>
     <div className="px-6 pt-4">
       <Tabs.List>
         <Tabs.Trigger value="print-queue">Print queue</Tabs.Trigger>
@@ -30,7 +32,8 @@ const ProductionPage = () => (
     <Tabs.Content value="calendar"><ProductionCalendarPage /></Tabs.Content>
     <Tabs.Content value="rejects"><ProductionRejectsPage /></Tabs.Content>
   </Tabs>
-)
+  )
+}
 
 export const config = defineRouteConfig({
   nested: "/orders",

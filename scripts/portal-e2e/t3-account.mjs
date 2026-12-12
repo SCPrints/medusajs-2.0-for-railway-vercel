@@ -64,6 +64,11 @@ r = await checkout(cart.id, buyer.token, { email: buyer.email, metadata: { cost_
 check("expired PO refused", r.status === 409 && r.body?.code === "po_expired", r.body)
 r = await checkout(cart.id, buyer.token, { email: buyer.email, metadata: { cost_centre: "SQN-101", organisation_po_id: "orgpo_fake" } })
 check("a PO from elsewhere is refused", r.status === 400, r.status)
+// A PO typed as a date lasts all of that day in Sydney, not to 10/11am (13 Dec 2026).
+r = await S("POST", `${base}/purchase-orders`, owner, { number: "BPO-DAY", amount: 100, expires_at: "2027-03-31" })
+const dayPo = (await db.query(`select expires_at from organisation_purchase_order where id=$1`, [r.body.purchase_order?.id])).rows[0]
+const dayEnd = dayPo ? new Date(dayPo.expires_at) : null
+check("a PO dated 31 Mar 2027 runs to 23:59 that day in Sydney", dayEnd?.toISOString() === "2027-03-31T12:59:59.999Z", dayEnd)
 
 describe("Spending limits and approvals")
 r = await S("GET", `${base}/account/limits`, owner)

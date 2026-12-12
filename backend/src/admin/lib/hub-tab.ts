@@ -1,10 +1,19 @@
+import { useSearchParams } from "react-router-dom"
+
 /**
- * Initial tab for a tabbed admin hub, read from `?tab=` so links can deep-link
- * into a tab (e.g. `/app/production?tab=rejects`). Falls back when the param
- * is missing or not one of the hub's tabs.
+ * The open tab of a tabbed admin hub, kept in `?tab=` so links can deep-link into a tab
+ * (e.g. `/app/production?tab=rejects`). Read from the router, not once at mount: pages stay
+ * mounted between in-app hops, so a link to another tab of the same hub did nothing.
  */
-export function initialHubTab<T extends string>(tabs: readonly T[], fallback: T): T {
-  if (typeof window === "undefined") return fallback
-  const tab = new URLSearchParams(window.location.search).get("tab")
-  return tabs.includes(tab as T) ? (tab as T) : fallback
+export function useHubTab<T extends string>(tabs: readonly T[], fallback: T): [T, (v: string) => void] {
+  const [params, setParams] = useSearchParams()
+  const raw = params.get("tab")
+  const tab = tabs.includes(raw as T) ? (raw as T) : fallback
+  const change = (v: string) =>
+    setParams((p) => {
+      const next = new URLSearchParams(p)
+      next.set("tab", v)
+      return next
+    }, { replace: true })
+  return [tab, change]
 }

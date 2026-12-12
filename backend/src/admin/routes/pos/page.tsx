@@ -423,10 +423,11 @@ const POSPage = () => {
   const discardParked = useCallback(
     async (id: string) => {
       try {
-        await fetch(`/admin/pos/sessions/${id}`, {
+        const res = await fetch(`/admin/pos/sessions/${id}`, {
           method: "DELETE",
           credentials: "include",
         })
+        if (!res.ok) throw new Error(`Discard failed (HTTP ${res.status})`)
         setParkedSessions((prev) => prev.filter((s) => s.id !== id))
       } catch (err: any) {
         toast.error(err?.message ?? "Discard failed")

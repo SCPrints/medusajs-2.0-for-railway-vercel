@@ -160,3 +160,15 @@ export function noSkuForSupplier(
 
 export const AS_COLOUR_NAME = /\b(as\s?colou?r|asc)\b/i
 export const AUSSIE_PACIFIC_NAME = /\baussie\s?pacific\b|^AP\b/i
+
+/**
+ * An Aussie Pacific garment with a SKU, ready to order. Shop and Studio lines carry the product
+ * handle (`aussie-pacific-…`), not the importer's variant metadata, so checking metadata alone
+ * left every online AP order out of the Dropship queue (13 Dec 2026).
+ */
+export function isAussiePacificLine(li: any): boolean {
+  const meta = li?.metadata ?? {}
+  if (!(li?.variant_sku || meta?.aussiepacific?.sku)) return false
+  const handle = String(li?.product_handle ?? meta?.product_handle ?? "")
+  return Boolean(meta?.aussiepacific || meta?.source === "aussiepacific" || handle.startsWith("aussie-pacific-"))
+}

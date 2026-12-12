@@ -198,12 +198,13 @@ const LookbookPage = () => {
 
   const togglePublished = async (item: Item) => {
     try {
-      await fetch(`/admin/lookbook/${item.id}`, {
+      const res = await fetch(`/admin/lookbook/${item.id}`, {
         method: "POST",
         credentials: "include",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ is_published: !item.is_published }),
       })
+      if (!res.ok) throw new Error()
       await load(offset)
     } catch {
       toast.error("Update failed")
@@ -213,10 +214,11 @@ const LookbookPage = () => {
   const remove = async (item: Item) => {
     if (!confirm("Delete this lookbook tile?")) return
     try {
-      await fetch(`/admin/lookbook/${item.id}`, {
+      const res = await fetch(`/admin/lookbook/${item.id}`, {
         method: "DELETE",
         credentials: "include",
       })
+      if (!res.ok) throw new Error()
       if (editingId === item.id) closeForm()
       await load(offset)
     } catch {

@@ -1,6 +1,7 @@
 import { MedusaRequest, MedusaResponse } from "@medusajs/framework/http"
 import { ContainerRegistrationKeys } from "@medusajs/framework/utils"
 import { isNotProceeding } from "../../../lib/reports/orders"
+import { productionDueDateOf } from "../../../lib/production-due-date"
 
 type CalendarEntry = {
   order_id: string
@@ -64,8 +65,8 @@ export async function GET(req: MedusaRequest, res: MedusaResponse) {
       currency_code: String(o.currency_code ?? "aud").toUpperCase(),
       stage,
       created_at: o.created_at as string,
-      deadline_at:
-        typeof meta.deadline_at === "string" ? (meta.deadline_at as string) : null,
+      // The job's production due date. metadata.deadline_at was never written by anything.
+      deadline_at: productionDueDateOf(meta),
       is_stale: meta.is_stale === true,
     })
   }

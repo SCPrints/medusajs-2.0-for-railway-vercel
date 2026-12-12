@@ -6,6 +6,7 @@ import {
   matchesRegion,
   parseRegionFilter,
 } from "../../../../lib/reports/orders"
+import { studioDay, studioDayStart } from "../../../../lib/business-days"
 
 /**
  * GET /admin/reports/cohort-ltv
@@ -79,11 +80,12 @@ export async function GET(req: MedusaRequest, res: MedusaResponse) {
   }
   const byCohort = new Map<string, Cohort>()
 
-  const now = new Date()
+  // Sydney calendar months (UTC put a 1st-of-the-month morning order in the month before).
+  const now = studioDay(new Date())
   for (const c of byCustomer.values()) {
     c.orders.sort((a, b) => a.created_at - b.created_at)
     const first = c.orders[0]
-    const firstDate = new Date(first.created_at)
+    const firstDate = studioDay(new Date(first.created_at))
     const cohort = monthKey(firstDate)
     const cohortAgeMonths = Math.min(
       MAX_MONTHS - 1,
@@ -114,12 +116,8 @@ export async function GET(req: MedusaRequest, res: MedusaResponse) {
     let runningTotal = 0
     let cursorIdx = 0
     for (let m = 0; m < MAX_MONTHS; m++) {
-      const monthEnd = new Date(
-        Date.UTC(
-          firstDate.getUTCFullYear(),
-          firstDate.getUTCMonth() + m + 1,
-          1
-        )
+      const monthEnd = studioDayStart(
+        new Date(Date.UTC(firstDate.getUTCFullYear(), firstDate.getUTCMonth() + m + 1, 1)).toISOString().slice(0, 10)
       ).getTime()
       while (
         cursorIdx < c.orders.length &&

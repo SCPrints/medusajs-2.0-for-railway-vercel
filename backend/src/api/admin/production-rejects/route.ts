@@ -1,5 +1,8 @@
 import { MedusaRequest, MedusaResponse } from "@medusajs/framework/http"
 import { ContainerRegistrationKeys } from "@medusajs/framework/utils"
+import { studioDayStart } from "../../../lib/business-days"
+
+const nextYmd = (ymd: string) => new Date(Date.parse(`${ymd}T00:00:00Z`) + 86_400_000).toISOString().slice(0, 10)
 
 /**
  * GET /admin/production-rejects?since=YYYY-MM-DD&until=YYYY-MM-DD
@@ -15,14 +18,16 @@ import { ContainerRegistrationKeys } from "@medusajs/framework/utils"
  */
 export async function GET(req: MedusaRequest, res: MedusaResponse) {
   const query = req.scope.resolve(ContainerRegistrationKeys.QUERY)
-  const since = (req.query.since as string | undefined)?.trim()
-  const until = (req.query.until as string | undefined)?.trim()
+  const ymd = (v: unknown) => (typeof v === "string" && /^\d{4}-\d{2}-\d{2}$/.test(v.trim()) ? v.trim() : undefined)
+  const since = ymd(req.query.since)
+  const until = ymd(req.query.until)
 
   const filters: Record<string, unknown> = {}
   if (since || until) {
     filters.created_at = {}
-    if (since) (filters.created_at as any).$gte = new Date(since)
-    if (until) (filters.created_at as any).$lte = new Date(until)
+    // Whole studio days: `until` as UTC midnight dropped everything logged on its own day.
+    if (since) (filters.created_at as any).$gte = studioDayStart(since)
+    if (until) (filters.created_at as any).$lt = studioDayStart(nextYmd(until))
   }
 
   const { data: rows } = await query.graph({

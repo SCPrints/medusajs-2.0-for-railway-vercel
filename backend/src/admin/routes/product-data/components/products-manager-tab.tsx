@@ -1911,13 +1911,15 @@ const SingleSetForm = ({
   onCancel: () => void
   diffDescription?: string | null
 }) => {
-  const [value, setValue] = useState<string | null>(null)
+  // undefined = nothing picked yet. It started as null (= Clear), so Apply with no pick
+  // cleared the collection / type / profile on every selected product.
+  const [value, setValue] = useState<string | null | undefined>(undefined)
   return (
     <div className="flex flex-col gap-4">
       <div className="flex flex-col gap-2">
         <Label size="small">{label}</Label>
         <Select
-          value={value ?? "__none__"}
+          value={value === undefined ? "" : value ?? "__none__"} // "" shows the placeholder and keeps the Select controlled
           onValueChange={(v) => setValue(v === "__none__" ? null : v)}
         >
           <Select.Trigger>
@@ -1946,8 +1948,9 @@ const SingleSetForm = ({
         </Button>
         <Button
           variant="primary"
-          onClick={() => void submit(value)}
+          onClick={() => value !== undefined && void submit(value)}
           isLoading={submitting}
+          disabled={value === undefined}
         >
           Apply
         </Button>

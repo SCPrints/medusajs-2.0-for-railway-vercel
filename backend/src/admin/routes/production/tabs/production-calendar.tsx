@@ -109,7 +109,7 @@ const ProductionCalendarPage = () => {
               title: "Production calendar",
               body: "Every in-flight order plotted against its production timeline. Helps you eyeball capacity at a glance and spot deadlines that need attention.",
               bullets: [
-                "Each bar runs from the order's created_at to its deadline (set deadline via order metadata: deadline_at).",
+                "Each bar runs from the order's created_at to its production due date (set on the job, or worked out when the proof is approved).",
                 "Orders without a deadline render as a small dot at created_at.",
                 "Bar colour = current production_stage.",
                 "Stale orders (no stage change in 3+ days) glow red.",

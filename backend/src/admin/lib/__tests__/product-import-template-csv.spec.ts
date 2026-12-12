@@ -49,10 +49,10 @@ describe("buildProductImportTemplateRows", () => {
               bulk_pricing: {
                 currency_code: "aud",
                 tiers: [
-                  { min_quantity: 1, max_quantity: 9, amount: 1000 },
-                  { min_quantity: 10, max_quantity: 49, amount: 900 },
-                  { min_quantity: 50, max_quantity: 99, amount: 800 },
-                  { min_quantity: 100, amount: 700 },
+                  { min_quantity: 1, max_quantity: 9, amount: 10 },
+                  { min_quantity: 10, max_quantity: 49, amount: 9 },
+                  { min_quantity: 50, max_quantity: 99, amount: 8 },
+                  { min_quantity: 100, amount: 7 },
                 ],
               },
             },
@@ -125,10 +125,10 @@ describe("buildProductImportTemplateRows", () => {
               bulk_pricing: {
                 currency_code: "aud",
                 tiers: [
-                  { min_quantity: 1, max_quantity: 9, amount: 1000 },
-                  { min_quantity: 10, max_quantity: 49, amount: 900 },
-                  { min_quantity: 50, max_quantity: 99, amount: 800 },
-                  { min_quantity: 100, amount: 700 },
+                  { min_quantity: 1, max_quantity: 9, amount: 10 },
+                  { min_quantity: 10, max_quantity: 49, amount: 9 },
+                  { min_quantity: 50, max_quantity: 99, amount: 8 },
+                  { min_quantity: 100, amount: 7 },
                 ],
               },
             },

@@ -140,6 +140,7 @@ export const PRODUCT_IMPORT_EXPORT_LIST_FIELDS =
     "mid_code",
     "material",
     "shipping_profile_id",
+    "metadata",
     "*type",
     "*collection",
     "*tags",
@@ -172,7 +173,8 @@ const formatCell = (value: unknown): string => {
 }
 
 /**
- * Medusa stores price amounts in smallest currency units (e.g. cents). Import templates use major units.
+ * Medusa v2 stores price amounts in major units (dollars), and so does `metadata.bulk_pricing`;
+ * the template uses dollars too. Dividing by 100 here exported a $25 tee as 0.25 (fixed 13 Dec 2026).
  */
 const minorToMajorCsv = (amount: unknown): string => {
   if (amount === null || amount === undefined || amount === "") {
@@ -189,8 +191,7 @@ const minorToMajorCsv = (amount: unknown): string => {
   if (!Number.isFinite(n)) {
     return ""
   }
-  const major = n / 100
-  return String(major)
+  return String(n)
 }
 
 const priceMajorForCurrency = (prices: unknown, currency: string): string => {

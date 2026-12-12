@@ -14,7 +14,7 @@ const VALID_OPS = new Set(["eq", "neq", "gt", "gte", "lt", "lte", "contains", "e
 const VALID_FIELDS = new Set([
   "total", "currency_code", "line_count", "quantity_total",
   "lifetime_value", "order_count",
-  "email", "has_account", "from_stage",
+  "email", "has_account", "from_stage", "to_stage", "changed_by",
 ])
 const VALID_ACTIONS = new Set([
   "tag_customer",

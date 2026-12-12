@@ -87,6 +87,9 @@ export async function markDoneNothingToMake(orderId: string): Promise<void> {
   if (!r.ok) throw new Error(r.json?.message ?? r.json?.error ?? `HTTP ${r.status}`)
 }
 
+/** One-click actions that email the customer: ask "Yes, email customer" first (board and list). */
+export const EMAILS_CUSTOMER: ReadonlySet<string> = new Set(["send_proof", "start_production", "mark_shipped"])
+
 /** One-click actions: the POST happens here. Everything else hands back where to go. */
 export const ONE_CLICK: ReadonlySet<NextActionKind> = new Set([
   "send_proof",

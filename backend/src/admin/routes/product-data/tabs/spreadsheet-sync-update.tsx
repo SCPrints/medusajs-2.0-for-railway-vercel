@@ -27,6 +27,7 @@ import {
 } from "../../../lib/spreadsheet-sync-brands"
 import { parseCsv, readCsvFile } from "../../../lib/csv-import"
 import { sdk, adminUrl } from "../../../lib/sdk"
+import { runTaxonomyBackfill } from "../../../lib/taxonomy-backfill"
 import { AppLink } from "../../../lib/nav"
 
 const mergeVariantGarmentMetadata = (
@@ -251,7 +252,7 @@ const SpreadsheetSyncUpdatePage = () => {
       if (msg === "Failed to fetch" || msg === "Load failed") {
         return (
           `${msg} — usually the browser lost the HTTP response (offline blip, wrong API base URL, or ` +
-          `the server/proxy stopped the request while importing remote images). Image/thumbnail sync uses smaller batches; ` +
+          `the server/proxy stopped the request while importing remote images). Variant image sync uses smaller batches; ` +
           `if this persists, increase proxy timeouts (Fly/nginx) or sync fewer products at once.`
         )
       }
@@ -296,7 +297,7 @@ const SpreadsheetSyncUpdatePage = () => {
         log.push(
           `Product batch size: ${chunkSize} product(s) per request` +
             (chunkSize < PRODUCT_UPDATE_BATCH_CHUNK_SIZE
-              ? " (reduced for thumbnail / gallery / variant image columns)."
+              ? " (reduced for the variant image column)."
               : ".")
         )
 
@@ -433,25 +434,10 @@ const SpreadsheetSyncUpdatePage = () => {
         const ids = Array.from(updatedProductIds)
         log.push(`Running taxonomy backfill on ${ids.length} updated product(s)…`)
         try {
-          const r = await fetch(adminUrl("/admin/taxonomy-audit/backfill"), {
-            method: "POST",
-            credentials: "include",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ product_ids: ids }),
-          })
-          if (r.ok) {
-            const body = (await r.json()) as {
-              type_filled?: number
-              tag_filled?: number
-              categories_updated?: number
-              failures?: number
-            }
-            log.push(
-              `Taxonomy backfill: ${body.type_filled ?? 0} type(s) filled, ${body.tag_filled ?? 0} demographic tag(s) added, ${body.categories_updated ?? 0} Shop categor(ies) assigned${body.failures ? `, ${body.failures} failed` : ""}.`
-            )
-          } else {
-            log.push(`Taxonomy backfill returned HTTP ${r.status} — run the audit panel to fix manually.`)
-          }
+          const body = await runTaxonomyBackfill(ids)
+          log.push(
+            `Taxonomy backfill: ${body.type_filled} type(s) filled, ${body.tag_filled} demographic tag(s) added, ${body.categories_updated} Shop categor(ies) assigned${body.failures ? `, ${body.failures} failed` : ""}.`
+          )
         } catch (e) {
           log.push(
             `Taxonomy backfill failed: ${e instanceof Error ? e.message : String(e)} — run the audit panel to fix manually.`
@@ -658,9 +644,8 @@ const SpreadsheetSyncUpdatePage = () => {
                   </Text>
                   <Text size="small" className="text-ui-fg-muted mt-1">
                     Your CSV has Variant SKU + Product Image URLs on rows, but{" "}
-                    <strong>Variant garment images — PDP metadata</strong> is unchecked. Only checking{" "}
-                    <em>Product gallery images</em> updates the shared product gallery from the first row per product — it
-                    does <strong>not</strong> write each colour&apos;s URLs onto variants for the storefront. Enable the PDP
+                    <strong>Variant garment images — PDP metadata</strong> is unchecked, so each colour&apos;s URLs are not
+                    written onto its variants for the storefront (this tab never changes the product gallery). Enable the PDP
                     metadata column (and sync again) so each SKU gets <code className="text-xs">metadata.garment_images</code>
                     .
                   </Text>

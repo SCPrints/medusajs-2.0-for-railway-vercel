@@ -91,3 +91,8 @@ export function addBusinessDays(from: Date, n: number): string {
   }
   return day.toISOString().slice(0, 10)
 }
+
+/** The studio's calendar date of an instant, as a UTC-midnight Date: its getUTC* parts are Sydney's. */
+export function studioDay(at: Date): Date {
+  return parseYmd(studioDate(at))
+}
