@@ -40,17 +40,11 @@ export async function resolveOrderPoNumber(
     const { data: orders } = await query.graph({
       entity: "order",
       filters: { id: orderId },
-      fields: ["id", "cart_id", "metadata"],
+      // Orders have no cart_id column: the cart comes through the order-cart link.
+      fields: ["id", "metadata", "cart.metadata"],
     })
     const order = orders?.[0]
-    const fromOrder = poNumberFromMetadata(order?.metadata)
-    if (fromOrder || !order?.cart_id) return fromOrder
-    const { data: carts } = await query.graph({
-      entity: "cart",
-      filters: { id: order.cart_id },
-      fields: ["id", "metadata"],
-    })
-    return poNumberFromMetadata(carts?.[0]?.metadata)
+    return poNumberFromMetadata(order?.metadata) ?? poNumberFromMetadata(order?.cart?.metadata)
   } catch {
     return null
   }
