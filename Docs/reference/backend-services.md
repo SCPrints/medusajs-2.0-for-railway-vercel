@@ -34,7 +34,7 @@ Preview templates locally: `cd backend && pnpm email:dev` (boots [react-email](h
 
 | Template | Triggered by | Recipient | Notes |
 | --- | --- | --- | --- |
-| `order-placed.tsx` | `order.placed` subscriber | Customer + `ORDER_NOTIFICATION_EMAIL` | Staff copy: subject starts `[Staff]` or `[Online]` and an amber / green banner says how the order was made (`lib/order-source.ts`: a cart = online; POS, quote converted in admin, admin fulfilment and admin draft orders = staff; quote accepted by the customer and portal restocks = online). Same on `fulfillment-order-placed.tsx`. |
+| `order-placed.tsx` | `order.placed` subscriber | Customer + `ORDER_NOTIFICATION_EMAIL` | Staff copy: an amber / green banner says how the order was made; `[Staff]` / `[Online]` and `[Open quote …]` lead the inbox preview line but are kept out of the subject (since 12 Dec 2026: replyTo is the customer, so a staff reply would send them) (`lib/order-source.ts`: a cart = online; POS, quote converted in admin, admin fulfilment and admin draft orders = staff; quote accepted by the customer and portal restocks = online). Same on `fulfillment-order-placed.tsx`. |
 | `order-shipped.tsx` | `order.shipment_created` subscriber | Customer | Tracking parcels from fulfillment metadata or native labels |
 | `order-production-stage.tsx` | `production_stage_changed` subscriber (Phase 1) | Customer | Sent only for forward transitions through `awaiting_approval` and `in_production` |
 | `artwork-approval.tsx` | `order-artwork-stage-changed` subscriber | Customer | HMAC-signed link to `/artwork-approval/[orderId]` |

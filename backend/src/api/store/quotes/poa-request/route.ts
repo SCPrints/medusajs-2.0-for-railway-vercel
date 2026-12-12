@@ -189,9 +189,10 @@ export async function POST(req: MedusaRequest, res: MedusaResponse) {
       subject,
       message,
       line_items: { items: newLines },
-      metadata: isPoa
-        ? { poa_request: true, poa_sides: parsed.poa_sides }
-        : { studio_quote_request: true },
+      metadata: {
+        ...(isPoa ? { poa_request: true, poa_sides: parsed.poa_sides } : { studio_quote_request: true }),
+        ...(relay.bot ? { bot_flagged: true } : {}),
+      },
     },
   ])
 
@@ -235,7 +236,6 @@ export async function POST(req: MedusaRequest, res: MedusaResponse) {
             }`,
             replyTo: email,
           },
-          possibleBot: relay.bot,
           submission: {
             id: quote.id,
             firstName: contactName,

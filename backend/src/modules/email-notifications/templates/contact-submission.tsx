@@ -41,11 +41,6 @@ export interface ContactSubmissionEmailProps {
   carts?: OpenCart[] | null
   /** The job the enquiry became (Jobs list → New). */
   jobUrl?: string | null
-  /**
-   * BotID flagged the sender. Shown in the body, never the subject: staff
-   * reply to this email, so a subject tag reaches the customer.
-   */
-  possibleBot?: boolean | null
   preview?: string
 }
 
@@ -101,7 +96,6 @@ export const ContactSubmissionEmail = ({
   submission,
   carts,
   jobUrl,
-  possibleBot,
   preview = "A new contact form submission was received.",
 }: ContactSubmissionEmailProps) => {
   const senderName = [submission.firstName, submission.lastName].filter(Boolean).join(" ").trim()
@@ -111,13 +105,6 @@ export const ContactSubmissionEmail = ({
     <Base preview={preview}>
       <Text style={STYLES.eyebrow}>Contact form &middot; {submission.id}</Text>
       <Text style={STYLES.h1}>New contact submission</Text>
-
-      {possibleBot ? (
-        <Text style={{ ...STYLES.staffNote, fontStyle: "normal" }}>
-          &#9888; Possible bot: the site&rsquo;s bot check flagged this sender. It has also flagged real
-          people on the newest Microsoft Edge, so read it before deciding.
-        </Text>
-      ) : null}
 
       {jobUrl ? (
         <Section style={{ margin: "16px 0 0" }}>

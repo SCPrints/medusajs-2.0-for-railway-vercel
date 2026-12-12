@@ -27,23 +27,23 @@ describe("contact-submission staff email", () => {
     expect(html).toContain("Needed by:</strong> Fri 11 December 2026")
   })
 
-  it("shows the bot warning in the body only when flagged", async () => {
-    expect(await text({ ...base, possibleBot: true })).toContain("Possible bot")
-    expect(await text(base)).not.toContain("Possible bot")
-  })
-
-  // Staff reply to these alerts, so the subject reaches the customer (14-8).
-  it("no staff alert puts a [tag] in its subject", () => {
+  // Staff alerts reply to the customer, and a reply quotes the whole email:
+  // no internal tag in the subject, no bot flag anywhere (14-8, 14-23).
+  it("no staff alert puts a [tag] in its subject or a bot flag in the email", () => {
     const fs = require("fs")
     const path = require("path")
-    for (const route of [
+    for (const file of [
       "api/contact/route.ts",
       "api/store/quotes/route.ts",
       "api/store/quotes/poa-request/route.ts",
       "api/store/cart-quote-requests/route.ts",
+      "subscribers/order-placed.ts",
     ]) {
-      const src: string = fs.readFileSync(path.join(__dirname, "../../../../", route), "utf8")
-      expect(src).not.toMatch(/Possible bot\] |\[Has cart/)
+      const src: string = fs.readFileSync(path.join(__dirname, "../../../../", file), "utf8")
+      expect(src).not.toMatch(/Possible bot\] |\[Has cart|possibleBot/)
+      for (const line of src.split("\n").filter((l) => /^\s*subject:/.test(l))) {
+        expect(line).not.toMatch(/Tag\b|\$\{[a-zA-Z]*Tag|\[/)
+      }
     }
   })
 

@@ -176,8 +176,9 @@ export async function POST(req: MedusaRequest, res: MedusaResponse) {
         template: EmailTemplates.CONTACT_SUBMISSION,
         data: {
           emailOptions: {
-            // No [bot] / [cart] tags here: staff reply to this email, so the
-            // subject reaches the customer. Both show in the body instead.
+            // No [bot] / [cart] tags: staff reply to this email and the reply
+            // quotes it, so subject AND body reach the customer. The bot flag
+            // is on the job (Jobs list badge); the cart is the customer's own.
             subject: subject ? `New contact submission: ${subject}` : "New contact form submission",
             // Replying from Gmail goes to the customer AND the job's own
             // address, so the answer shows on the job too.
@@ -185,7 +186,6 @@ export async function POST(req: MedusaRequest, res: MedusaResponse) {
           },
           jobUrl: job ? adminJobUrl(job.quote_id) : null,
           carts,
-          possibleBot: relay.bot,
           submission: {
             id: submissionId,
             firstName,

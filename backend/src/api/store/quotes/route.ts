@@ -145,6 +145,7 @@ export async function POST(req: MedusaRequest, res: MedusaResponse) {
       metadata: {
         ...(moodBoardUrls.length ? { mood_board_urls: moodBoardUrls } : {}),
         ...(parsed.needed_by ? { needed_by: parsed.needed_by } : {}),
+        ...(relay.bot ? { bot_flagged: true } : {}),
       },
     },
   ])
@@ -181,7 +182,6 @@ export async function POST(req: MedusaRequest, res: MedusaResponse) {
             subject: `New quote request ${publicId}${parsed.subject ? `: ${parsed.subject}` : ""}`,
             replyTo: email,
           },
-          possibleBot: relay.bot,
           submission: {
             id: quote.id,
             firstName: parsed.contact_name ?? null,

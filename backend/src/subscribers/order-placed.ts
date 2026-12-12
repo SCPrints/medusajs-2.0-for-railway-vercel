@@ -204,7 +204,8 @@ export default async function orderPlacedHandler({
           data: {
             emailOptions: {
               replyTo: order.email ?? replyToSupport,
-              subject: `${orderSourceSubjectTag(fulfillmentSource)}New fulfillment order from ${organisationName} — #${displayId}`,
+              // No [Staff]/[Online] tag: replies go to the customer (the banner says it).
+              subject: `New fulfillment order from ${organisationName} — #${displayId}`,
             },
             order,
             shippingAddress,
@@ -396,7 +397,9 @@ export default async function orderPlacedHandler({
         data: {
           emailOptions: {
             replyTo: order.email ?? replyToSupport,
-            subject: `${sourceTag}${quoteTag}New order #${displayId}`,
+            // Tags stay out of the subject: replyTo is the customer, so a staff
+            // reply would send them. The body shows both; the preview line keeps them for the inbox.
+            subject: `New order #${displayId}`,
           },
           order,
           shippingAddress,
