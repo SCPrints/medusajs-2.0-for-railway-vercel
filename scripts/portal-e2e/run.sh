@@ -10,12 +10,18 @@ ENV="$DIR/env.sh"
 cd "$DIR"
 
 if lsof -ti :9000 >/dev/null; then echo "Port 9000 is in use (a local backend?). Stop it, then run again."; exit 1; fi
+# A run left behind (before 12 Dec 2026 cleanup only freed the ports) keeps its
+# file watcher, which restarts onto :9000 and :54329 when this run copies its scripts in.
+if pgrep -f "node pg.mjs" >/dev/null; then echo "Old portal test runs are still running: $(pgrep -f 'node pg.mjs' | tr '\n' ' ')(pg) $(pgrep -f 'npm exec medusa develop' | tr '\n' ' ')(backends). Stop them, then run again."; exit 1; fi
 [ -d node_modules ] || npm ci --silent || exit 1
 
 # Refuse to start if any live key survives the blanking.
 "$ENV" node -e 'const bad=Object.keys(process.env).filter(k=>/STRIPE|RESEND|MINIO|MEILI|POSTHOG|REDIS|SHIPPIT|ASCOLOUR|FASHIONBIZ|AUSSIE|LEGENDLIFE/.test(k)&&process.env[k]);const env=require("fs").readFileSync(process.cwd()+"/.env","utf8");if(bad.length||env){console.error("Live settings still visible:",bad,env?"(.env readable)":"");process.exit(1)}' || exit 1
 
+set -m # each background job gets its own process group, so cleanup stops the whole tree
 cleanup() {
+  for pid in $PG_PID $BACKEND_PID; do kill -- -"$pid" 2>/dev/null; done
+  sleep 2; for pid in $PG_PID $BACKEND_PID; do kill -9 -- -"$pid" 2>/dev/null; done
   lsof -ti :9000 | xargs kill 2>/dev/null
   lsof -ti :54329 | xargs kill 2>/dev/null
   rm -f "$BACKEND"/src/scripts/zz-e2e-*.ts
@@ -23,6 +29,7 @@ cleanup() {
 trap cleanup EXIT
 
 node pg.mjs > pg.log 2>&1 &
+PG_PID=$!
 for _ in $(seq 1 60); do lsof -ti :54329 >/dev/null && break; sleep 1; done
 node -e 'const {Client}=require("pg");const c=new Client("postgres://medusa:medusa@localhost:54329/postgres");c.connect().then(async()=>{await c.query("drop database if exists medusa_test with (force)");await c.query("create database medusa_test");await c.end()}).catch(e=>{console.error(e.message);process.exit(1)})' || exit 1
 
@@ -35,6 +42,7 @@ done
 "$ENV" npx medusa user -e staff@e2e.test -p e2e-staff-pass >> setup.log 2>&1
 
 "$ENV" npx medusa develop > backend.log 2>&1 &
+BACKEND_PID=$!
 for _ in $(seq 1 120); do grep -qE "Server is ready|Error starting" backend.log 2>/dev/null && break; sleep 2; done
 grep -q "Server is ready" backend.log || { echo "Backend did not start, see scripts/portal-e2e/backend.log"; exit 1; }
 

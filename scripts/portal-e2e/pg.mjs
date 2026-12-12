@@ -7,3 +7,4 @@ if (!fs.existsSync(`${dir}/PG_VERSION`)) await pg.initialise()
 await pg.start()
 console.log("started")
 setInterval(() => {}, 1 << 30) // keep the process (and Postgres) alive until run.sh stops it
+for (const sig of ["SIGTERM", "SIGINT"]) process.on(sig, () => pg.stop().finally(() => process.exit(0)))
