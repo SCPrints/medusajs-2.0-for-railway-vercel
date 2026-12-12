@@ -59,7 +59,7 @@ export async function POST(req: MedusaRequest, res: MedusaResponse) {
     if (typeof body.enabled === "boolean") update.enabled = body.enabled
     if (typeof body.position === "number") update.position = body.position
     if (Object.keys(update).length > 0) {
-      const updated = await service.updateCrmOwnerRotations(row.id, update)
+      const updated = await service.updateCrmOwnerRotations({ ...update, id: row.id })
       return res.json({ member: updated, updated: true })
     }
     return res.json({ member: row, updated: false })
@@ -90,10 +90,7 @@ export async function PATCH(req: MedusaRequest, res: MedusaResponse) {
   if ((existing as any[]).length === 0) {
     return res.status(404).json({ error: "not found" })
   }
-  const updated = await service.updateCrmOwnerRotations(
-    (existing as any[])[0].id,
-    body
-  )
+  const updated = await service.updateCrmOwnerRotations({ ...body, id: (existing as any[])[0].id })
   return res.json({ member: updated })
 }
 

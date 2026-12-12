@@ -33,7 +33,7 @@ export async function PATCH(req: MedusaRequest, res: MedusaResponse) {
   }
 
   try {
-    const updated = await service.updateCustomerNotes(noteId, update)
+    const updated = await service.updateCustomerNotes({ ...update, id: noteId })
 
     if (customerId) {
       // Emit a fine-grained audit row for each meaningful field change so

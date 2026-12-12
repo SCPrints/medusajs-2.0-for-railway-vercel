@@ -120,7 +120,8 @@ export async function anonymizeCustomer(
       const designsService = (container as any).resolve("designs") as any
       for (const id of ids) {
         try {
-          await designsService.updateDesigns(id, {
+          await designsService.updateDesigns({
+            id,
             name: REDACT_STRING,
             thumbnail_url: null,
             customizer_metadata: {},

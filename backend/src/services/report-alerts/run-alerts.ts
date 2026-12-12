@@ -110,7 +110,7 @@ export async function runAlerts(
     // even when the alert hasn't fired.
     if (!dryRun) {
       try {
-        await service.updateReportAlerts(a.id, { last_value: value })
+        await service.updateReportAlerts({ id: a.id, last_value: value })
       } catch {
         /* non-fatal */
       }
@@ -158,7 +158,8 @@ export async function runAlerts(
           },
         },
       })
-      await service.updateReportAlerts(a.id, {
+      await service.updateReportAlerts({
+        id: a.id,
         last_fired_at: now.toISOString(),
         last_value: value,
       })

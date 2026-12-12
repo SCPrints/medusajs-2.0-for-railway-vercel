@@ -40,7 +40,7 @@ export async function PATCH(req: MedusaRequest, res: MedusaResponse) {
 
   const service = req.scope.resolve(REPORT_ALERT_MODULE) as any
   try {
-    const updated = await service.updateReportAlerts(id, update)
+    const updated = await service.updateReportAlerts({ ...update, id })
     return res.json({ alert: updated })
   } catch (err: any) {
     return res.status(500).json({

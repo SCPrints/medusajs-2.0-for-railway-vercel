@@ -601,7 +601,8 @@ async function ensureGildanBrands(opts: {
       // Re-parent if needed.
       if (!existing.parent_id && parent && !dryRun) {
         try {
-          await brandService.updateBrands(existing.id, {
+          await brandService.updateBrands({
+            id: existing.id,
             parent_id: parent.id,
           })
           logger.info(

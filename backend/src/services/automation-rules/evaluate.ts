@@ -374,7 +374,8 @@ export async function runRulesForEvent(
     }
     fired += 1
     try {
-      await service.updateAutomationRules(r.id, {
+      await service.updateAutomationRules({
+        id: r.id,
         last_fired_at: new Date().toISOString(),
         fire_count: (r.fire_count ?? 0) + 1,
       })

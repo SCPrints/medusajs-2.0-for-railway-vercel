@@ -54,7 +54,8 @@ export async function POST(req: MedusaRequest, res: MedusaResponse) {
 
   try {
     if (existing) {
-      await service.updateAdminPresences(existing.id, {
+      await service.updateAdminPresences({
+        id: existing.id,
         last_heartbeat_at: now,
         user_email: userEmail,
       })

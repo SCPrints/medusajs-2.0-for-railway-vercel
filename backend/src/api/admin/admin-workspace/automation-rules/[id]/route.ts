@@ -43,7 +43,7 @@ export async function PATCH(req: MedusaRequest, res: MedusaResponse) {
   }
   const service = req.scope.resolve(AUTOMATION_RULE_MODULE) as any
   try {
-    const updated = await service.updateAutomationRules(id, update)
+    const updated = await service.updateAutomationRules({ ...update, id })
     return res.json({ rule: updated })
   } catch (err: any) {
     return res.status(500).json({
