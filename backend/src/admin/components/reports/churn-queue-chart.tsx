@@ -70,11 +70,12 @@ export const ChurnQueueChart = () => {
     setActionRunning(true)
     setActionMessage(null)
     try {
-      const params = new URLSearchParams()
-      params.set(mode === "send" ? "send" : "dry_run", "1")
+      // Sends are POST only (review 2-27); a dry run is a plain GET.
       const res = await fetch(
-        `/admin/reports/churn-queue?${params.toString()}`,
-        { credentials: "include" }
+        mode === "send" ? "/admin/reports/churn-queue" : "/admin/reports/churn-queue?dry_run=1",
+        mode === "send"
+          ? { method: "POST", credentials: "include", headers: { "Content-Type": "application/json" }, body: "{}" }
+          : { credentials: "include" }
       )
       if (!res.ok) throw new Error(`HTTP ${res.status}`)
       const j = await res.json()

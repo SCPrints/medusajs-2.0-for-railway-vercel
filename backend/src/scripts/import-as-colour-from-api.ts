@@ -172,7 +172,8 @@ export default async function importAsColourFromApi({ container, args }: ExecArg
   const costBySku = new Map<string, number>()
   for (const entry of priceList) {
     const price = Number(entry.price)
-    if (!entry.sku || !Number.isFinite(price)) continue
+    // A $0 row would price the garment as freight only (review 2-16).
+    if (!entry.sku || !Number.isFinite(price) || price <= 0) continue
     // As of 2026-05-15 AS Colour's /catalog/pricelist returns exactly one
     // row per SKU (verified via probe-ascolour-pricelist.ts: 10,784 rows,
     // 10,784 unique SKUs). The max-vs-prev check is order-independent
@@ -196,7 +197,12 @@ export default async function importAsColourFromApi({ container, args }: ExecArg
   const enriched: EnrichedStyle[] = []
   for (const product of products) {
     try {
-      const variants = await ascolour.fetchAllProductVariants(product.styleCode)
+      // Only sizes on the price list: unpriced ones were created at $0 (review 2-16).
+      const variants = (await ascolour.fetchAllProductVariants(product.styleCode)).filter((v) => costBySku.has(v.sku))
+      if (!variants.length) {
+        logger.warn(`Skipping style ${product.styleCode}: no size is on the AS Colour price list yet`)
+        continue
+      }
       const images =
         product.images?.length
           ? product.images

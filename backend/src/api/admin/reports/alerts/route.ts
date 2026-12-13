@@ -16,8 +16,8 @@ const VALID_COMPARATORS = new Set(["gt", "gte", "lt", "lte", "eq"])
  *   List configured alerts + a current snapshot of all metric values so
  *   the operator can pick a sensible threshold without leaving the page.
  *
- * GET /admin/reports/alerts?run=1
- *   Force a run-alerts pass right now (bypasses cron schedule but still
+ * POST /admin/reports/alerts?run=1
+ *   Force a run-alerts pass right now (POST only: review 2-27) (bypasses cron schedule but still
  *   respects per-alert cooldowns). Used after editing thresholds or
  *   for ad-hoc checks.
  *
@@ -27,13 +27,12 @@ const VALID_COMPARATORS = new Set(["gt", "gte", "lt", "lte", "eq"])
 export async function GET(req: MedusaRequest, res: MedusaResponse) {
   const query = req.scope.resolve(ContainerRegistrationKeys.QUERY)
   const logger = (req.scope as any).resolve?.("logger") ?? console
-  const runNow = req.query.run === "1" || req.query.run === "true"
+  if (req.query.run === "1" || req.query.run === "true") {
+    // A run emails the alert recipients; never from a GET link (review 2-27).
+    return res.status(405).json({ message: "A run needs a POST to /admin/reports/alerts?run=1." })
+  }
 
   try {
-    if (runNow) {
-      const result = await runAlerts(req.scope as any)
-      return res.json({ mode: "run", ...result })
-    }
     const { data } = await query.graph({
       entity: "report_alert",
       fields: [
@@ -77,6 +76,10 @@ export async function GET(req: MedusaRequest, res: MedusaResponse) {
 
 export async function POST(req: MedusaRequest, res: MedusaResponse) {
   const logger = (req.scope as any).resolve?.("logger") ?? console
+  if (req.query.run === "1" || req.query.run === "true") {
+    const result = await runAlerts(req.scope as any)
+    return res.json({ mode: "run", ...result })
+  }
   const body = (req.body ?? {}) as any
 
   if (typeof body.name !== "string" || body.name.trim().length === 0) {

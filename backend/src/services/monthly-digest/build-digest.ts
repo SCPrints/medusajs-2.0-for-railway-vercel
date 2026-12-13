@@ -5,6 +5,7 @@ import {
   fetchOrdersForReports,
   inRange,
   pctDelta,
+  isStudioSlaStage,
 } from "../../lib/reports/orders"
 import {
   STAGE_SLA_DAYS,
@@ -316,7 +317,7 @@ export async function buildMonthlyDigest(
       }
     }
     const last = sortedHistory[sortedHistory.length - 1]
-    if (last) {
+    if (last && isStudioSlaStage(last.stage)) {
       const stage = last.stage as ProductionStage
       const sla = STAGE_SLA_DAYS[stage]
       const enteredMs = Date.parse(last.changed_at)

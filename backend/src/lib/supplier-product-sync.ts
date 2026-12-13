@@ -209,6 +209,9 @@ export function pricesDiffer(
   return false
 }
 
+/** Variant metadata that is derived from the supplier cost, replaced whenever the prices change. */
+export const PRICE_METADATA_KEYS = ["bulk_pricing", "cost_price_ex_gst_minor", "raw_prices", "cost_adjustment"] as const
+
 /**
  * Merge metadata while replacing the per-supplier key wholesale.
  *
@@ -223,14 +226,15 @@ export function pricesDiffer(
 export function mergeMetadata(
   existing: Record<string, unknown> | null | undefined,
   desired: Record<string, unknown> | null | undefined,
-  supplierMetaKey: string
+  supplierMetaKey: string,
+  alsoOverwrite: readonly string[] = []
 ): { merged: Record<string, unknown>; changed: boolean } {
   const ex = existing ?? {}
   const de = desired ?? {}
   const merged: Record<string, unknown> = { ...ex }
   let changed = false
   for (const [k, v] of Object.entries(de)) {
-    if (k === supplierMetaKey || k === "source" || k === "last_sync") {
+    if (k === supplierMetaKey || k === "source" || k === "last_sync" || alsoOverwrite.includes(k)) {
       // Always overwrite for these keys.
       if (JSON.stringify(ex[k]) !== JSON.stringify(v)) {
         merged[k] = v
@@ -363,14 +367,17 @@ export function diffProduct(opts: {
       patch.title = dv.title
       patchHasContent = true
     }
+    const pricesChanged = !!dv.prices && pricesDiffer(ev.prices ?? [], dv.prices)
     if (dv.metadata) {
-      const m = mergeMetadata(ev.metadata, dv.metadata, supplierMetaKey)
+      // New prices bring their ladder: Studio and SCP lines price from `bulk_pricing`, so
+      // keeping the old one charged the old cost after an update (review 2-18).
+      const m = mergeMetadata(ev.metadata, dv.metadata, supplierMetaKey, pricesChanged ? PRICE_METADATA_KEYS : [])
       if (m.changed) {
         patch.metadata = m.merged
         patchHasContent = true
       }
     }
-    if (dv.prices && pricesDiffer(ev.prices ?? [], dv.prices)) {
+    if (pricesChanged) {
       patch.prices = dv.prices
       patchHasContent = true
       reasons.push(`variant ${dv.sku} prices changed`)

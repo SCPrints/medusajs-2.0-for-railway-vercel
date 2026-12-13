@@ -16,6 +16,7 @@ import {
   matchesRegion,
   parseDateRange,
   parseRegionFilter,
+  isStudioSlaStage,
 } from "../../../../lib/reports/orders"
 
 /**
@@ -86,6 +87,7 @@ export async function GET(req: MedusaRequest, res: MedusaResponse) {
     // bucketed by the *exit* timestamp (i.e. when the dwell ended).
     for (const dwell of computeStageDwellDays(order)) {
       if (!inRange(dwell.exited_at, from, to)) continue
+      if (!isStudioSlaStage(dwell.stage)) continue
       const sla = STAGE_SLA_DAYS[dwell.stage]
       if (sla == null) continue
 
@@ -114,6 +116,7 @@ export async function GET(req: MedusaRequest, res: MedusaResponse) {
     const delivered = (order.metadata as any)?.production_stage === "delivered"
     for (const { track, stage, changed_at } of currentTrackStages(order)) {
       if (delivered && track !== "production") continue
+      if (!isStudioSlaStage(stage)) continue
       const sla = STAGE_SLA_DAYS[stage]
       if (sla == null) continue
       const days = Math.max(0, (nowMs - Date.parse(changed_at)) / 86_400_000)

@@ -49,6 +49,9 @@ import fs from "node:fs"
 import path from "node:path"
 import { ExecArgs } from "@medusajs/framework/types"
 import { ContainerRegistrationKeys, Modules } from "@medusajs/framework/utils"
+import { writeProductImages } from "../lib/safe-product-images"
+import { revalidateStorefrontTags } from "../lib/storefront-revalidate"
+import { checkImageUrl } from "../services/image-audit/check"
 import {
   parseRamoProductApi,
   matchColoursToVariants,
@@ -309,44 +312,23 @@ export default async function backfillRamoImagesFromApi({ container, args }: Exe
       unmatchedReport.push(`${p.handle}: ${unmatched.join(", ")}`)
     }
 
-    // merge product images: RAMO gallery first (authoritative order), then any
-    // existing extras not already present (dedup by filename basename).
+    // Image rules (CLAUDE.md, review 2-30): keep every image we have, add only RAMO
+    // images whose file we don't hold yet, and let writeProductImages HEAD-check each
+    // addition. The old merge put RAMO's links first and dropped our working copy of
+    // the same file (e.g. on R2) for an unchecked RAMO link.
     const existingUrls = (p.images ?? []).map((i) => i.url).filter(Boolean)
-    const seen = new Set<string>()
-    const mergedImages: string[] = []
-    for (const url of [...parsed.gallery, ...existingUrls]) {
+    const seen = new Set(existingUrls.map(imageFilenameKey).filter(Boolean))
+    const desiredImages = [...existingUrls]
+    for (const url of parsed.gallery) {
       const key = imageFilenameKey(url)
       if (!key || seen.has(key)) continue
       seen.add(key)
-      mergedImages.push(url)
+      desiredImages.push(url)
     }
-    const addedCount = Math.max(0, mergedImages.length - existingUrls.length)
-
-    const productMeta = {
-      ...(p.metadata ?? {}),
-      ramo_web_name: webName,
-      ramo_model_image_urls: parsed.modelImageUrls,
-      ramo_image_sync_at: new Date().toISOString(),
-    }
-
-    // per-variant garment_images for matched colours
-    const variantWrites: Array<{ id: string; metadata: Record<string, unknown> }> = []
-    for (const v of p.variants) {
-      const colour = colourOfVariant(v)
-      if (!colour) continue
-      const imgs = matched[colour]
-      if (!imgs) continue
-      variantWrites.push({
-        id: v.id,
-        metadata: {
-          ...((v.metadata ?? {}) as Record<string, unknown>),
-          garment_images: { front: imgs.front, all: imgs.all },
-        },
-      })
-    }
+    const addedCount = desiredImages.length - existingUrls.length
 
     logger.info(
-      `  ${p.handle} (${style} ← ${webName}): ${Object.keys(matched).length}/${ourColours.length} colours matched, +${addedCount} images, ${variantWrites.length} variants`
+      `  ${p.handle} (${style} ← ${webName}): ${Object.keys(matched).length}/${ourColours.length} colours matched, +${addedCount} images to check`
     )
 
     if (!apply) {
@@ -354,26 +336,48 @@ export default async function backfillRamoImagesFromApi({ container, args }: Exe
     }
 
     try {
+      const res = await writeProductImages(container, p.id, desiredImages, { currentUrls: existingUrls, logger })
+      // Only RAMO's own keys: Medusa merges top-level metadata, so other keys stay as they are.
       await productModule.updateProducts(p.id, {
-        images: mergedImages.map((url) => ({ url })),
-        thumbnail: p.thumbnail || mergedImages[0] || undefined,
-        metadata: productMeta,
+        metadata: {
+          ramo_web_name: webName,
+          ramo_model_image_urls: parsed.modelImageUrls,
+          ramo_image_sync_at: new Date().toISOString(),
+        },
       })
       productsUpdated++
-      imagesAddedTotal += addedCount
+      imagesAddedTotal += res.added.length
     } catch (e: any) {
       logger.warn(`    product update failed for ${p.handle}: ${e?.message ?? e}`)
       continue
     }
-    for (const w of variantWrites) {
+
+    // Each colour's main photo: only links that answer 200 (rules 2-3).
+    for (const v of p.variants) {
+      const colour = colourOfVariant(v)
+      const imgs = colour ? matched[colour] : undefined
+      if (!imgs) continue
+      const live = new Set<string>()
+      for (const url of new Set([imgs.front, ...imgs.all].filter(Boolean) as string[])) {
+        if ((await checkImageUrl(url, FETCH_TIMEOUT_MS)).ok) live.add(url)
+      }
+      if (!imgs.front || !live.has(imgs.front)) {
+        logger.warn(`    ${p.handle} ${colour}: RAMO front photo not reachable — colour photo left as it is`)
+        continue
+      }
       try {
-        await productModule.updateProductVariants(w.id, { metadata: w.metadata })
+        await productModule.updateProductVariants(v.id, {
+          metadata: { garment_images: { front: imgs.front, all: imgs.all.filter((u) => live.has(u)) } },
+        })
         variantsUpdated++
       } catch (e: any) {
-        logger.warn(`    variant update failed (${w.id}): ${e?.message ?? e}`)
+        logger.warn(`    variant update failed (${v.id}): ${e?.message ?? e}`)
       }
     }
   }
+
+  // A direct product write doesn't refresh the shop's cache (image rule 6).
+  if (apply && productsUpdated > 0) await revalidateStorefrontTags(["products"], logger)
 
   logger.info("=== Summary ===")
   logger.info(`Our products:        ${products.length}`)

@@ -3,8 +3,10 @@ import { ContainerRegistrationKeys, Modules } from "@medusajs/framework/utils"
 import { writeInventoryLevels } from "../lib/inventory-level-writes"
 import { withJobContext, getContextLogger } from "../lib/job-context-wrapper"
 import { withSupplierLock } from "../lib/supplier-sync-lock"
+import { loadOurSkusByStyle, withDroppedSkusZeroed } from "../lib/supplier-dropped-skus"
 import {
   LEGENDLIFE_LOCATION_NAME,
+  LEGENDLIFE_SOURCE,
   fetchLegendLifePricingAndStock,
   legendLifeToken,
   mapLimit,
@@ -49,12 +51,15 @@ async function syncLegendLifeInventory(container: MedusaContainer) {
     return
   }
 
-  const stockBySku = new Map<string, number>()
+  let stockBySku = new Map<string, number>()
+  const answeredStyles = new Set<string>()
   let failed = 0
   await mapLimit(styleCodes, 4, async (code) => {
     try {
       const ps = await fetchLegendLifePricingAndStock(code, token)
-      for (const [sku, qty] of stockBySkuFrom(ps)) stockBySku.set(sku, qty)
+      const styleStock = stockBySkuFrom(ps)
+      for (const [sku, qty] of styleStock) stockBySku.set(sku, qty)
+      if (styleStock.size) answeredStyles.add(code.toUpperCase())
     } catch (err: any) {
       failed++
       logger.warn(`Legend Life stock fetch failed for ${code}: ${err?.message ?? err}`)
@@ -65,6 +70,18 @@ async function syncLegendLifeInventory(container: MedusaContainer) {
   if (failed > styleCodes.length / 2) {
     logger.error(`Legend Life inventory sync ABORTED — ${failed}/${styleCodes.length} styles failed.`)
     return
+  }
+
+  // Sizes Legend Life stopped listing on a style it still answers for go to 0 (review 2-23).
+  const ours = await loadOurSkusByStyle(pg, LEGENDLIFE_SOURCE).catch((err: any) => {
+    // Stock still syncs; only the zeroing of dropped sizes waits for the next run.
+    logger.warn(`Could not read our sizes to zero dropped ones: ${err?.message ?? err}`)
+    return new Map<string, string[]>()
+  })
+  const dropped = withDroppedSkusZeroed(stockBySku, ours, answeredStyles)
+  stockBySku = dropped.stockBySku
+  if (dropped.zeroed.length) {
+    logger.info(`Legend Life: ${dropped.zeroed.length} size(s) no longer listed → 0 stock (${dropped.zeroed.slice(0, 5).join(", ")}${dropped.zeroed.length > 5 ? ", …" : ""})`)
   }
 
   const result = await writeInventoryLevels(container, { stockBySku, locationId: location.id, logger })

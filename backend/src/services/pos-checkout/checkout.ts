@@ -97,6 +97,32 @@ export const buildStudioAddress = () => ({
 })
 
 /**
+ * The address a POS sale is stamped with: the studio's address for the tax
+ * engine, without the studio's own name, company and phone. Those went out
+ * as the customer ("Hi Sean Mudie", "Bill to: Sean Mudie, SC Prints") on every
+ * POS order email and invoice (review 2-19, same as quote convert's #114).
+ * The customer's own name goes on it when the sale has a customer.
+ */
+export async function posAddress(
+  container: MedusaContainer,
+  customerId: string | null | undefined
+): Promise<Record<string, unknown>> {
+  const { first_name: _f, last_name: _l, company: _c, phone: _p, ...geo } = buildStudioAddress()
+  if (!customerId) return geo
+  try {
+    const c: any = await (container.resolve(Modules.CUSTOMER) as any).retrieveCustomer(customerId)
+    return {
+      ...geo,
+      ...(c?.first_name ? { first_name: c.first_name } : {}),
+      ...(c?.last_name ? { last_name: c.last_name } : {}),
+      ...(c?.company_name ? { company: c.company_name } : {}),
+    }
+  } catch {
+    return geo
+  }
+}
+
+/**
  * Customer + email for a draft order. A customer with no email goes on the
  * walk-in inbox — but Medusa's find-or-create-customer step, handed a
  * customer AND an email that isn't theirs, swaps in a guest customer for that
@@ -253,14 +279,15 @@ export const checkoutPOSSession = async (
 
   // 1. Build draft order input.
   const who = draftCustomer(input.customer_id, input.email)
+  const address = await posAddress(container, input.customer_id)
   const draftInput: any = {
     region_id: input.region_id,
     sales_channel_id: input.sales_channel_id ?? undefined,
     currency_code: input.currency_code ?? undefined,
     customer_id: who.customer_id,
     email: who.email,
-    shipping_address: buildStudioAddress(),
-    billing_address: buildStudioAddress(),
+    shipping_address: address,
+    billing_address: address,
     promo_codes:
       input.promo_codes && input.promo_codes.length > 0
         ? input.promo_codes

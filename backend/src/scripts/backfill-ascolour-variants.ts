@@ -51,6 +51,7 @@ import {
 
 const PRICE_CURRENCY_CODE = "aud"
 const AS_COLOUR_LOCATION_NAME = "AS Colour Warehouse"
+const PRODUCT_PAGE = 50
 
 type ExistingProduct = {
   id: string
@@ -58,6 +59,23 @@ type ExistingProduct = {
   metadata: { ascolour?: { styleCode?: string } } | null
   options: Array<{ id: string; title: string; values: Array<{ value: string }> }>
   variants: Array<{ id: string; sku: string | null }>
+}
+
+/**
+ * Sizes AS Colour lists that we don't have yet, split by whether they're on the price list.
+ * Only priced ones are added: an unpriced one was added at $0 with stock and could be bought
+ * free (review 2-16). It lands on a later run, once AS Colour prices it.
+ */
+export function newSizesToAdd<V extends { sku?: string | null }>(
+  apiVariants: V[],
+  dbSkus: ReadonlySet<string>,
+  costBySku: ReadonlyMap<string, number>
+): { add: V[]; unpriced: V[] } {
+  const fresh = apiVariants.filter((v) => v.sku && !dbSkus.has(v.sku))
+  return {
+    add: fresh.filter((v) => (costBySku.get(v.sku!) ?? 0) > 0),
+    unpriced: fresh.filter((v) => !((costBySku.get(v.sku!) ?? 0) > 0)),
+  }
 }
 
 export default async function backfillAsColourVariants({ container }: ExecArgs) {
@@ -99,22 +117,28 @@ export default async function backfillAsColourVariants({ container }: ExecArgs) 
   // 2. List existing AS Colour products in our DB. Filter by handle prefix —
   // the importer's `handleForStyle` always yields "as-colour-..." so this is
   // a reliable scope.
-  const { data: dbProducts } = await query.graph({
-    entity: "product",
-    fields: [
-      "id",
-      "handle",
-      "metadata",
-      "options.id",
-      "options.title",
-      "options.values.value",
-      "variants.id",
-      "variants.sku",
-    ],
-    filters: { handle: { $like: "as-colour-%" } },
-  })
-
-  const existingProducts = (dbProducts ?? []) as ExistingProduct[]
+  // A page at a time: one query for every AS Colour product with all its sizes held the
+  // shop's server process (same pattern as the Nov 2026 freezes; review 2-25).
+  const existingProducts: ExistingProduct[] = []
+  for (let skip = 0; ; skip += PRODUCT_PAGE) {
+    const { data: page } = await query.graph({
+      entity: "product",
+      fields: [
+        "id",
+        "handle",
+        "metadata",
+        "options.id",
+        "options.title",
+        "options.values.value",
+        "variants.id",
+        "variants.sku",
+      ],
+      filters: { handle: { $like: "as-colour-%" } },
+      pagination: { skip, take: PRODUCT_PAGE, order: { id: "ASC" } },
+    })
+    existingProducts.push(...((page ?? []) as ExistingProduct[]))
+    if ((page ?? []).length < PRODUCT_PAGE) break
+  }
   logger.info(`Found ${existingProducts.length} AS Colour products in DB.`)
 
   // 3. Fetch the live AS Colour catalogue + pricelist
@@ -124,7 +148,8 @@ export default async function backfillAsColourVariants({ container }: ExecArgs) 
   const costBySku = new Map<string, number>()
   for (const entry of priceList) {
     const price = Number(entry.price)
-    if (!entry.sku || !Number.isFinite(price)) continue
+    // A $0 row would price the garment as freight only ($0.15 each at 100+).
+    if (!entry.sku || !Number.isFinite(price) || price <= 0) continue
     const prev = costBySku.get(entry.sku)
     if (prev === undefined || price > prev) {
       costBySku.set(entry.sku, price)
@@ -202,9 +227,10 @@ export default async function backfillAsColourVariants({ container }: ExecArgs) 
         .map((v) => v.sku)
         .filter((sku): sku is string => typeof sku === "string" && sku.length > 0)
     )
-    const missingVariants = apiVariants.filter(
-      (v) => v.sku && !dbSkus.has(v.sku)
-    )
+    const { add: missingVariants, unpriced } = newSizesToAdd(apiVariants, dbSkus, costBySku)
+    if (unpriced.length) {
+      logger.info(`[${dbProduct.handle}] ${unpriced.length} new size(s) not on AS Colour's price list yet — left out`)
+    }
 
     // Sizes AS Colour no longer lists: settled against its stock feed at the end of the run.
     // Most of a style missing means a bad response, not a dropped colour.
@@ -344,12 +370,9 @@ export default async function backfillAsColourVariants({ container }: ExecArgs) 
       if (colourOption && v.colour) variantOptions[colourOption.title] = v.colour
       if (sizeOption && v.sizeCode) variantOptions[sizeOption.title] = v.sizeCode
 
-      const cost = costBySku.get(v.sku)
-      const ladder = cost !== undefined ? buildPriceLadder(cost) : null
-      const tierMinor = ladder ? ladderToTierMinor(ladder) : null
-      const prices = tierMinor
-        ? tierMinorToPriceSetRows(tierMinor, PRICE_CURRENCY_CODE)
-        : [{ amount: 0, currency_code: PRICE_CURRENCY_CODE }]
+      const cost = costBySku.get(v.sku)!
+      const tierMinor = ladderToTierMinor(buildPriceLadder(cost))
+      const prices = tierMinorToPriceSetRows(tierMinor, PRICE_CURRENCY_CODE)
 
       const titleParts = [v.colour, v.sizeCode].filter(Boolean)
       const variantTitle = titleParts.join(" / ") || v.name || v.sku
@@ -370,17 +393,8 @@ export default async function backfillAsColourVariants({ container }: ExecArgs) 
             colour: v.colour,
             sizeCode: v.sizeCode,
           },
-          ...(tierMinor
-            ? {
-                bulk_pricing: tierMinorToBulkPricingMetadata(
-                  tierMinor,
-                  "ascolour-api-backfill"
-                ),
-              }
-            : {}),
-          ...(cost !== undefined
-            ? { cost_price_ex_gst_minor: Math.round(cost * 100) }
-            : {}),
+          bulk_pricing: tierMinorToBulkPricingMetadata(tierMinor, "ascolour-api-backfill"),
+          cost_price_ex_gst_minor: Math.round(cost * 100),
           backfilled_at: new Date().toISOString(),
         },
       })
@@ -505,13 +519,19 @@ export default async function backfillAsColourVariants({ container }: ExecArgs) 
       }
       // shortcut: an empty feed means the call failed quietly; settle nothing rather than zero everything.
       if (!feed.size) throw new Error("AS Colour stock feed came back empty")
-      const write = (stockBySku: Map<string, number>) =>
-        dryRun ? Promise.resolve(null) : writeInventoryLevels(container as any, { stockBySku, locationId: asColourLocationId, logger })
+      const write = (stockBySku: Map<string, number>, allowZeroing = false) =>
+        dryRun
+          ? Promise.resolve(null)
+          : writeInventoryLevels(container as any, { stockBySku, locationId: asColourLocationId, logger, allowZeroing })
       for (const [handle, skus] of goneByProduct) {
         const dropped = skus.filter((sku) => !feed.has(sku))
         if (!dropped.length) continue
-        logger.info(`[${handle}] ${dropped.length} size(s) gone from AS Colour's list and stock feed → 0 stock${dryRun ? " (DRY RUN)" : ""}`)
-        await write(new Map(dropped.map((sku) => [sku, 0])))
+        // Zeroing on purpose: the drift guard refused 20+ dropped sizes as "a bad feed" and
+        // they stayed buyable (review 2-22). goneByProduct already skips a style mostly missing.
+        const res = await write(new Map(dropped.map((sku) => [sku, 0])), true)
+        logger.info(
+          `[${handle}] ${dropped.length} size(s) gone from AS Colour's list and stock feed → ${res?.aborted ? `NOT zeroed: ${res.reason}` : "0 stock"}${dryRun ? " (DRY RUN)" : ""}`
+        )
       }
       if (createdSkus.length) {
         await write(new Map(createdSkus.filter((sku) => feed.has(sku)).map((sku) => [sku, feed.get(sku)!])))

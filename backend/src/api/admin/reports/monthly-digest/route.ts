@@ -12,14 +12,26 @@ import {
  * Default: returns the digest payload as JSON so the admin UI can render
  * a preview ("here's what next month's email will look like").
  *
- * With `?send=1`: also triggers an out-of-cycle send to the configured
- * recipients. Useful for the first month after deploy and for ad-hoc
- * board-meeting prep.
+ * POST: builds it and sends an out-of-cycle copy to the configured
+ * recipients (POST only: review 2-27). Useful for ad-hoc board-meeting prep.
  */
 export async function GET(req: MedusaRequest, res: MedusaResponse) {
-  const logger = (req.scope as any).resolve?.("logger") ?? console
   const sendNow = req.query.send === "1" || req.query.send === "true"
+  // A send never runs from a GET: the admin sign-in cookie goes with a link opened from
+  // another site, so a crafted link could email customers (review 2-27). POST sends.
+  if (sendNow) {
+    return res.status(405).json({ message: "Sending needs a POST to this address." })
+  }
 
+  return digestReply(req, res, false)
+}
+
+export async function POST(req: MedusaRequest, res: MedusaResponse) {
+  return digestReply(req, res, true)
+}
+
+async function digestReply(req: MedusaRequest, res: MedusaResponse, sendNow: boolean) {
+  const logger = (req.scope as any).resolve?.("logger") ?? console
   try {
     const digest = await buildMonthlyDigest(req.scope as any)
     const recipients = resolveDigestRecipients()

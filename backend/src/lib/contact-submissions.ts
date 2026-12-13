@@ -12,6 +12,9 @@ import { DATABASE_URL } from "./constants"
  */
 
 const pool = new Pool({ connectionString: DATABASE_URL })
+// An idle connection the database drops emits "error" on the pool; unhandled, it crashes the
+// process (review 2-21).
+pool.on("error", (err) => console.error(`[contact-submissions] idle database connection error: ${err.message}`))
 
 let ensurePromise: Promise<void> | null = null
 
@@ -73,7 +76,12 @@ export async function ensureContactSubmissionsTable() {
       // Back-fill columns on databases whose table predates them.
       await pool.query(`ALTER TABLE contact_submissions ADD COLUMN IF NOT EXISTS attachments JSONB`)
       await pool.query(`ALTER TABLE contact_submissions ADD COLUMN IF NOT EXISTS phone TEXT`)
-    })()
+    })().catch((err) => {
+      // Forget a failed check so the next call tries again: one timeout used to fail every
+      // later call until a restart (review 2-21).
+      ensurePromise = null
+      throw err
+    })
   }
 
   await ensurePromise

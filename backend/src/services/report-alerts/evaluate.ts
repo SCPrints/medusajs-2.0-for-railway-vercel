@@ -11,6 +11,7 @@ import {
   isOpenUnshipped,
   shippedAt,
   stageTransitions,
+  isStudioSlaStage,
 } from "../../lib/reports/orders"
 
 /**
@@ -88,6 +89,7 @@ export async function evaluateMetrics(
     }
     for (const dwell of computeStageDwellDays(o)) {
       if (!inRange(dwell.exited_at, window7Start, now)) continue
+      if (!isStudioSlaStage(dwell.stage)) continue
       const sla = STAGE_SLA_DAYS[dwell.stage]
       if (sla == null) continue
       slaTransitions += 1
@@ -99,6 +101,7 @@ export async function evaluateMetrics(
     const delivered = (o.metadata as any)?.production_stage === "delivered"
     for (const { track, stage, changed_at } of currentTrackStages(o)) {
       if (delivered && track !== "production") continue
+      if (!isStudioSlaStage(stage)) continue
       const sla = STAGE_SLA_DAYS[stage]
       if (sla == null) continue
       const daysAt = Math.max(0, (nowMs - Date.parse(changed_at)) / 86_400_000)

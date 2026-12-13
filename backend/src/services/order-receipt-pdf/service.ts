@@ -84,6 +84,8 @@ export type ReceiptOrder = {
   subtotal?: number | string | null
   shipping_total?: number | string | null
   tax_total?: number | string | null
+  /** Promo-code saving (GST-inclusive): lines + shipping − total. 0 when none. */
+  discount_total?: number | null
   total?: number | string | null
   /** True when `tax_total` is GST embedded in the total (1/11) rather than
    *  added on top — i.e. the order was placed before GST was itemised. */
@@ -165,6 +167,7 @@ export function computeReceiptTotals(
 
   let taxTotal: number
   let gstIncluded: boolean
+  let discountTotal = 0
   if (taxExempt) {
     taxTotal = 0
     gstIncluded = false
@@ -178,6 +181,10 @@ export function computeReceiptTotals(
     // contains 1/11 GST — surface it as embedded rather than showing $0.
     taxTotal = round2(grandTotal / 11)
     gstIncluded = true
+    // Lines are listed at full price; a promo code's saving is only in the total.
+    // Show it, so the lines add up on a tax invoice (review 2-26).
+    const gap = round2(itemSubtotal + shippingSubtotal - grandTotal)
+    if (gap > 0.005) discountTotal = gap
   }
 
   // Payment state. paid_total comes from real Payment rows (Stripe checkout,
@@ -200,6 +207,7 @@ export function computeReceiptTotals(
     item_subtotal: itemSubtotal,
     shipping_subtotal: shippingSubtotal,
     tax_total: taxTotal,
+    discount_total: discountTotal,
     total: grandTotal,
     gst_included: gstIncluded,
     paid_total: paid,
@@ -753,6 +761,10 @@ function buildPdf(params: {
     const shippingSubtotal = toNumber(order.shipping_subtotal ?? order.shipping_total)
     if (shippingSubtotal > 0) {
       writeTotalRow(`Shipping${exLabel}`, formatMoney(shippingSubtotal, currency))
+    }
+    const discount = toNumber(order.discount_total)
+    if (discount > 0) {
+      writeTotalRow("Discount", `-${formatMoney(discount, currency)}`)
     }
 
     if (taxExempt) {

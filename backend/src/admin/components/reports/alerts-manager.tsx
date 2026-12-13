@@ -164,7 +164,10 @@ export const AlertsManager = () => {
     setActionMessage(null)
     try {
       const res = await fetch(`/admin/reports/alerts?run=1`, {
+        method: "POST",
         credentials: "include",
+        headers: { "Content-Type": "application/json" },
+        body: "{}",
       })
       if (!res.ok) throw new Error(`HTTP ${res.status}`)
       const j = await res.json()

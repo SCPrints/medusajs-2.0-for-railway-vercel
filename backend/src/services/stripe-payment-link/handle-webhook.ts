@@ -6,6 +6,7 @@ import {
 import { markPaymentCollectionAsPaid } from "@medusajs/medusa/core-flows"
 import Stripe from "stripe"
 
+import { mergeOrderMetadata } from "../../lib/order-metadata"
 import { getPostHog } from "../../lib/posthog"
 import { STRIPE_PAYMENT_LINK_MODULE } from "../../modules/stripe-payment-link"
 import type StripePaymentLinkModuleService from "../../modules/stripe-payment-link/service"
@@ -178,6 +179,19 @@ export const handleCheckoutSessionCompleted = async (
     logger.error(
       `[stripe-payment-link] payment applied (collection=${paymentCollectionId}) but failed to append order.metadata.stripe_payment_links on ${orderId}: ${(err as Error).message}`
     )
+  }
+
+  // A paid deposit link IS the deposit. Only staff set this flag before, so the job kept
+  // offering a second deposit link and the production gate said "Deposit hasn't been paid"
+  // (review 2-20). Merged in the database, so a concurrent stage save keeps its keys.
+  if (row.scenario === "deposit") {
+    try {
+      await mergeOrderMetadata(container, orderId, { deposit_paid: true, deposit_paid_at: paidAtIso })
+    } catch (err) {
+      logger.error(
+        `[stripe-payment-link] deposit paid on ${orderId} but failed to mark it: ${(err as Error).message}`
+      )
+    }
   }
 
   logger.info(

@@ -23,6 +23,9 @@ import { EmailTemplates } from "../../modules/email-notifications/templates"
 const newsletterPool = new Pool({
   connectionString: DATABASE_URL,
 })
+// An idle connection the database drops emits "error" on the pool; unhandled, it crashes the
+// process (review 2-21).
+newsletterPool.on("error", (err) => console.error(`[newsletter] idle database connection error: ${err.message}`))
 
 let ensureNewsletterTablePromise: Promise<void> | null = null
 
@@ -64,7 +67,12 @@ async function ensureNewsletterTable() {
           ADD COLUMN IF NOT EXISTS customer_id TEXT,
           ADD COLUMN IF NOT EXISTS migrated_at TIMESTAMPTZ
       `)
-    })()
+    })().catch((err) => {
+      // Forget a failed check so the next call tries again: one timeout used to fail every
+      // later call until a restart (review 2-21).
+      ensureNewsletterTablePromise = null
+      throw err
+    })
   }
 
   await ensureNewsletterTablePromise

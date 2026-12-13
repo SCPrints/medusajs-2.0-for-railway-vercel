@@ -90,9 +90,11 @@ const buildScope = (initialRow: Row | null, orderMetadata: Record<string, unknow
   }
 
   const logger = { info: jest.fn(), warn: jest.fn(), error: jest.fn() }
+  const pgRaw = jest.fn(async () => ({ rows: [] }))
 
   const container = {
     resolve: jest.fn((key: string | symbol) => {
+      if (key === "__pg_connection__") return { raw: pgRaw }
       if (key === STRIPE_PAYMENT_LINK_MODULE) return service
       if (key === Modules.PAYMENT) return paymentModule
       if (key === Modules.ORDER) return orderModule
@@ -106,6 +108,7 @@ const buildScope = (initialRow: Row | null, orderMetadata: Record<string, unknow
 
   return {
     container,
+    pgRaw,
     service,
     paymentModule,
     orderModule,
@@ -176,6 +179,30 @@ describe("handleCheckoutSessionCompleted", () => {
       payment_intent_id: "pi_test_1",
     })
     expect(orderModule.updateOrders).toHaveBeenCalled()
+  })
+
+  it("a paid deposit link marks the deposit paid; a balance link doesn't (review 2-20)", async () => {
+    const row = (scenario: string): Row => ({
+      id: "spl_1",
+      stripe_link_id: "plink_test_1",
+      order_id: "order_1",
+      quote_id: null,
+      amount: 10,
+      currency_code: "aud",
+      scenario,
+      status: "open",
+      metadata: null,
+    })
+    const dep = buildScope(row("deposit"))
+    await handleCheckoutSessionCompleted(dep.container as any, buildEvent() as any)
+    expect(dep.pgRaw).toHaveBeenCalledTimes(1)
+    const [, bindings] = dep.pgRaw.mock.calls[0] as unknown as [string, unknown[]]
+    expect(JSON.parse(String(bindings[0]))).toMatchObject({ deposit_paid: true })
+    expect(bindings).toContain("order_1")
+
+    const bal = buildScope(row("balance"))
+    await handleCheckoutSessionCompleted(bal.container as any, buildEvent() as any)
+    expect(bal.pgRaw).not.toHaveBeenCalled()
   })
 
   it("is idempotent when the row is already paid", async () => {

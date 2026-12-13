@@ -147,6 +147,53 @@ describe("supplier-product-sync — diffProduct", () => {
     expect(diffHasChanges(d)).toBe(false)
   })
 
+  it("a price change replaces the ladder too, so Studio charges the new price (review 2-18)", () => {
+    const existing: ExistingProductRow = {
+      ...baseExisting,
+      variants: [
+        {
+          ...baseExisting.variants![0],
+          metadata: {
+            gildan: { color: "Black" },
+            bulk_pricing: { tiers: [{ min_quantity: 1, amount: 10 }] },
+            cost_price_ex_gst_minor: 800,
+            staff_note: "keep me",
+          },
+        },
+      ],
+    }
+    const newLadder = { tiers: [{ min_quantity: 1, amount: 12.5 }] }
+    const variant = (amount: number) => ({
+      sku: "64000-BLK-M",
+      title: "Black / M",
+      metadata: { gildan: { color: "Black" }, bulk_pricing: newLadder, cost_price_ex_gst_minor: 1000, staff_note: "x" },
+      prices: [{ amount, currency_code: "aud", min_quantity: 1, max_quantity: 9 }],
+    })
+    const d = diffProduct({
+      desired: { handle: "gildan-64000", images: baseExisting.images!.map((i) => ({ url: i.url })), variants: [variant(12.5)] },
+      existing,
+      supplierMetaKey: "gildan",
+    })
+    const meta = d.variantUpdates[0].metadata as Record<string, unknown>
+    expect(meta.bulk_pricing).toEqual(newLadder)
+    expect(meta.cost_price_ex_gst_minor).toBe(1000)
+    expect(meta.staff_note).toBe("keep me")
+
+    // Same prices: the stored ladder is left alone.
+    const same = diffProduct({
+      desired: {
+        handle: "gildan-64000",
+        images: baseExisting.images!.map((i) => ({ url: i.url })),
+        variants: [{ ...variant(10), prices: baseExisting.variants![0].prices }],
+      },
+      existing,
+      supplierMetaKey: "gildan",
+    })
+    expect((same.variantUpdates[0]?.metadata as any)?.bulk_pricing ?? existing.variants![0].metadata!.bulk_pricing).toEqual({
+      tiers: [{ min_quantity: 1, amount: 10 }],
+    })
+  })
+
   it("detects title + description changes", () => {
     const desired: DesiredProduct = {
       handle: "gildan-64000",

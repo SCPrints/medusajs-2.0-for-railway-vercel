@@ -158,7 +158,13 @@ type Logger = { info: (m: string) => void; warn: (m: string) => void }
  */
 export async function writeInventoryLevels(
   container: MedusaContainer,
-  opts: { stockBySku: ReadonlyMap<string, number>; locationId: string; logger?: Logger }
+  opts: {
+    stockBySku: ReadonlyMap<string, number>
+    locationId: string
+    logger?: Logger
+    /** Deliberate zeroing (sizes a supplier dropped): skip the drift guard. The caller owns the sanity check. */
+    allowZeroing?: boolean
+  }
 ): Promise<InventoryWriteResult> {
   const { stockBySku, locationId, logger } = opts
   if (stockBySku.size === 0) return { created: 0, updated: 0, unchanged: 0 }
@@ -185,7 +191,7 @@ export async function writeInventoryLevels(
     locationId,
   })
 
-  if (process.env.SUPPLIER_INVENTORY_GUARD !== "off") {
+  if (process.env.SUPPLIER_INVENTORY_GUARD !== "off" && !opts.allowZeroing) {
     const verdict = shouldAbortInventoryWrite(plan)
     if (verdict.abort) {
       logger?.warn(

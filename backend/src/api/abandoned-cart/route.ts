@@ -10,6 +10,9 @@ import { getStorefrontOriginAllowlist } from "../../lib/storefront-origins"
 const abandonedCartPool = new Pool({
   connectionString: DATABASE_URL,
 })
+// An idle connection the database drops emits "error" on the pool; unhandled, it crashes the
+// process (review 2-21).
+abandonedCartPool.on("error", (err) => console.error(`[abandoned-cart] idle database connection error: ${err.message}`))
 
 let ensureAbandonedCartTablePromise: Promise<void> | null = null
 
@@ -61,7 +64,12 @@ async function ensureAbandonedCartTable() {
           ADD COLUMN IF NOT EXISTS reminder_sent_at TIMESTAMPTZ,
           ADD COLUMN IF NOT EXISTS converted_at TIMESTAMPTZ
       `)
-    })()
+    })().catch((err) => {
+      // Forget a failed check so the next call tries again: one timeout used to fail every
+      // later call until a restart (review 2-21).
+      ensureAbandonedCartTablePromise = null
+      throw err
+    })
   }
 
   await ensureAbandonedCartTablePromise

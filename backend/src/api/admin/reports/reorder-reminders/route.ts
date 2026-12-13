@@ -7,8 +7,8 @@ import { sendReorderReminders } from "../../../../services/reorder-reminders/sen
  * GET /admin/reports/reorder-reminders
  *   Preview today's candidate list (no emails sent).
  *
- * GET /admin/reports/reorder-reminders?send=1
- *   Send the batch immediately (overrides the daily cron schedule + the
+ * POST /admin/reports/reorder-reminders
+ *   Send the batch immediately (POST only: review 2-27) (overrides the daily cron schedule + the
  *   REORDER_REMINDERS_ENABLED env gate). Use this for the first manual
  *   pass after deploy and for ad-hoc nudges.
  *
@@ -21,9 +21,14 @@ export async function GET(req: MedusaRequest, res: MedusaResponse) {
   const logger = (req.scope as any).resolve?.("logger") ?? console
   const sendNow = req.query.send === "1" || req.query.send === "true"
   const dryRun = req.query.dry_run === "1" || req.query.dry_run === "true"
+  // A send never runs from a GET: the admin sign-in cookie goes with a link opened from
+  // another site, so a crafted link could email customers (review 2-27). POST sends.
+  if (sendNow) {
+    return res.status(405).json({ message: "Sending needs a POST to this address." })
+  }
 
   try {
-    if (sendNow || dryRun) {
+    if (dryRun) {
       const result = await sendReorderReminders(req.scope as any, {
         dryRun,
       })
@@ -46,5 +51,17 @@ export async function GET(req: MedusaRequest, res: MedusaResponse) {
       error: "Failed to compute reorder candidates",
       detail: String(err?.message ?? err),
     })
+  }
+}
+
+export async function POST(req: MedusaRequest, res: MedusaResponse) {
+  const logger = (req.scope as any).resolve?.("logger") ?? console
+  const dryRun = req.query.dry_run === "1" || req.query.dry_run === "true"
+  try {
+    const result = await sendReorderReminders(req.scope as any, { dryRun })
+    return res.json({ mode: dryRun ? "dry_run" : "send", ...result })
+  } catch (err: any) {
+    logger.error?.(`[reorder-reminders] send failed: ${err?.message ?? err}`)
+    return res.status(500).json({ error: "Failed to send reorder reminders", detail: String(err?.message ?? err) })
   }
 }

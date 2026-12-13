@@ -132,7 +132,8 @@ export async function importAsColourStyles(
   const costBySku = new Map<string, number>()
   for (const entry of priceList) {
     const price = Number(entry.price)
-    if (entry.sku && Number.isFinite(price)) costBySku.set(entry.sku, price)
+    // A $0 row would price the garment as freight only (review 2-16).
+    if (entry.sku && Number.isFinite(price) && price > 0) costBySku.set(entry.sku, price)
   }
 
   const imported: string[] = []

@@ -139,6 +139,11 @@ export async function GET(
   const subtotal = formatMoney(itemsSubtotalValue, currency)
   const shippingTotal = formatMoney(shippingSubtotalValue, currency)
   const gstAmount = formatMoney(order.tax_total, currency)
+  // A promo code's saving (review 2-26): without it the lines don't add up to the total.
+  const discountRow =
+    Number(order.discount_total ?? 0) > 0
+      ? `<tr><td>Discount</td><td class="amount">-${formatMoney(order.discount_total, currency)}</td></tr>`
+      : ""
 
   const taxAndTotalRows = taxExempt
     ? `<tr><td>GST (exempt)</td><td class="amount">${formatMoney(0, currency)}</td></tr>
@@ -236,6 +241,7 @@ export async function GET(
   <table class="totals">
     <tr><td>Subtotal${exLabel}</td><td class="amount">${subtotal}</td></tr>
     ${Number(shippingSubtotalValue ?? 0) > 0 ? `<tr><td>Shipping${exLabel}</td><td class="amount">${shippingTotal}</td></tr>` : ""}
+    ${discountRow}
     ${taxAndTotalRows}
     ${dueRow}
   </table>

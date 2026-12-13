@@ -8,9 +8,9 @@ Four reviewers read about 40,000 lines of server code nobody had reviewed:
 
 The admin was reviewed earlier the same day (see ADMIN_REVIEW_2026_12_13.md). I checked every finding marked medium or higher against the code myself.
 
-Not reviewed yet: supplier sync, reports, PDFs, the shared helpers outside pricing, the email templates and the one-off scripts.
+The rest of the backend (supplier sync, reports, PDFs, email templates, shared helpers, one-off scripts) is in Part 2 at the end.
 
-## Fixed, 13 Dec 2026 (not yet deployed)
+## Fixed, 13 Dec 2026 (live since release v612)
 
 All 15 numbered findings below are fixed, each with a test. The Low list is not.
 
@@ -120,3 +120,144 @@ All 15 numbered findings below are fixed, each with a test. The Low list is not.
 - The NPS reply-to isn't the job inbox.
 
 Not checked: whether `query.graph` leaves `items.quantity` empty in the best-seller ranking job and the team-store close summary. The notes say it does; a code comment says it doesn't.
+
+# Part 2: the rest of the backend
+
+Reviewed 13 Dec 2026 in the afternoon. Four reviewers read the supplier sync and importers, the reports, the PDFs and email templates, and the shared helpers and one-off scripts. I checked every finding marked medium or higher against the code myself. The numbers carry on from Part 1, so each number means one finding only.
+
+**A correction to the admin review (ADMIN_REVIEW item 5):** `scripts/backfill-ascolour-variants.ts` is not a manual script. `jobs/backfill-ascolour-variants.ts` runs it every day at 16:30 Sydney time. See 16.
+
+## Fixed, 13 Dec 2026 (not yet deployed)
+
+All 16 numbered findings below (16-31) are fixed, each with a test. The Low list is not.
+
+16. AS Colour: a new size goes on sale only once it is on the price list (`newSizesToAdd`), and a cost of $0 or less is refused in all three AS Colour paths.
+17. The stage-email retry reads the queue before it empties it. The SQL was also run against a real Postgres (`scripts/portal-e2e/check-stage-drain-sql.mjs`).
+18. When an update changes a size's prices, its `bulk_pricing`, cost and raw prices are replaced too.
+19. POS sales carry the studio's address for tax but never your name, company or phone; the customer's own name goes on when there is one. The order email says "Hi there" when there is no name.
+20. A paid deposit link marks the deposit paid on the order.
+21. A failed table check is tried again on the next call, and the private database pools handle a dropped connection. The newsletter and abandoned-cart routes had the same problem and are fixed the same way.
+22. Dropped AS Colour sizes are set to 0 even when 20 or more drop at once; a refusal is logged.
+23. Aussie Pacific and Legend Life set sizes they stop listing to 0 (only for styles they answered for).
+24. AS Colour stock: the changed sizes are totalled across every warehouse from the full feed.
+25. The nightly AS Colour sizes job reads products 50 at a time.
+26. The invoice (PDF and the customer's HTML copy) shows a Discount row.
+27. Win-back, reorder reminders, the monthly digest and report alerts send only on a POST; a GET link answers 405 (portal check t29).
+28. Lifetime value reads the order summary's total and skips fully refunded orders.
+29. The proof PDF keeps garments still waiting on sizes.
+30. The RAMO image script keeps every image we have, writes through `writeProductImages`, checks each colour photo, writes only its own metadata keys, and clears the shop cache.
+31. Shipped counts as finished for the SLA report, the breach alert and the monthly digest.
+
+## Fix soon
+
+16. **The nightly AS Colour sizes job still adds sizes at $0.** `scripts/backfill-ascolour-variants.ts:350`
+    - **What happens:** when AS Colour adds a size or colour to a style we already sell, the job adds it the next day. If that size is not on AS Colour's price list yet, it gets one $0 price row and no `bulk_pricing`. The same run then fills its stock from AS Colour's feed, so it can be bought. The admin import was fixed for this on 13 Dec (`ascolour-import.ts:189`), but this path was not.
+    - **Also:** all three AS Colour paths accept a $0 cost from the price list (`Number.isFinite(0)` passes). A $0 row prices the garment at $15 for 1-9 and $0.15 for 100+.
+    - **Fix:** leave out sizes that are not on the price list, and refuse a cost of 0 or less in all three AS Colour paths.
+17. **The job that re-sends failed stage emails deletes them instead.** `lib/stage-events.ts:76`
+    - **What happens:** when a stage email (for example the proof email) fails to send because of a Redis blip, it is queued on the order. The retry job empties the queue and reads it back in the same statement. Postgres gives back the value after the update, which is the empty list, so nothing is sent. The log says "0 emitted", which looks normal.
+    - **Result:** the customer never gets the proof email, and the audit row and supplier order it triggers never happen. Staff see that the proof was sent.
+    - **Fix:** read the old list in the same statement (`returning old.metadata…`, which Postgres 18 supports) or lock the rows, read them, then clear them. Add a test.
+18. **"Update existing" on the Gildan import changes the shown price but not the price customers pay.** `lib/supplier-product-sync.ts:239`
+    - **What happens:** the update path writes new price rows but keeps the old `bulk_pricing`, `cost_price_ex_gst_minor` and `raw_prices` on each size. Studio and all Studio lines price from `bulk_pricing`. "Update existing" is ticked by default on the admin Gildan import page. The FashionBiz command-line import has the same path (`IMPORT_UPDATE_EXISTING=1`).
+    - **Example:** Gildan raises a tee's cost from $8 to $10. After the import the product page price rows show the new ladder, but Studio still charges the old one, which can be below the new cost.
+    - **Fix:** when the prices change, overwrite those keys too.
+19. **POS sales name you as the customer.** `services/pos-checkout/checkout.ts:262`
+    - **What happens:** a POS sale uses the studio address (your name, SC Prints, your phone) as both the delivery and the billing address, so tax is worked out. Every document then reads the name from that address.
+    - **Result:** a walk-in sale with the customer's email sends an order email that opens "Hi Sean Mudie". The tax invoice says "Bill to: Sean Mudie, SC Prints". Proof and stage emails greet "Sean". The quote convert had the same problem and was fixed by keeping only the address part of the studio address (`services/quote/convert.ts:263`).
+    - **Fix:** do the same at the POS: keep the studio's address for tax, and put the customer's own name on it (or none).
+20. **A paid deposit is not recorded when the customer pays through a payment link.** `lib/production-gate.ts:54`, `lib/job-state.ts:192`
+    - **What happens:** "deposit paid" is only set when staff tick it on the order. The payment-link webhook takes the payment but never sets it.
+    - **Example:** a $1,000 order with a $200 deposit. The customer pays the deposit link. The job's next step becomes "Send payment link", and that button makes a second $200 deposit link. Starting production is also blocked with "Deposit hasn't been paid" until someone ticks the box.
+    - **Fix:** count the deposit as paid when the amount paid reaches it (in `services/jobs/build.ts` and the production gate), or set the flag in the webhook when a deposit link is paid.
+21. **One database error can break the contact form until the server restarts.** `lib/contact-submissions.ts:54`
+    - **What happens:** the "make sure the table exists" step keeps its result even when it fails. After one timeout, every contact form send answers 500 and the admin Enquiries list fails, until the next restart. Leads are lost.
+    - **Also:** the file opens its own database pool with no error handler. If the database drops an idle connection (maintenance), the error is unhandled and can crash the backend. The newsletter, abandoned-cart and newsletter-sync code have the same kind of pool.
+    - **Fix:** forget a failed check so the next call tries again, and add an error handler (or use the shared connection).
+
+## Worth fixing
+
+22. **Sizes AS Colour drops are not set to 0 when 20 or more drop at once.** `scripts/backfill-ascolour-variants.ts:514`
+    - **What happens:** the stock write has a guard that refuses a write that zeroes most rows (it protects against a broken feed). Setting 20 or more dropped sizes to 0 trips it. The job ignores the refusal, and its log has already said "→ 0 stock".
+    - **Example:** AS Colour drops 3 colours × 9 sizes of a tee that still show stock. Nothing is written and they stay buyable.
+    - **Fix:** let a deliberate zeroing pass the guard, and log a refusal.
+23. **Aussie Pacific and Legend Life never zero sizes they stop listing.** `jobs/sync-aussie-pacific-inventory.ts:70`, `jobs/sync-legendlife-inventory.ts:54`
+    - **What happens:** only sizes in the supplier's answer are written. Ours that are missing keep their last stock figure for ever. FashionBiz and AS Colour were fixed for this on 13 Dec.
+    - **Fix:** for each style fetched without error, set our sizes of that style that are missing from the answer to 0.
+24. **AS Colour's daily stock sync may write one warehouse's figure as the whole stock.** `jobs/sync-ascolour-inventory.ts:63`
+    - **What happens:** AS Colour sends one row per size per warehouse. The sync asks only for rows changed since the last run and adds those up. If a size sits in two warehouses and only one changed, the other's stock is left out.
+    - **Example:** 100 in one warehouse and 50 in another. The second drops to 0, only its row comes back, and we write 0, so the size shows sold out.
+    - **Not sure:** this depends on what AS Colour's feed actually sends. One look at the live feed would settle it.
+    - **Fix:** for each changed size, read all its warehouse rows, then add them up.
+25. **The nightly AS Colour sizes job loads every AS Colour product with all its sizes in one go.** `scripts/backfill-ascolour-variants.ts:102`
+    - **What happens:** one query with no paging, inside the shop's own server process, at 16:30 every day. This is the same pattern that froze the site for 33 s and 64 s in November.
+    - **Not sure:** likely, not measured. The backend logs around 16:30 would show it.
+    - **Fix:** read 50 products at a time, or read the SKUs with SQL.
+26. **The tax invoice leaves out promo-code discounts, so its lines don't add up.** `services/order-receipt-pdf/service.ts:126`
+    - **What happens:** the invoice lists each line at its full price and never reads the discount. The total is right, but there is no discount row.
+    - **Example:** $200 of items, $15 shipping and a $35 promo. The invoice shows Subtotal $200, Shipping $15, Total $180, and $35 is missing. The customer's HTML invoice uses the same code. The cart quote PDF already prints a discount row.
+    - **Fix:** print the difference as a "Discount" row, as the cart quote does.
+27. **Opening a link can send customer emails.** `api/admin/reports/churn-queue/route.ts:18`, `reorder-reminders/route.ts:22`, `monthly-digest/route.ts:21`
+    - **What happens:** these report pages send emails when opened with `?send=1`. The admin sign-in cookie goes with a link opened from another site. So a link sent to a signed-in staff member can send win-back emails to up to 25 customers, or reorder reminders, which ignores the reminders on/off setting.
+    - **Fix:** make the sends a POST.
+28. **Customer lifetime value reads about 10% high.** `services/customer-ltv/get-ltv.ts:20`
+    - **What happens:** it reads the order `total` that adds GST on top of GST-inclusive prices (the same problem fixed in the reports on 13 Dec). It also counts refunded orders. It feeds the VIP suggestion and the automation rules that check lifetime value.
+    - **Example:** $1,400 of real orders reads as about $1,540 and passes a $1,500 rule.
+    - **Fix:** read `summary.current_order_total` and skip refunded and cancelled orders.
+29. **The proof PDF leaves out garments still waiting on sizes.** `services/mockup-pdf/service.ts:569`
+    - **What happens:** it drops every line marked as a quote's custom line, to skip fee lines. A garment converted with "sizes to come" carries the same mark, so it has no page. Its "Sizes TBC" label is never shown.
+    - **Example:** a quote for 10 black tees, sizes to come, plus a screen setup fee. The proof PDF has no page for the tees, or is empty if that was the only garment.
+    - **Fix:** keep lines that are waiting on sizes.
+30. **The RAMO image script breaks the product image rules.** `scripts/backfill-ramo-images-from-api.ts:312`
+    - **What happens:** it writes the whole gallery straight to the product, from RAMO links it never checks, and puts RAMO's links first. A working image with the same file name (for example our R2 copy) is dropped for an unchecked RAMO link. It also sets the thumbnail and each colour's main photo from the same unchecked links. It only writes with `--apply`, but `lib/ramo-product-api.ts` names it as the tool to use.
+    - **Fix:** write through `writeProductImages`, check each colour photo, and clear the shop cache after.
+31. **"Currently breaching" counts every shipped job for ever.** `api/admin/reports/sla-breach/route.ts:114`, `services/report-alerts/evaluate.ts:99`
+    - **What happens:** only "delivered" stops the count, and "shipped" has a 7-day limit. Nothing marks a job delivered on its own, and the job screen treats shipped as finished, so staff are never asked to.
+    - **Result:** a job shipped on 1 Nov shows as 35 days over on 13 Dec, and the breach alert fires again after every cooldown.
+    - **Not sure:** likely; it depends on whether staff mark jobs Delivered.
+    - **Fix:** treat shipped as finished for the production track.
+
+## Low
+
+**Supplier sync**
+- Nightly supplier drafts get photo links that were never checked (`ascolour-import.ts:216`, FashionBiz, Aussie Pacific). You review drafts, and the weekly image check catches dead links later.
+- `writeProductImages` trusts a caller's list of current photos, so a wrong list could drop photos. No caller passes a wrong list today.
+- The image check writes back each product's details as they were before the check, so a change made during a "Scan images" run can be undone. The catalogue sync and the Gildan photo repair have the same pattern.
+- Nightly AS Colour drafts with no gender don't get the Unisex tag (the command-line import does).
+- One Aussie Pacific size with a blank colour or size makes Medusa refuse that whole style every night.
+- If AS Colour renames a field in its stock reply, the sync reads "no changes" and AS Colour stock silently stops updating.
+- The AS Colour and Aussie Pacific page readers have no page limit (FashionBiz has 500).
+- A product staff put back on sale after the catalogue sync hid it is hidden again every night while it is still flagged.
+
+**Reports**
+- Fully refunded orders and leftover draft orders still count in Sales overview, Top customers, RFM and Cohorts. The invoice code notes that a fully refunded order's total drops to $0, so the money may already be right. The order count and average order value are not.
+- Weekly figures use UTC weeks, so Monday morning orders land in the week before.
+- "Online orders" in the weekly email includes POS sales and stock pulls.
+- The "capacity red" alert can't fire when nothing has shipped for 30 days.
+- "Print tomorrow" is always empty (no screen links to it).
+- A crafted far-back date range can freeze the server for a while.
+- If the figures fail to load, the alerts page shows no saved alerts, so they can be made twice.
+- The cron list shows the wrong next run for jobs like "every 15 minutes".
+- The AS Colour throughput failure rate is always 0. The refund list's "recent" is not the newest 50. The POS walk-in discount shows as a product with negative sales. All walk-in sales count as one customer in Top customers, RFM and the churn list.
+
+**Emails and PDFs**
+- The POS "email receipt" reply-to is the general inbox, not the job inbox.
+- Customer-facing dates are in UTC: the order email, "Valid until" on the design approval email, and the proof PDF date. An 8 am Sydney order reads as the day before.
+- The order email shows the studio address under "Shipping to" on POS and pickup orders.
+- The guest "email me my design" email says "reply to this email" but has no reply-to.
+- The team-store organiser's email about a closed store's run uses the general inbox, not the run quote's inbox.
+- The automation rules' "send alert email" arrives with the subject "You have a new notification".
+- The morning email links to `/app/jobs?…&job=` instead of `/app/jobs/:id`.
+- Watcher stage emails go out one after another, so one failure probably stops the rest.
+
+**Helpers and scripts**
+- The weekly Gildan photo repair writes each colour's main photo without checking it, including links the safe writer refused.
+- The safe-download check lets `[::ffff:7f00:1]` (localhost) and a few reserved ranges through. It only fetches https.
+- The three cleanup scripts (`cleanup-ascolour-discontinued.ts` and the Aussie Pacific and FashionBiz ones) delete products unless dry run is switched on.
+- `_backfill-ramo-cdn-images.ts` only adds checked images, but it skips `writeProductImages` and the shop cache clear.
+- `archive-proof-designs.ts` (one-off) and `lib/open-carts.ts:346` write back a whole list or metadata after slow uploads, so a change made meanwhile is lost.
+- `isOwnArchiveUrl` accepts any `*.r2.dev` host, not only our bucket (possible).
+- A move on the artwork or blanks track also updates the production stage date, which NPS reads as the delivered date.
+- An inbound email that fakes a `@scprints.com.au` sender is shown to the customer as a staff message (possible).
+
+**Not read in depth:** the Gildan image scraper and mapping, some command-line importers, about 60 of the 115 scripts (seeds and CSV makers), a few report routes (GA4, site search, PostHog, supplier lead time), and the staff-only email templates. Nothing was run; every finding comes from reading the code.

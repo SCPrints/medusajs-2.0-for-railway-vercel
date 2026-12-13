@@ -25,6 +25,8 @@ check("set up: an alert", r.status === 201 || (r.status === 200 && !!alertId), r
 r = await A("PATCH", `/admin/reports/alerts/${alertId}`, { threshold: 2e9, cooldown_days: 3 })
 check("editing it saves (was a 500)", r.status === 200 && Number(r.body.alert?.threshold) === 2e9, r.body)
 r = await A("GET", "/admin/reports/alerts?run=1")
+check("a GET link can't run alerts (review 2-27)", r.status === 405, r.body)
+r = await A("POST", "/admin/reports/alerts?run=1", {})
 check("running alerts works", r.status === 200, r.body)
 const stamped = await one(`select last_value from report_alert where id = $1`, [alertId])
 check("the run stamps the alert's current value (the same call saves its cooldown)", stamped?.last_value !== null && stamped?.last_value !== undefined, stamped)

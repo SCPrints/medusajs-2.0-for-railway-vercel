@@ -21,6 +21,8 @@ let pool: Pool | null = null
 const getPool = () => {
   if (!pool) {
     pool = new Pool({ connectionString: DATABASE_URL })
+    // Unhandled, an idle connection the database drops crashes the process (review 2-21).
+    pool.on("error", (err) => console.error(`[newsletter-sync] idle database connection error: ${err.message}`))
   }
   return pool
 }

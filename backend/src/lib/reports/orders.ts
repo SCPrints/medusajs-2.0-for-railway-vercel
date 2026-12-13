@@ -256,6 +256,14 @@ export const isNotProceeding = (order: any): boolean => {
 }
 
 /**
+ * Stages the studio's SLA counts. Shipped is finished for the studio: transit
+ * isn't our work, and nothing marks a job delivered on its own, so every
+ * shipped job counted as "currently breaching" for ever and the alert kept
+ * firing (review 2-31).
+ */
+export const isStudioSlaStage = (stage: string): boolean => stage !== "shipped" && stage !== "delivered"
+
+/**
  * Compute a percent delta safely (returns null if prior is zero —
  * frontend should render "no prior data" rather than ∞%).
  */

@@ -526,6 +526,16 @@ function buildPageData(
   }
 }
 
+
+/**
+ * A line that gets a page in the proof PDF. Quote fee lines (screen setup,
+ * redraw…) have nothing to approve. A garment converted with "sizes to come"
+ * carries the same custom-line mark, but it IS the garment and needs its page
+ * ("Sizes TBC"); dropping it left the tees out of the proof (review 2-29).
+ */
+export function isProofPageLine(it: { metadata?: Record<string, unknown> | null }): boolean {
+  return it.metadata?.quote_custom_line !== true || isSizesPendingLine(it)
+}
 export async function generateMockupPdf(
   order: MockupOrder,
   options: MockupPdfOptions = {}
@@ -566,9 +576,7 @@ export async function generateMockupPdf(
   // them into one page showing only the first design with all colourways'
   // sizes summed. Quote fee lines (screen setup, redraw…) have nothing to
   // approve, so they're excluded rather than rendered as blank pages.
-  const items: OrderItem[] = (order.items ?? []).filter(
-    (it) => it.metadata?.quote_custom_line !== true
-  )
+  const items: OrderItem[] = (order.items ?? []).filter(isProofPageLine)
   const grouped = new Map<string, OrderItem[]>()
   for (const item of items) {
     const designGroup = (item.metadata?.customizerDesign as any)?.group_id

@@ -20,6 +20,31 @@ describe("computeReceiptTotals", () => {
     expect(out.tax_total).toBeCloseTo(8.41, 2)
   })
 
+  it("shows a promo code's saving so the lines add up (review 2-26)", () => {
+    const out = computeReceiptTotals({
+      id: "promo",
+      items: [{ id: "li", title: "Staple Tee", unit_price: 20, quantity: 10 }],
+      shipping_methods: [{ name: "Standard", amount: 15 }],
+      summary: { raw_current_order_total: { value: 180 } },
+    })
+    expect(out.discount_total).toBeCloseTo(35, 2)
+    expect(out.tax_total).toBeCloseTo(16.36, 2)
+    expect(Number(out.item_subtotal) + Number(out.shipping_subtotal) - Number(out.discount_total)).toBeCloseTo(
+      Number(out.total),
+      2
+    )
+  })
+
+  it("no discount row when the lines already add up", () => {
+    const out = computeReceiptTotals({
+      id: "plain",
+      items: [{ id: "li", title: "Staple Tee", unit_price: 20, quantity: 10 }],
+      shipping_methods: [{ name: "Standard", amount: 15 }],
+      summary: { raw_current_order_total: { value: 215 } },
+    })
+    expect(out.discount_total).toBe(0)
+  })
+
   it("treats a pre-GST order's total as GST-inclusive (order #41)", () => {
     const out = computeReceiptTotals({
       id: "o41",

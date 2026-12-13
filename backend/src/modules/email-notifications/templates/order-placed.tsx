@@ -59,6 +59,9 @@ export const OrderPlacedTemplate: React.FC<OrderPlacedTemplateProps> & {
   const eyebrow = isMerchant ? 'New order' : 'Order confirmation'
   const title = isMerchant ? 'New order received' : 'Thanks for your order'
 
+  // A POS sale's address carries no name (review 2-19), so fall back rather than print "Hi ,".
+  const fullName = [shippingAddress?.first_name, shippingAddress?.last_name].filter(Boolean).join(' ').trim()
+
   const items = order.items ?? []
   // Team-store order: it prints with the whole store's run (Docs/TEAM_STORES_SPEC.md).
   const teamStoreClosesAt = (items as any[]).find((i) => i?.metadata?.team_store_closes_at)?.metadata
@@ -76,7 +79,7 @@ export const OrderPlacedTemplate: React.FC<OrderPlacedTemplateProps> & {
         <Section style={{ margin: '20px 0 0' }}>
           <Text style={{ ...STYLES.body, margin: 0 }}>
             <strong style={{ color: NAVY }}>Customer:</strong>{' '}
-            {shippingAddress.first_name} {shippingAddress.last_name}
+            {fullName || order.email || '—'}
           </Text>
           <Text style={{ ...STYLES.body, margin: '4px 0 0' }}>
             <strong style={{ color: NAVY }}>Email:</strong>{' '}
@@ -121,7 +124,7 @@ export const OrderPlacedTemplate: React.FC<OrderPlacedTemplateProps> & {
         </Section>
       ) : (
         <Text style={STYLES.body}>
-          Hi {shippingAddress.first_name} {shippingAddress.last_name},
+          Hi {fullName || 'there'},
           we&apos;ve received your order and will email you again as soon as
           it moves into production. Here&apos;s a copy for your records.
         </Text>

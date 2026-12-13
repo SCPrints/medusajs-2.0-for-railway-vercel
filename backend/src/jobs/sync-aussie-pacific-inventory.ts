@@ -1,10 +1,11 @@
 import { MedusaContainer } from "@medusajs/framework/types"
-import { Modules } from "@medusajs/framework/utils"
+import { ContainerRegistrationKeys, Modules } from "@medusajs/framework/utils"
 import { AUSSIEPACIFIC_MODULE } from "../modules/aussiepacific"
 import AussiePacificService from "../modules/aussiepacific/service"
 import { normalizeStockLevel, toArray } from "../modules/aussiepacific/mapping"
 import type { AussiePacificVariant } from "../modules/aussiepacific/types"
 import { writeInventoryLevels } from "../lib/inventory-level-writes"
+import { loadOurSkusByStyle, withDroppedSkusZeroed } from "../lib/supplier-dropped-skus"
 import { withJobContext, getContextLogger } from "../lib/job-context-wrapper"
 import { withSupplierLock } from "../lib/supplier-sync-lock"
 
@@ -67,11 +68,13 @@ async function syncAussiePacificInventory(container: MedusaContainer) {
   }
 
   // 2. Build sku -> qty map.
-  const stockBySku = new Map<string, number>()
+  let stockBySku = new Map<string, number>()
+  const answeredStyles = new Set<string>()
   for (const product of products) {
     for (const v of toArray<AussiePacificVariant>(product.variants)) {
       if (!v?.sku) continue
       stockBySku.set(v.sku, normalizeStockLevel(v.stock_level))
+      if (product.style_code) answeredStyles.add(String(product.style_code).toUpperCase())
     }
   }
 
@@ -79,6 +82,19 @@ async function syncAussiePacificInventory(container: MedusaContainer) {
     logger.warn("No stock data in AP response. Leaving inventory untouched.")
     await writeCheckpoint(container, startedAt.toISOString())
     return
+  }
+
+  // Sizes AP stopped listing on a style it still lists go to 0 (review 2-23).
+  const pg = container.resolve(ContainerRegistrationKeys.PG_CONNECTION) as any
+  const ours = await loadOurSkusByStyle(pg, "aussiepacific").catch((err: any) => {
+    // Stock still syncs; only the zeroing of dropped sizes waits for the next run.
+    logger.warn(`Could not read our sizes to zero dropped ones: ${err?.message ?? err}`)
+    return new Map<string, string[]>()
+  })
+  const dropped = withDroppedSkusZeroed(stockBySku, ours, answeredStyles)
+  stockBySku = dropped.stockBySku
+  if (dropped.zeroed.length) {
+    logger.info(`Aussie Pacific: ${dropped.zeroed.length} size(s) no longer listed → 0 stock (${dropped.zeroed.slice(0, 5).join(", ")}${dropped.zeroed.length > 5 ? ", …" : ""})`)
   }
 
   // 3. Change-only, chunked, sanity-guarded write (lib/inventory-level-writes).

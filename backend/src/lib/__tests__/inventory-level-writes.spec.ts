@@ -1,8 +1,15 @@
+const updateRun = jest.fn(async () => ({}))
+jest.mock("@medusajs/medusa/core-flows", () => ({
+  createInventoryLevelsWorkflow: () => ({ run: jest.fn(async () => ({})) }),
+  updateInventoryLevelsWorkflow: () => ({ run: updateRun }),
+}))
+
 import {
   INVENTORY_GUARD,
   chunk,
   planInventoryLevelWrites,
   shouldAbortInventoryWrite,
+  writeInventoryLevels,
 } from "../inventory-level-writes"
 
 const loc = "sloc_supplier"
@@ -102,5 +109,34 @@ describe("chunk", () => {
     expect(out.map((c) => c.length)).toEqual([250, 250, 101])
     expect(out[2][0]).toBe(500)
     expect(chunk([])).toEqual([])
+  })
+})
+
+describe("writeInventoryLevels: dropped sizes (review 2-22)", () => {
+  // 27 sizes AS Colour dropped, each still showing 40 in stock.
+  const skus = Array.from({ length: 27 }, (_, i) => `5001-X-${i}`)
+  const container: any = {
+    resolve: () => ({
+      graph: async ({ entity }: any) =>
+        entity === "inventory_item"
+          ? { data: skus.map((sku, i) => ({ id: `ii_${i}`, sku })) }
+          : { data: skus.map((_, i) => ({ inventory_item_id: `ii_${i}`, stocked_quantity: 40 })) },
+    }),
+  }
+  const stockBySku = new Map(skus.map((sku) => [sku, 0]))
+
+  beforeEach(() => updateRun.mockClear())
+
+  it("the drift guard refuses zeroing 27 rows by default", async () => {
+    const res = await writeInventoryLevels(container, { stockBySku, locationId: loc })
+    expect(res.aborted).toBe(true)
+    expect(updateRun).not.toHaveBeenCalled()
+  })
+
+  it("allowZeroing writes the zeros", async () => {
+    const res = await writeInventoryLevels(container, { stockBySku, locationId: loc, allowZeroing: true })
+    expect(res.aborted).toBeUndefined()
+    expect(res.updated).toBe(27)
+    expect(updateRun).toHaveBeenCalledTimes(1)
   })
 })
