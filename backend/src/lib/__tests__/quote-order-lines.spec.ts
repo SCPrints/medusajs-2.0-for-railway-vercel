@@ -1,4 +1,4 @@
-import { orderLinesChangedOnQuote, quoteLinesMissingFromOrder } from "../quote-order-lines"
+import { orderLinesChangedOnQuote, quoteLinesMissingFromOrder, shippingRemovedFromQuote } from "../quote-order-lines"
 
 describe("quoteLinesMissingFromOrder", () => {
   it("finds shipping added after conversion on an order with no quote_line_id links (order #126)", () => {
@@ -106,5 +106,76 @@ describe("orderLinesChangedOnQuote", () => {
       item("i2", "gone", 0, 20, "Old"),
     ]
     expect(orderLinesChangedOnQuote(lines, items)).toEqual([])
+  })
+})
+
+describe("shippingRemovedFromQuote", () => {
+  const postage = { id: "ordsm_1", name: "Postage", amount: "15", data: { source: "quote", quote_line_id: "line_postage" } }
+
+  it("takes off postage deleted from the quote after conversion (order #184)", () => {
+    const lines = [{ id: "jp_tee", title: "Tee", quantity: 1, unit_price: 81.59 }]
+    expect(shippingRemovedFromQuote(lines, [postage])).toEqual([
+      { item_id: "ordsm_1", title: "Postage", from_quantity: 1, from_unit_price: 15, quantity: 0, unit_price: 15, reason: "deleted from the quote" },
+    ])
+  })
+
+  it("treats postage set to quantity 0 as deleted, like conversion does", () => {
+    const lines = [{ id: "line_postage", title: "Postage", quantity: 0, unit_price: 15 }]
+    expect(shippingRemovedFromQuote(lines, [postage]).map((c) => c.item_id)).toEqual(["ordsm_1"])
+  })
+
+  it("keeps postage still on the quote, and shipping that didn't come from a quote line", () => {
+    const lines = [{ id: "line_postage", title: "Postage", quantity: 1, unit_price: 20 }]
+    const website = { id: "ordsm_2", name: "Standard Shipping", amount: { numeric: 12 }, data: {} }
+    expect(shippingRemovedFromQuote(lines, [postage, website])).toEqual([])
+  })
+})
+
+describe("pickup orders owe no postage (order #184)", () => {
+  const postage = { id: "ordsm_1", name: "Postage", amount: 15, data: { quote_line_id: "p" } }
+  const lines = [
+    { id: "t", title: "Tee", quantity: 1, unit_price: 81.59 },
+    { id: "p", title: "Postage", quantity: 1, unit_price: 15 },
+  ]
+  const items = [{ id: "i1", title: "Tee", quantity: 1, unit_price: 81.59, metadata: { quote_line_id: "t" } }]
+
+  it("takes the postage off an order switched to pickup, saying why", () => {
+    expect(shippingRemovedFromQuote(lines, [postage], { pickup: true })).toMatchObject([{ item_id: "ordsm_1", quantity: 0, reason: "customer picks up" }])
+    expect(shippingRemovedFromQuote(lines, [postage])).toEqual([])
+  })
+
+  it("takes off postage that was added as a line while delivered, once it's back to pickup", () => {
+    const withPostageItem = [...items, { id: "i2", title: "Postage", quantity: 1, unit_price: 15, metadata: { quote_line_id: "p" } }]
+    expect(orderLinesChangedOnQuote(lines, withPostageItem, { pickup: true })).toMatchObject([{ item_id: "i2", quantity: 0, reason: "customer picks up" }])
+    expect(orderLinesChangedOnQuote(lines, withPostageItem)).toEqual([])
+  })
+
+  it("doesn't offer quote postage as missing on a pickup order, but does once it's delivered", () => {
+    expect(quoteLinesMissingFromOrder(lines, items, [], { pickup: true })).toEqual([])
+    expect(quoteLinesMissingFromOrder(lines, items, []).map((l) => l.id)).toEqual(["p"])
+  })
+})
+
+describe("orderLinesChangedOnQuote: wording and quantity 0", () => {
+  const items = [{ id: "i1", title: "DTF - OQP", quantity: 4, unit_price: 45, metadata: { quote_line_id: "a", description: "Front only" } }]
+
+  it("takes a line off when its quantity is set to 0 on the quote", () => {
+    expect(orderLinesChangedOnQuote([{ id: "a", title: "DTF - OQP", quantity: 0, unit_price: 45 }], items)).toMatchObject([
+      { item_id: "i1", quantity: 0, reason: "quantity 0 on the quote" },
+    ])
+  })
+
+  it("carries a new title or description, with no money change", () => {
+    const [c] = orderLinesChangedOnQuote([{ id: "a", title: "DTF - Oversized", description: "Front and back", quantity: 4, unit_price: 45 }], items)
+    expect(c).toMatchObject({ item_id: "i1", quantity: 4, unit_price: 45, to_title: "DTF - Oversized", to_description: "Front and back" })
+  })
+
+  it("lists nothing when only the order's own wording matches the quote", () => {
+    expect(orderLinesChangedOnQuote([{ id: "a", title: "DTF - OQP", description: "Front only", quantity: 4, unit_price: 45 }], items)).toEqual([])
+  })
+
+  it("leaves a line Enter sizes replaced with one size line alone (its own title and price)", () => {
+    const sized = [{ id: "s1", title: "Staple Tee", variant_id: "v_m", quantity: 4, unit_price: 47, metadata: { quote_line_id: "a" } }]
+    expect(orderLinesChangedOnQuote([{ id: "a", title: "Tee — sizes to come", quantity: 4, unit_price: 45 }], sized)).toEqual([])
   })
 })

@@ -2,7 +2,8 @@ import type { MedusaContainer } from "@medusajs/framework/types"
 import { ContainerRegistrationKeys, Modules } from "@medusajs/framework/utils"
 
 import { STRIPE_PAYMENT_LINK_MODULE } from "../../modules/stripe-payment-link"
-import { deactivatePaymentLink } from "./create-link"
+import { owingCents } from "../../lib/payment-link-amount"
+import { createPaymentLink, deactivatePaymentLink } from "./create-link"
 
 const num = (v: unknown): number => {
   const n = typeof v === "object" && v && "value" in (v as any) ? Number((v as any).value) : Number(v)
@@ -52,4 +53,49 @@ export async function closeLinksForPaidPayment(container: MedusaContainer, payme
   const ids = linksToClose(links ?? [], row.metadata?.stripe_payment_link_id ?? null)
   for (const id of ids) await deactivatePaymentLink(container, id)
   return ids.length
+}
+
+/** Pure: open full/balance links that no longer charge what's owed. Deposit and manual links are amounts staff chose: kept. */
+export function staleAmountLinks(
+  links: { id: string; status: string; scenario: string; amount: unknown }[],
+  owing: number
+): string[] {
+  return links
+    .filter((l) => l.status === "open" && (l.scenario === "full" || l.scenario === "balance") && Math.round(num(l.amount) * 100) !== owing)
+    .map((l) => l.id)
+}
+
+/**
+ * After an order's total changes (Update order, Enter sizes, a fee, a screen
+ * reprice, Medusa's own order edit), its open full/balance link still charges
+ * the old amount, and Email invoice sends the newest open link (order #184: a
+ * $96.59 link after the $15 postage came off). Switch those off and open one
+ * for what is owed now. An order with no such link gets none. Locked per
+ * order: the order-edit subscriber and Email invoice can both call it at once,
+ * and two runs must not each open a new link.
+ */
+export async function replaceStaleAmountLinks(container: MedusaContainer, orderId: string): Promise<number> {
+  const locking = container.resolve(Modules.LOCKING) as any
+  return locking.execute(`pay-link:${orderId}`, () => replaceStaleAmountLinks_(container, orderId), { timeout: 30 })
+}
+
+async function replaceStaleAmountLinks_(container: MedusaContainer, orderId: string): Promise<number> {
+  const service = container.resolve(STRIPE_PAYMENT_LINK_MODULE) as any
+  const links = (await service.listStripePaymentLinks({ order_id: orderId, status: "open" })) ?? []
+  if (!links.length) return 0
+  const order = await (container.resolve(Modules.ORDER) as any).retrieveOrder(orderId, { relations: ["summary"] })
+  const { amountCents, paidSome } = owingCents(order?.summary)
+  const stale = staleAmountLinks(links, amountCents)
+  for (const id of stale) await deactivatePaymentLink(container, id)
+  if (stale.length && amountCents >= 50) {
+    await createPaymentLink(container, {
+      amountCents,
+      currency: String(order.currency_code ?? "aud").toLowerCase(),
+      scenario: paidSome ? "balance" : "full",
+      label: `${paidSome ? "Balance — " : ""}Order #${order.display_id ?? ""}`.trim(),
+      orderId,
+      quoteId: links.find((l: any) => l.id === stale[0])?.quote_id ?? null,
+    })
+  }
+  return stale.length
 }

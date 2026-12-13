@@ -377,7 +377,11 @@ export const convertQuoteToOrder = async (
   // The website's Standard Shipping option (scp provider): the fulfilment
   // bridge takes its shipping option from the order's shipping method.
   let shippingOptionId: string | null = null
-  if (freightLines.length) {
+  // Picking up owes no postage (order #184: the accept page offered pickup and
+  // the quote's $15 postage was charged anyway). The line stays on the quote;
+  // switching the job to delivery offers it again under "Not on order yet".
+  const chargedFreight = pickup ? [] : freightLines
+  if (chargedFreight.length) {
     try {
       const fulfillment = container.resolve(Modules.FULFILLMENT) as any
       const [opt] = await fulfillment.listShippingOptions({ provider_id: "scp_scp" }, { take: 1 })
@@ -386,7 +390,7 @@ export const convertQuoteToOrder = async (
       /* the shipping method still records the charge */
     }
   }
-  const shippingMethods = freightLines.map((li) => ({
+  const shippingMethods = chargedFreight.map((li) => ({
     name: String(li.title).trim(),
     amount: freightAmount(li)!,
     // Quoted prices are GST-inclusive, same as the custom lines above.

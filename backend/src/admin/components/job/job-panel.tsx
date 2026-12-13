@@ -546,7 +546,8 @@ export function JobPanel({ job, order, onChanged }: Props) {
               />
               {open.quote ? (
                 <div className="px-6 pb-4">
-                  <QuoteTools quoteId={job.quote.id} onChanged={onChanged} />
+                  {/* Remount on a delivery switch: pickup ↔ delivery changes what the order owes in postage. */}
+                  <QuoteTools key={`${job.quote.id}:${job.order?.delivery_method ?? ""}`} quoteId={job.quote.id} onChanged={onChanged} />
                 </div>
               ) : null}
             </Container>

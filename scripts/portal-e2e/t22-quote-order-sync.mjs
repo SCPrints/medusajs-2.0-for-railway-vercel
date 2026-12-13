@@ -5,6 +5,7 @@ import { adminToken, api, check, describe, summary } from "./lib.mjs"
 
 const token = await adminToken()
 const A = (m, p, body) => api(m, p, { token, body, store: false })
+const DELIVER_TO = { first_name: "Sync", last_name: "Post", address_1: "1 George St", city: "Sydney", province: "NSW", postal_code: "2000", country_code: "au" }
 
 describe("Quote → order, then edit the quote")
 let r = await A("POST", "/admin/quotes", {
@@ -19,7 +20,7 @@ let r = await A("POST", "/admin/quotes", {
 const quoteId = r.body.quote?.id
 check("quote created", r.status === 201 && quoteId, r.body)
 
-r = await A("POST", `/admin/quotes/${quoteId}/convert-to-order`, { pickup: true })
+r = await A("POST", `/admin/quotes/${quoteId}/convert-to-order`, { shipping_address: DELIVER_TO })
 const orderId = r.body.order_id
 check("quote converted to an order", r.status === 200 && orderId, r.body)
 
@@ -113,12 +114,119 @@ r = await A("POST", "/admin/quotes", {
   ],
 })
 const postQuoteId = r.body.quote?.id
-r = await A("POST", `/admin/quotes/${postQuoteId}/convert-to-order`, { pickup: true })
+r = await A("POST", `/admin/quotes/${postQuoteId}/convert-to-order`, { shipping_address: DELIVER_TO })
 const postOrderId = r.body.order_id
 check("postage quote converted", r.status === 200 && postOrderId, r.body)
 r = await A("GET", `/admin/orders/${postOrderId}?fields=total,shipping_total,*items`)
 check("postage is the order's shipping ($28), not an item", Number(r.body.order?.shipping_total) === 28 && !(r.body.order?.items ?? []).some((i) => i.title === "Postage"), r.body.order)
 r = await A("GET", `/admin/quotes/${postQuoteId}/order-lines`)
 check("nothing listed as not on the order", r.body.lines?.length === 0 && r.body.changed?.length === 0, r.body)
+
+// Order #184 (13 Dec 2026): the customer picks up, staff delete the postage line
+// on the quote. Before the fix no 'Update order' showed and the $15 stayed owing.
+describe("Postage deleted from the quote comes off the order")
+const postQuote = (await A("GET", `/admin/quotes/${postQuoteId}`)).body.quote
+r = await A("POST", `/admin/quotes/${postQuoteId}`, {
+  expected_updated_at: postQuote.updated_at,
+  line_items: [{ id: "lf_tee", title: "Printed tees", quantity: 10, unit_price: 10 }],
+})
+check("quote saved without the postage line", r.status === 200, r.body)
+r = await A("GET", `/admin/quotes/${postQuoteId}/order-lines`)
+const postChanged = r.body.changed ?? []
+check("postage listed as coming off", postChanged.length === 1 && postChanged[0].title === "Postage" && postChanged[0].quantity === 0, r.body)
+r = await A("POST", `/admin/quotes/${postQuoteId}/order-lines`, { item_ids: postChanged.map((c) => c.item_id) })
+check("Update order takes it off", r.status === 200 && r.body.changed === 1, r.body)
+r = await A("GET", `/admin/orders/${postOrderId}?fields=total,shipping_total,*items`)
+check("order: shipping $0, total $100", Number(r.body.order?.shipping_total) === 0 && Number(r.body.order?.total) === 100, r.body.order)
+job = (await A("GET", `/admin/jobs/${postOrderId}`)).body.job
+check("job: $100 owing", job?.money?.outstanding === 100, job?.money)
+r = await A("GET", `/admin/quotes/${postQuoteId}/order-lines`)
+check("afterwards quote and order match", r.body.lines?.length === 0 && r.body.changed?.length === 0, r.body)
+
+// Order #184 again, from the start: the customer ticks "I'll pick it up" on the
+// accept page, so the quote's postage must not be charged at all.
+describe("Accepted as pickup: postage follows the delivery choice")
+r = await A("POST", "/admin/quotes", {
+  email: "sync-pickup@e2e.test",
+  contact_name: "Sync Pickup",
+  line_items: [
+    { id: "lk_tee", title: "Printed tee", quantity: 1, unit_price: 81.59, description: "Front, back and left sleeve" },
+    { id: "lk_post", title: "Postage", quantity: 1, unit_price: 15 },
+  ],
+})
+const pkQuoteId = r.body.quote?.id
+r = await A("POST", `/admin/quotes/${pkQuoteId}/convert-to-order`, { pickup: true })
+const pkOrderId = r.body.order_id
+check("pickup quote converted", r.status === 200 && pkOrderId, r.body)
+const orderMoney = async (id) => (await A("GET", `/admin/orders/${id}?fields=total,shipping_total,*items`)).body.order
+let o = await orderMoney(pkOrderId)
+check("pickup: no postage charged (shipping $0, total $81.59)", Number(o?.shipping_total) === 0 && Number(o?.total) === 81.59, o)
+r = await A("GET", `/admin/quotes/${pkQuoteId}/order-lines`)
+check("pickup: postage not offered, nothing to change", r.body.lines?.length === 0 && r.body.changed?.length === 0, r.body)
+check("pickup: the box says the postage isn't charged (not hidden)", r.body.postage_held?.map((h) => `${h.title} ${h.amount}`).join() === "Postage 15", r.body.postage_held)
+
+r = await A("POST", `/admin/jobs/${pkOrderId}/address`, { shipping_address: DELIVER_TO })
+check("job switched to delivery", r.status === 200, r.body)
+r = await A("GET", `/admin/quotes/${pkQuoteId}/order-lines`)
+check("delivery: postage offered as not on the order", r.body.lines?.map((l) => l.id).join() === "lk_post", r.body)
+r = await A("POST", `/admin/quotes/${pkQuoteId}/order-lines`, { line_ids: ["lk_post"] })
+check("Add to order puts the postage on", r.status === 200 && r.body.added === 1, r.body)
+o = await orderMoney(pkOrderId)
+check("delivery: total $96.59", Number(o?.total) === 96.59, o?.total)
+
+r = await A("POST", `/admin/jobs/${pkOrderId}/address`, { pickup: true })
+check("job switched back to pickup", r.status === 200, r.body)
+r = await A("GET", `/admin/quotes/${pkQuoteId}/order-lines`)
+const backOff = r.body.changed ?? []
+check("pickup again: postage listed as coming off, because the customer picks up", backOff.length === 1 && backOff[0].quantity === 0 && backOff[0].reason === "customer picks up", r.body)
+r = await A("POST", `/admin/quotes/${pkQuoteId}/order-lines`, { item_ids: backOff.map((c) => c.item_id) })
+o = await orderMoney(pkOrderId)
+check("pickup again: total back to $81.59", r.status === 200 && Number(o?.total) === 81.59, o?.total)
+job = (await A("GET", `/admin/jobs/${pkOrderId}`)).body.job
+check("job: $81.59 owing", job?.money?.outstanding === 81.59, job?.money)
+
+// The quote line editor's other fields: wording and quantity 0.
+describe("Wording and quantity 0 reach the order")
+let q = (await A("GET", `/admin/quotes/${pkQuoteId}`)).body.quote
+r = await A("POST", `/admin/quotes/${pkQuoteId}`, {
+  expected_updated_at: q.updated_at,
+  line_items: [
+    { id: "lk_tee", title: "Printed oversized tee", quantity: 1, unit_price: 81.59, description: "Front and back only" },
+    { id: "lk_post", title: "Postage", quantity: 1, unit_price: 15 },
+    { id: "lk_fee", title: "Artwork tidy-up", quantity: 1, unit_price: 20 },
+  ],
+})
+r = await A("POST", `/admin/quotes/${pkQuoteId}/order-lines`, { line_ids: ["lk_fee"], item_ids: [] })
+check("a fee line added", r.status === 200 && r.body.added === 1, r.body)
+r = await A("GET", `/admin/quotes/${pkQuoteId}/order-lines`)
+const reworded = (r.body.changed ?? []).find((c) => c.to_title)
+check("the new title and description are listed", reworded?.to_title === "Printed oversized tee" && reworded?.to_description === "Front and back only", r.body)
+r = await A("POST", `/admin/quotes/${pkQuoteId}/order-lines`, { item_ids: (r.body.changed ?? []).map((c) => c.item_id) })
+check("Update order with wording only (no money moves)", r.status === 200 && r.body.changed === 1, r.body)
+o = await orderMoney(pkOrderId)
+const tee = (o?.items ?? []).find((i) => i.metadata?.quote_line_id === "lk_tee")
+check("order line renamed, description changed, design details kept", tee?.title === "Printed oversized tee" && tee?.metadata?.description === "Front and back only" && tee?.metadata?.quote_line_id === "lk_tee", tee)
+check("total unchanged by the wording: $101.59", Number(o?.total) === 101.59, o?.total)
+
+q = (await A("GET", `/admin/quotes/${pkQuoteId}`)).body.quote
+r = await A("POST", `/admin/quotes/${pkQuoteId}`, {
+  expected_updated_at: q.updated_at,
+  line_items: [
+    { id: "lk_tee", title: "Printed oversized tee", quantity: 1, unit_price: 81.59, description: "Front and back only" },
+    { id: "lk_post", title: "Postage", quantity: 1, unit_price: 15 },
+    { id: "lk_fee", title: "Artwork tidy-up", quantity: 0, unit_price: 20 },
+  ],
+})
+r = await A("GET", `/admin/quotes/${pkQuoteId}/order-lines`)
+const zeroed = r.body.changed ?? []
+check("quantity 0 listed as coming off", zeroed.length === 1 && zeroed[0].quantity === 0 && zeroed[0].reason === "quantity 0 on the quote", r.body)
+r = await A("POST", `/admin/quotes/${pkQuoteId}/order-lines`, { item_ids: zeroed.map((c) => c.item_id) })
+o = await orderMoney(pkOrderId)
+check("fee off the order: total $81.59", r.status === 200 && Number(o?.total) === 81.59, o?.total)
+r = await A("GET", `/admin/quotes/${pkQuoteId}/order-lines`)
+check("afterwards quote and order match", r.body.lines?.length === 0 && r.body.changed?.length === 0, r.body)
+
+r = await A("POST", `/admin/orders/${pkOrderId}/email-invoice`, {})
+check("Email invoice still works after all that (no Stripe here: sends without a card button)", r.status === 200 || r.status === 502, r.status)
 
 process.exit(summary(new URL("./t22.json", import.meta.url).pathname) ? 1 : 0)

@@ -8,6 +8,7 @@ import { parseNotificationEmailList } from "../../../../../lib/notification-reci
 import { orderInboxAddress } from "../../../../../lib/order-inbox-alias"
 import { EmailTemplates } from "../../../../../modules/email-notifications/templates"
 import { openPaymentLinkUrl } from "../../../../../services/stripe-payment-link/open-link"
+import { replaceStaleAmountLinks } from "../../../../../services/stripe-payment-link/close-paid-links"
 import {
   generateReceiptPdf,
   loadReceiptOrder,
@@ -104,7 +105,11 @@ export async function POST(req: MedusaRequest, res: MedusaResponse) {
 
   // One email per recipient (repo convention — same loop shape as the
   // merchant-inbox sends in order-placed.ts). PDF generated once above.
-  const payLinkUrl = await openPaymentLinkUrl(req.scope, orderId)
+  // A link left at an old total is renewed first (order #184); if that fails,
+  // send no card button rather than one that charges the wrong amount.
+  const payLinkUrl = await replaceStaleAmountLinks(req.scope, orderId)
+    .then(() => openPaymentLinkUrl(req.scope, orderId))
+    .catch(() => null)
   const sent: string[] = []
   const failed: Array<{ to: string; error: string }> = []
   for (const to of targets) {

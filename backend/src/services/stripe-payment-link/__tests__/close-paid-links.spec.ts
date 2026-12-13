@@ -1,4 +1,7 @@
-import { isOrderFullyPaid, linksToClose } from "../close-paid-links"
+import { createPaymentLink, deactivatePaymentLink } from "../create-link"
+import { isOrderFullyPaid, linksToClose, replaceStaleAmountLinks, staleAmountLinks } from "../close-paid-links"
+
+jest.mock("../create-link", () => ({ createPaymentLink: jest.fn(), deactivatePaymentLink: jest.fn() }))
 
 describe("isOrderFullyPaid", () => {
   it("is paid when the paid total covers the order (raw values as Medusa returns them)", () => {
@@ -27,5 +30,58 @@ describe("linksToClose", () => {
   })
   it("leaves the link that made this payment to its own webhook", () => {
     expect(linksToClose(links, "plink_a")).toEqual(["spl_b"])
+  })
+})
+
+describe("staleAmountLinks", () => {
+  const link = (id: string, scenario: string, amount: unknown, status = "open") => ({ id, scenario, amount, status })
+
+  it("switches off the full link still charging the old total (order #184: $96.59 → $81.59 owing)", () => {
+    expect(staleAmountLinks([link("a", "full", "96.59")], 8159)).toEqual(["a"])
+  })
+
+  it("keeps a link that already charges what's owed, and deposit / manual links staff set", () => {
+    const links = [link("a", "full", { value: "81.59" }), link("d", "deposit", 40), link("m", "manual", 10), link("p", "full", 96.59, "paid")]
+    expect(staleAmountLinks(links, 8159)).toEqual([])
+  })
+
+  it("catches a stale balance link too", () => {
+    expect(staleAmountLinks([link("b", "balance", 25)], 4000)).toEqual(["b"])
+  })
+})
+
+describe("replaceStaleAmountLinks", () => {
+  const container = (links: any[], summary: Record<string, unknown>) => {
+    const locked: string[] = []
+    const services: Record<string, any> = {
+      locking: { execute: (key: string, job: () => Promise<unknown>) => (locked.push(key), job()) },
+      stripe_payment_link: { listStripePaymentLinks: async () => links },
+      order: { retrieveOrder: async () => ({ id: "order_1", display_id: 184, currency_code: "aud", summary }) },
+    }
+    return { locked, resolve: (key: string) => services[key] } as any
+  }
+  beforeEach(() => jest.clearAllMocks())
+
+  it("switches off the $96.59 link and opens one for $81.59 (order #184), under a per-order lock", async () => {
+    const c = container([{ id: "spl_1", status: "open", scenario: "full", amount: "96.59", quote_id: "qt_1" }], { current_order_total: 81.59, paid_total: 0 })
+    expect(await replaceStaleAmountLinks(c, "order_1")).toBe(1)
+    expect(c.locked).toEqual(["pay-link:order_1"])
+    expect(deactivatePaymentLink).toHaveBeenCalledWith(c, "spl_1")
+    expect(createPaymentLink).toHaveBeenCalledWith(c, {
+      amountCents: 8159, currency: "aud", scenario: "full", label: "Order #184", orderId: "order_1", quoteId: "qt_1",
+    })
+  })
+
+  it("asks for the balance once something is paid", async () => {
+    const c = container([{ id: "spl_1", status: "open", scenario: "full", amount: 145 }], { current_order_total: 145, paid_total: 120 })
+    await replaceStaleAmountLinks(c, "order_1")
+    expect(createPaymentLink).toHaveBeenCalledWith(c, expect.objectContaining({ amountCents: 2500, scenario: "balance", label: "Balance — Order #184" }))
+  })
+
+  it("touches nothing when the open link already matches, or there is no link", async () => {
+    expect(await replaceStaleAmountLinks(container([{ id: "spl_1", status: "open", scenario: "full", amount: 81.59 }], { current_order_total: 81.59 }), "order_1")).toBe(0)
+    expect(await replaceStaleAmountLinks(container([], { current_order_total: 81.59 }), "order_1")).toBe(0)
+    expect(deactivatePaymentLink).not.toHaveBeenCalled()
+    expect(createPaymentLink).not.toHaveBeenCalled()
   })
 })

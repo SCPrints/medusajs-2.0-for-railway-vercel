@@ -157,7 +157,7 @@ Click a heading to open it. Each is one line until you do.
 | --- | --- |
 | **Lines** | One row per garment and colour with the sizes, the margin when the Job pricer priced it, then total / paid / owing, the deposit and any open pay link. A line quoted without sizes shows **Sizes to confirm** and, once it's an order, an **Enter sizes** form. Always open |
 | **Artwork** | What the customer marked on the proof when they asked for changes (numbered pins) and who signed it off, the organisation's brand kit, print files and mockups, revised proofs, print sizes and positions in mm, the DTF gang sheet, the screen colour check, and DPI and vectorising flags |
-| **Quote** | On jobs that started as a quote: Email customer…, status, assignee, the lines, the Studio popup and the mood board. Once it's an order, edit the quote lines (add, change a price or quantity, delete), **Save line items**, then **Update order** in the orange bar puts the changes on the order. The **Lines** table at the top always shows the order |
+| **Quote** | On jobs that started as a quote: Email customer…, status, assignee, the lines, the Studio popup and the mood board. Once it's an order, change it here: see [Changing a job after it's an order](#changing-a-job-after-its-an-order). The **Lines** table at the top always shows the order |
 | **Production** | Stage tracks (artwork / blanks / production), print recipes, production photos, rejects, the packing check, and the customer's problem reports and size-swap requests from their account |
 | **Delivery** | Delivery address (or pick-up), team order details (packing, roster, names and numbers), split deliveries, the shipping decision, where the blanks come from, AS Colour / Aussie Pacific / bottle-shop dropship, AusPost parcels, the Drive folder |
 | **Owner & CC** | The order's owner, watchers (up to 5 extra emails CC'd on stage emails), the NPS score |
@@ -189,6 +189,33 @@ When a job goes stale its owner gets a task in My tasks (high priority, urgent a
 ### Medusa's own order page
 
 `/app/orders/<id>` keeps the things only Medusa can do: refunds, order edits, returns, cancelling, capturing a payment, and changing the address or email. A one-line bar at the top shows the job number, stage and next step, with **Open job**. Everything else is in the job window.
+
+### Changing a job after it's an order
+
+Always change it through the job's **Quote** section, not Medusa's own order edit: the quote is what the orange bar compares the order with, so an edit made only on the order shows up there as a difference and **Update order** would put the quote's version back.
+
+1. Open the job, then the **Quote** section. Change the lines and click **Save line items**. This changes the quote only.
+2. An **orange bar** appears under the lines: "Not on order #… yet: …" and/or "Different on order #…: …". Read it: it lists exactly what will change. Click **Update order** (or **Add to order**).
+3. The **Lines** table, the total and the amount owing now show the new figures. Any open card pay link is switched to the new amount by itself.
+4. To send the customer the new invoice, use **Email invoice** under Invoice & payment. Its "Pay by card" button asks for the new amount.
+
+No orange bar after you saved? Then the order already matches the quote. If the Lines table still looks wrong, that's a bug: tell Sean, with the job number.
+
+| You want to | Do this in the Quote section | What the orange bar says |
+| --- | --- | --- |
+| Change a price or quantity | Change it, save | "Tee 4 × $44.99 → 4 × $45.00" |
+| Take a line off | Delete it (or set its quantity to 0), save | "Extra fee comes off (deleted from the quote)" |
+| Add a fee, garment or postage | **Add custom line** / **Add product**, save | "Not on order #… yet: …" |
+| Change a line's title or description | Change it, save | "Tee: renamed …, description …" (no money moves) |
+| Customer picks up instead of delivery | **Delivery** section → pick up. Postage comes off | "Postage comes off (customer picks up)" |
+| Customer now wants it delivered | **Delivery** section → enter the address | "Not on order #… yet: Postage …" |
+| Change a postage price | Delete the postage line, add a new "Postage" line at the new price, save | Both: old one comes off, new one added |
+| Change a garment's size or colour | Delete the line, **Add product** with the right size/colour, save. (Sizes still to come? Use **Enter sizes** on the line instead) | Old line comes off, new one added |
+| Change the artwork | Not through the quote: the Studio is locked once accepted. Upload under Artwork → Customizer print & preview, or **Create revised proof** | — |
+
+Quoted postage is only charged for delivery: a customer who ticks "I'll pick it up" on the accept page isn't charged it.
+
+Every row above is checked automatically on a throwaway copy of the backend (`pnpm test:portal`, the quote → order checks in `scripts/portal-e2e/t22-quote-order-sync.mjs`) before backend changes go live.
 
 ---
 
@@ -249,7 +276,7 @@ The quoting calculator for bigger jobs: garment groups with a colour × size gri
 
 ### Accepting is ordering
 
-On the accept page the customer gives a delivery address (or picks pick-up). The order is created at the quoted prices, the tax invoice is emailed, and a card payment link is offered.
+On the accept page the customer gives a delivery address (or picks pick-up). The order is created at the quoted prices, the tax invoice is emailed, and a card payment link is offered. A customer who picks pick-up isn't charged the quote's postage line.
 
 - **Accepted but no order?** The job is flagged within a business day and the owner gets a task. Convert it by hand from the job: **Convert to order** asks for the delivery address.
 - **Cancelled orders don't un-accept the quote.** The quote stays accepted with a note; the customer needs a fresh quote to re-order.

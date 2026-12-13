@@ -14,6 +14,7 @@ import {
 } from "../../../../../lib/scp-screen-print-pricing"
 import { screenJobQuantityByLine } from "../../../../../lib/scp-decoration-pricing"
 import { writeAudit } from "../../../../../lib/audit-log"
+import { mirrorOrderLinesToQuote } from "../../../../../services/quote/add-lines-to-order"
 import { AUDIT_ACTION, AUDIT_ENTITY } from "../../../../../lib/audit-entities"
 
 /**
@@ -154,31 +155,32 @@ export async function POST(req: MedusaRequest, res: MedusaResponse) {
     .map(([side, n]) => `${side}=${n}`)
     .join(", ")} (was ${breakdown.map((e) => `${e.side}=${e.colours}`).join(", ")}).`
 
+  const items: Array<{
+    id: string
+    quantity: number
+    unit_price?: number
+    internal_note?: string
+  }> = [
+    {
+      id: line.id,
+      quantity,
+      unit_price: newUnitPrice,
+      internal_note,
+    },
+  ]
+  if (setupLine && setupLine.quantity !== newScreens && newScreens > 0) {
+    items.push({
+      id: setupLine.id,
+      quantity: newScreens,
+      internal_note: `Screen setup corrected to ${newScreens} screens.`,
+    })
+  }
+
   // Order edit: begin → update item(s) → request → confirm.
   await beginOrderEditOrderWorkflow(req.scope).run({
     input: { order_id: orderId },
   })
   try {
-    const items: Array<{
-      id: string
-      quantity: number
-      unit_price?: number
-      internal_note?: string
-    }> = [
-      {
-        id: line.id,
-        quantity,
-        unit_price: newUnitPrice,
-        internal_note,
-      },
-    ]
-    if (setupLine && setupLine.quantity !== newScreens && newScreens > 0) {
-      items.push({
-        id: setupLine.id,
-        quantity: newScreens,
-        internal_note: `Screen setup corrected to ${newScreens} screens.`,
-      })
-    }
     await orderEditUpdateItemQuantityWorkflow(req.scope).run({
       input: { order_id: orderId, items },
     })
@@ -199,6 +201,13 @@ export async function POST(req: MedusaRequest, res: MedusaResponse) {
     }
     throw err
   }
+
+  // An order from a quote: the quote takes the new figures too (see mirrorOrderLinesToQuote).
+  await mirrorOrderLinesToQuote(
+    req.scope,
+    orderId,
+    items.map((i) => ({ item_id: i.id, quantity: i.quantity, unit_price: i.unit_price }))
+  ).catch((err) => console.warn("[screen-reprice] quote mirror failed", err))
 
   // Persist the corrected breakdown into the line metadata so admin widgets +
   // any later recompute see the staff-corrected colour counts.

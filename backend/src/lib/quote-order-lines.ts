@@ -13,9 +13,12 @@
  * without a DB.
  */
 
+import { isFreightLine } from "./quote-freight"
+
 export type QuoteLineLike = {
   id?: string | null
   title?: string | null
+  description?: string | null
   quantity?: number | null
   unit_price?: number | null
   variant_id?: string | null
@@ -46,7 +49,9 @@ export function quoteLinesMissingFromOrder<T extends QuoteLineLike>(
   lines: T[],
   items: OrderItemLike[],
   // Conversion turns postage lines into the order's shipping (data.quote_line_id), not items.
-  shippingMethods: Array<{ data?: Record<string, unknown> | null }> = []
+  shippingMethods: Array<{ data?: Record<string, unknown> | null }> = [],
+  // A pickup order owes no postage: its postage lines aren't missing (order #184).
+  opts: { pickup?: boolean } = {}
 ): T[] {
   const linked = new Set(
     [...items.map((i) => i.metadata?.quote_line_id), ...shippingMethods.map((m) => m.data?.quote_line_id)].filter(
@@ -65,6 +70,7 @@ export function quoteLinesMissingFromOrder<T extends QuoteLineLike>(
 
   return lines.filter((l) => {
     if (!(Number(l.quantity ?? 0) > 0) || !norm(l.title)) return false
+    if (opts.pickup && isFreightLine(l)) return false
     if (l.id && linked.has(l.id)) return false
     // A design's lines share a group; Enter sizes splits them, so any match counts.
     if (l.group_id && legacyGroups.has(l.group_id)) return false
@@ -79,7 +85,11 @@ export function quoteLinesMissingFromOrder<T extends QuoteLineLike>(
   })
 }
 
-/** An order line whose quote line was repriced, requantified or deleted after conversion. quantity 0 = take it off. */
+/**
+ * An order line whose quote line was repriced, requantified, reworded or
+ * deleted after conversion. quantity 0 = take it off. to_title /
+ * to_description: the wording changed (no money moves).
+ */
 export type OrderLineChange = {
   item_id: string
   title: string
@@ -87,6 +97,10 @@ export type OrderLineChange = {
   from_unit_price: number
   quantity: number
   unit_price: number
+  /** Why it comes off, when quantity is 0. */
+  reason?: string
+  to_title?: string
+  to_description?: string
 }
 
 const cents = (n: number) => Math.round((n + Number.EPSILON) * 100) / 100
@@ -98,7 +112,7 @@ const cents = (n: number) => Math.round((n + Number.EPSILON) * 100) / 100
  * quote_line_id. A quote line Enter sizes split into several order lines is
  * only ever taken off whole, never repriced: each size can carry its own price.
  */
-export function orderLinesChangedOnQuote(lines: QuoteLineLike[], items: OrderItemLike[]): OrderLineChange[] {
+export function orderLinesChangedOnQuote(lines: QuoteLineLike[], items: OrderItemLike[], opts: { pickup?: boolean } = {}): OrderLineChange[] {
   const live = items.filter((i) => i.id && typeof i.metadata?.quote_line_id === "string" && num(i.quantity) > 0)
   const byId = new Map(lines.filter((l) => l.id).map((l) => [String(l.id), l]))
   const count = new Map<string, number>()
@@ -109,15 +123,53 @@ export function orderLinesChangedOnQuote(lines: QuoteLineLike[], items: OrderIte
     const qid = i.metadata!.quote_line_id as string
     const from = { item_id: String(i.id), title: String(i.title ?? ""), from_quantity: num(i.quantity), from_unit_price: cents(num(i.unit_price)) }
     const l = byId.get(qid)
-    if (!l) {
-      out.push({ ...from, quantity: 0, unit_price: from.from_unit_price })
+    // Quantity 0 on the quote means "off", same as deleting it (conversion skips it too).
+    // Postage added as a line while the job was delivered comes off once it's pickup.
+    const off = !l
+      ? "deleted from the quote"
+      : l.quantity != null && Number(l.quantity) === 0
+        ? "quantity 0 on the quote"
+        : opts.pickup && isFreightLine(l)
+          ? "customer picks up"
+          : null
+    if (off) {
+      out.push({ ...from, quantity: 0, unit_price: from.from_unit_price, reason: off })
       continue
     }
-    if ((count.get(qid) ?? 0) > 1) continue
+    // Enter sizes swapped the quoted line for size lines (own variant, title and prices): only deletion carries.
+    if ((count.get(qid) ?? 0) > 1 || (l.variant_id ?? null) !== (i.variant_id ?? null)) continue
     const qty = Number(l.quantity)
     const quantity = Number.isInteger(qty) && qty > 0 ? qty : from.from_quantity
     const unit_price = l.unit_price == null || !Number.isFinite(Number(l.unit_price)) ? from.from_unit_price : cents(Number(l.unit_price))
-    if (quantity !== from.from_quantity || unit_price !== from.from_unit_price) out.push({ ...from, quantity, unit_price })
+    const title = String(l.title ?? "").trim()
+    const description = String(l.description ?? "").trim()
+    const words = {
+      ...(title && title !== from.title ? { to_title: title } : {}),
+      ...(description !== String(i.metadata?.description ?? "").trim() ? { to_description: description } : {}),
+    }
+    if (quantity !== from.from_quantity || unit_price !== from.from_unit_price || Object.keys(words).length)
+      out.push({ ...from, quantity, unit_price, ...words })
   }
   return out
+}
+
+export type ShippingMethodLike = { id?: string | null; name?: string | null; amount?: unknown; data?: Record<string, unknown> | null }
+
+/**
+ * Postage that conversion made the order's shipping (data.quote_line_id), since
+ * deleted from the quote, or on an order now marked pickup (order #184: the
+ * customer picks up, the $15 stayed). Same shape as an item change with quantity 0, so the callout and
+ * "Update order" take it with the rest; item_id is the shipping method id.
+ * A repriced postage line is not carried: Medusa's order edit can't reprice
+ * a shipping method (SHIPPING_UPDATE is a no-op).
+ */
+export function shippingRemovedFromQuote(lines: QuoteLineLike[], methods: ShippingMethodLike[], opts: { pickup?: boolean } = {}): OrderLineChange[] {
+  const live = new Set(lines.filter((l) => l.id && Number(l.quantity ?? 0) > 0).map((l) => String(l.id)))
+  return methods
+    .filter((m) => m.id && typeof m.data?.quote_line_id === "string" && (opts.pickup || !live.has(m.data.quote_line_id)))
+    .map((m) => {
+      const amount = cents(num(m.amount))
+      const reason = live.has(m.data!.quote_line_id as string) ? "customer picks up" : "deleted from the quote"
+      return { item_id: String(m.id), title: String(m.name ?? "Postage"), from_quantity: 1, from_unit_price: amount, quantity: 0, unit_price: amount, reason }
+    })
 }

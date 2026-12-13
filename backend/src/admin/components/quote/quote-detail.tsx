@@ -1366,7 +1366,7 @@ export function QuoteDetail({
         ) : null}
         <Text size="xsmall" className="text-ui-fg-muted mt-2">
           {convertedOrderId
-            ? "This quote is already an order. Saving lines changes the quote only — then “Update order” puts new lines, price and quantity changes, and deleted lines on the order. A line split into sizes keeps its own prices."
+            ? "This quote is already an order. Saving lines changes the quote only — then “Update order” (orange box, appears after saving) puts new lines, price, quantity and wording changes, deleted lines and postage on the order. A line split into sizes keeps its own prices. To change a garment’s size or colour, delete the line and add the new one."
             : studioOpen
             ? "Studio window open — finish or close it to save line-item edits. Designs save to the quote automatically."
             : "Studio designs auto-save to the quote. Use “Save line items” after editing quantities, prices, or descriptions."}
@@ -1388,7 +1388,28 @@ export function QuoteDetail({
  * and saves through the same route, refusing a save made from a stale read.
  */
 type MissingOrderLine = { id: string; title: string; quantity: number; unit_price: number | null }
-type ChangedOrderLine = { item_id: string; title: string; from_quantity: number; from_unit_price: number; quantity: number; unit_price: number }
+type ChangedOrderLine = {
+  item_id: string
+  title: string
+  from_quantity: number
+  from_unit_price: number
+  quantity: number
+  unit_price: number
+  reason?: string
+  to_title?: string
+  to_description?: string
+}
+
+/** One line of the orange box: what Update order will do to this order line. */
+const describeChange = (c: ChangedOrderLine, money: (n: number | null) => string) => {
+  if (!c.quantity) return `${c.title} comes off (${c.reason ?? "deleted from the quote"})`
+  const parts: string[] = []
+  if (c.quantity !== c.from_quantity || c.unit_price !== c.from_unit_price)
+    parts.push(`${c.from_quantity} × ${money(c.from_unit_price)} → ${c.quantity} × ${money(c.unit_price)}`)
+  if (c.to_title) parts.push(`renamed “${c.to_title}”`)
+  if (c.to_description != null) parts.push(c.to_description ? `description “${c.to_description}”` : "description removed")
+  return `${c.title}: ${parts.join(", ")}`
+}
 
 /** Quote lines added, changed or deleted after conversion, with a button to carry them onto the order. */
 function OrderLinesCallout({
@@ -1404,6 +1425,7 @@ function OrderLinesCallout({
 }) {
   const [lines, setLines] = useState<MissingOrderLine[]>([])
   const [changed, setChanged] = useState<ChangedOrderLine[]>([])
+  const [held, setHeld] = useState<Array<{ id: string; title: string; amount: number | null }>>([])
   const [adding, setAdding] = useState(false)
   const url = `/admin/quotes/${encodeURIComponent(quoteId)}/order-lines`
 
@@ -1411,10 +1433,11 @@ function OrderLinesCallout({
     let live = true
     fetch(url, { credentials: "include" })
       .then((r) => (r.ok ? r.json() : { lines: [] }))
-      .then((j: { lines?: MissingOrderLine[]; changed?: ChangedOrderLine[] }) => {
+      .then((j: { lines?: MissingOrderLine[]; changed?: ChangedOrderLine[]; postage_held?: typeof held }) => {
         if (!live) return
         setLines(j.lines ?? [])
         setChanged(j.changed ?? [])
+        setHeld(j.postage_held ?? [])
       })
       .catch(() => {})
     return () => {
@@ -1422,7 +1445,7 @@ function OrderLinesCallout({
     }
   }, [url, refreshKey])
 
-  if (!lines.length && !changed.length) return null
+  if (!lines.length && !changed.length && !held.length) return null
   const money = (n: number | null) => (n == null ? "catalog price" : `$${n.toFixed(2)}`)
   const order = `order${displayId ? ` #${displayId}` : ""}`
   return (
@@ -1436,44 +1459,45 @@ function OrderLinesCallout({
         {changed.length ? (
           <Text size="small">
             Different on {order}:{" "}
-            {changed
-              .map((c) =>
-                c.quantity
-                  ? `${c.title} ${c.from_quantity} × ${money(c.from_unit_price)} → ${c.quantity} × ${money(c.unit_price)}`
-                  : `${c.title} comes off (deleted from the quote)`
-              )
-              .join(", ")}
+            {changed.map((c) => describeChange(c, money)).join("; ")}
+          </Text>
+        ) : null}
+        {held.length ? (
+          <Text size="small" className="text-ui-fg-subtle">
+            Not charged, the job is set to pick up: {held.map((h) => `${h.title} (${money(h.amount)})`).join(", ")}. To charge it, enter the address in the Delivery section.
           </Text>
         ) : null}
       </div>
-      <Button
-        size="small"
-        variant="secondary"
-        isLoading={adding}
-        onClick={async () => {
-          setAdding(true)
-          try {
-            const res = await fetch(url, {
-              method: "POST",
-              credentials: "include",
-              headers: { "Content-Type": "application/json" },
-              body: JSON.stringify({ line_ids: lines.map((l) => l.id), item_ids: changed.map((c) => c.item_id) }),
-            })
-            const json = await res.json().catch(() => ({}))
-            if (!res.ok) throw new Error((json as any)?.error ?? `HTTP ${res.status}`)
-            toast.success(`Order updated: ${(json as any).added} added, ${(json as any).changed} changed`)
-            setLines([])
-            setChanged([])
-            await onAdded()
-          } catch (err: any) {
-            toast.error(err?.message ?? "Couldn't update the order")
-          } finally {
-            setAdding(false)
-          }
-        }}
-      >
-        {changed.length ? "Update order" : "Add to order"}
-      </Button>
+      {lines.length || changed.length ? (
+        <Button
+          size="small"
+          variant="secondary"
+          isLoading={adding}
+          onClick={async () => {
+            setAdding(true)
+            try {
+              const res = await fetch(url, {
+                method: "POST",
+                credentials: "include",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ line_ids: lines.map((l) => l.id), item_ids: changed.map((c) => c.item_id) }),
+              })
+              const json = await res.json().catch(() => ({}))
+              if (!res.ok) throw new Error((json as any)?.error ?? `HTTP ${res.status}`)
+              toast.success(`Order updated: ${(json as any).added} added, ${(json as any).changed} changed. Any open pay link now asks for the new amount.`)
+              setLines([])
+              setChanged([])
+              await onAdded()
+            } catch (err: any) {
+              toast.error(err?.message ?? "Couldn't update the order")
+            } finally {
+              setAdding(false)
+            }
+          }}
+        >
+          {changed.length ? "Update order" : "Add to order"}
+        </Button>
+      ) : null}
     </div>
   )
 }
