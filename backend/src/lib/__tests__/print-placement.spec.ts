@@ -39,6 +39,8 @@ describe("computeSidePlacements", () => {
     expect(p.widthMm).toBe(80)
     expect(p.offsetXMm).toBe(-60)
     expect(formatPlacement(p)).toContain("60 mm left of centre (as viewed)")
+    // The customer proof gives the size only: the offset distracted from the mockup.
+    expect(formatPlacementShort(p)).toBe("80 × 80 mm")
   })
 
   it("boxes every piece of artwork on a side together", () => {
@@ -84,7 +86,7 @@ describe("computeSidePlacements", () => {
     const [cap] = computeSidePlacements(logo, "AS Colour Access Cap 1130 — Bone")
     expect(cap.sized).toBe(false)
     expect(formatPlacement(cap)).toBe("left of centre (as viewed)")
-    expect(formatPlacementShort(cap)).not.toMatch(/mm/)
+    expect(formatPlacementShort(cap)).toBeNull() // proof falls back to the print size band
     expect(computeSidePlacements(logo, "Carrie Tote Bag")[0].sized).toBe(false)
     expect(computeSidePlacements(logo, "Staple Tee")[0].sized).toBe(true)
     expect(measuresInMm("Bucket Hat")).toBe(false)

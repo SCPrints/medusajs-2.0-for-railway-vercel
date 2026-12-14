@@ -118,8 +118,11 @@ export function formatPlacement(p: SidePlacement): string {
   return `${p.widthMm} × ${p.heightMm} mm${down} · ${across(p)}`
 }
 
-/** Customer proof: "92 × 110 mm · centred" (no internal print-zone jargon). */
-export function formatPlacementShort(p: SidePlacement): string {
-  if (!p.sized) return across(p)
-  return `${p.widthMm} × ${p.heightMm} mm · ${across(p)}`
+/**
+ * Customer proof: "92 × 110 mm", size only. The position ("8 mm left of centre") is
+ * staff detail: on a proof it distracts from the mockup (Sean, 14 Dec 2026). Null when
+ * there are no real millimetres (caps, bags): the proof shows the print size band instead.
+ */
+export function formatPlacementShort(p: SidePlacement): string | null {
+  return p.sized ? `${p.widthMm} × ${p.heightMm} mm` : null
 }

@@ -499,8 +499,8 @@ function buildPageData(
     return globalSizeId ? (PRINT_SIZE_LABELS[globalSizeId] ?? "") : ""
   }
 
-  // Measured size + horizontal position in mm, when the design's layout is
-  // stored inline (archived quote designs fall back to the cm estimate).
+  // Measured size in mm, when the design's layout is stored inline (archived
+  // quote designs, and caps/bags with no real mm, fall back to the size band).
   const placementBySide = new Map(
     computeSidePlacements(placementDesign ?? rawDesign, productTitle).map((p) => [p.side, formatPlacementShort(p)])
   )
