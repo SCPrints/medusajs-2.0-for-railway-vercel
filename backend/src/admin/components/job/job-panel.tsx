@@ -5,7 +5,7 @@ import { useEffect, useRef, useState, type ComponentType, type ReactNode } from 
 import { JOB_PHASES, threadTimes, type NextActionKind } from "../../../lib/job-state"
 import type { JobActivity, JobView } from "../../../lib/job-view"
 import { ARTWORK_STAGE_LABEL, BLANKS_STAGE_LABEL, DOWNSTREAM_STAGE_LABEL } from "../../../lib/production-stage"
-import { chaseDraft, markDoneNothingToMake, ONE_CLICK, performNextAction, takeJob } from "./actions"
+import { chaseDraft, closeJob, ONE_CLICK, performNextAction, takeJob } from "./actions"
 import { TaskQuickAdd } from "../task-quick-add"
 import { AddressFields, ConvertAddressForm, addressComplete, addressPayload, blankAddress, toAddressDraft, type AddressDraft } from "./convert-address-form"
 import { CustomerRequests } from "./customer-requests"
@@ -227,23 +227,24 @@ export function JobPanel({ job, order, onChanged }: Props) {
     }
   }
 
-  // An artwork fix or setup-only charge: nothing to print, buy or post.
+  // Collected at the counter (a gang sheet), or nothing to print, buy or post.
+  // A staff choice: custom lines can't tell a gang sheet from a garment job.
   // Not offered once the order has shipped (the normal stages finish it).
-  const canMarkDone =
+  const canClose =
     !!orderId && job.order?.status !== "canceled" && !["shipped", "delivered"].includes(job.order?.tracks.downstream ?? "")
-  const markDone = async () => {
+  const close = async () => {
     if (!orderId) return
     const ok = window.confirm(
-      "Mark this job done? Use it when there's nothing to make or send (an artwork fix, a setup charge).\n\n" +
+      "Close this job? Use it when the customer has collected it, or there's nothing to make or send.\n\n" +
         "Artwork, Blanks, Production, Shipped and Delivered are all ticked off in one go. The customer gets no email. Money still owing stays on Chase balance."
     )
     if (!ok) return
     try {
-      await markDoneNothingToMake(orderId)
-      toast.success("Job done")
+      await closeJob(orderId)
+      toast.success("Job closed")
       onChanged()
     } catch (err: any) {
-      toast.error(err?.message ?? "Couldn't mark it done")
+      toast.error(err?.message ?? "Couldn't close the job")
     }
   }
 
@@ -357,6 +358,9 @@ export function JobPanel({ job, order, onChanged }: Props) {
             {verbs.map((v) => (
               <Button key={v.key} size="small" variant="secondary" onClick={() => setVerb(v.key)}>{v.label}</Button>
             ))}
+            {canClose ? (
+              <Button size="small" variant="secondary" title="Collected, or nothing to make or send: ticks off every stage in one go" onClick={close}>Close job</Button>
+            ) : null}
             {job.quote && !job.order ? (
               job.quote.has_job_pricer ? (
                 <Button size="small" variant="secondary" asChild><AppLink href={pricerHref(job.quote.id)}>Edit in pricer</AppLink></Button>
@@ -391,9 +395,6 @@ export function JobPanel({ job, order, onChanged }: Props) {
                   <DropdownMenu.Item onClick={copyJobLink}>Copy job link</DropdownMenu.Item>
                   {job.quote && !order ? (
                     <DropdownMenu.Item onClick={closeAsDuplicate}>Close: handled on another job</DropdownMenu.Item>
-                  ) : null}
-                  {canMarkDone ? (
-                    <DropdownMenu.Item onClick={markDone}>Mark done: nothing to make</DropdownMenu.Item>
                   ) : null}
                 </DropdownMenu.Content>
               </DropdownMenu>

@@ -162,8 +162,8 @@ describe("POST /admin/orders/:id/production-stage — readiness check", () => {
   })
 })
 
-// Job → More → Mark done: nothing to make (markDoneNothingToMake in admin/components/job/actions.ts).
-describe("POST /admin/orders/:id/production-stage — nothing to make", () => {
+// Job → Close job (closeJob in admin/components/job/actions.ts): collected, or nothing to make.
+describe("POST /admin/orders/:id/production-stage — close job", () => {
   const artworkFix = (): AnyOrder => ({
     id: "order-151",
     metadata: { artwork_stage: "pending", blanks_stage: "not_started", production_stage: "received" },
@@ -173,7 +173,7 @@ describe("POST /admin/orders/:id/production-stage — nothing to make", () => {
     artwork_stage: "approved",
     blanks_stage: "arrived",
     production_stage: "delivered",
-    override_reason: "Nothing to make or send",
+    override_reason: "Closed: collected, or nothing to make or send",
   }
 
   it("closes all three tracks in one move, with the reason in the history and no customer-email stage", async () => {
@@ -187,7 +187,7 @@ describe("POST /admin/orders/:id/production-stage — nothing to make", () => {
     expect(order.metadata).toMatchObject({ artwork_stage: "approved", blanks_stage: "arrived", production_stage: "delivered" })
     const history = order.metadata?.production_stage_history as { note?: string; track?: string }[]
     expect(history).toHaveLength(3)
-    for (const h of history) expect(h.note).toContain("Reason: Nothing to make or send")
+    for (const h of history) expect(h.note).toContain("Reason: Closed: collected, or nothing to make or send")
     // Only awaiting_approval and in_production email the customer; neither is entered.
     const toStages = (eventBus.emit as jest.Mock).mock.calls.map(([e]: any) => e.data.to_stage)
     expect(toStages.sort()).toEqual(["approved", "arrived", "delivered"])
