@@ -250,10 +250,9 @@ export const rewriteOwnR2UrlToPublic = (rawUrl: string): string => {
 const MAX_INLINE_IMAGE_EDGE = 3000
 
 /**
- * librsvg won't parse an SVG attribute over 10 MB ("Buffer size limit exceeded,
- * try XML_PARSE_HUGE"), and base64 adds a third. A 3000 px photo saved as PNG
- * went over it (2026-11-05: every render of a phone photo 500'd), so opaque
- * images shrink to JPEG, and a stored copy above this is rebuilt, not inlined.
+ * A 3000 px photo saved as PNG is ~3× the JPEG (2026-11-05: it broke librsvg's
+ * 10 MB attribute cap, now lifted with `unlimited`), so opaque images shrink to
+ * JPEG, and a stored copy above this is rebuilt, not inlined.
  */
 const MAX_INLINE_IMAGE_BYTES = 7 * 1024 * 1024
 
@@ -448,7 +447,9 @@ const rasterizeCustomizerSvgToCanvas = async (
   // rasters for hosted R2 URLs to shrink the payload, and sharp won't fetch
   // them — without this the artwork rasterizes blank.
   const inlinedSvg = await inlineRemoteSvgImages(svgBuffer.toString("utf8"))
-  let buf = await sharp(Buffer.from(inlinedSvg), { density })
+  // unlimited: lifts librsvg's 10 MB-per-attribute cap; a big transparent PNG inlined as base64 is over it
+  // (14 Dec 2026, every proof save of a 17 MB festive PNG 500'd). Inlined images are already capped at 3000 px.
+  let buf = await sharp(Buffer.from(inlinedSvg), { density, unlimited: true })
     .ensureAlpha()
     .png()
     .toBuffer()
@@ -656,7 +657,7 @@ const enlargeCropToPrintSize = async (
     if (start < 0) return crop
     const inner = inlined.slice(start) // drop the XML prolog / doctype: not allowed mid-document
     // SVG's own size in user units (density 72 = 1 px per unit); the frame may have been resized from it.
-    const own = await sharp(Buffer.from(inner), { density: 72 }).metadata()
+    const own = await sharp(Buffer.from(inner), { density: 72, unlimited: true }).metadata()
     if (!own.width || !own.height) return crop
     const ux = own.width / at.frameWidth
     const uy = own.height / at.frameHeight
@@ -668,7 +669,7 @@ const enlargeCropToPrintSize = async (
     const viewBox = [(at.left - pad) * ux, (at.top - pad) * uy, (cw + pad * 2) * ux, (ch + pad * 2) * uy].join(" ")
     const wrapped = `<svg xmlns="http://www.w3.org/2000/svg" width="${outW}" height="${outH}" viewBox="${viewBox}" preserveAspectRatio="none">${inner}</svg>`
 
-    const big = await sharp(Buffer.from(wrapped), { density: 72 })
+    const big = await sharp(Buffer.from(wrapped), { density: 72, unlimited: true })
       .ensureAlpha()
       .trim({ threshold: 8, lineArt: true })
       .png({ compressionLevel: 9 })

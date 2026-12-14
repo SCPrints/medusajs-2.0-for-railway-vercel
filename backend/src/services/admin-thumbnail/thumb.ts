@@ -56,7 +56,7 @@ const generate = async (sourceUrl: string, key: string): Promise<Buffer | null> 
   const source = Buffer.from(await res.arrayBuffer())
   if (source.length > SOURCE_MAX_BYTES) return null
 
-  const thumb = await sharp(source, { sequentialRead: true, limitInputPixels: 300_000_000 })
+  const thumb = await sharp(source, { sequentialRead: true, limitInputPixels: 300_000_000, unlimited: true }) // unlimited: big SVG uploads
     .rotate()
     .resize({ width: THUMB_EDGE, height: THUMB_EDGE, fit: "inside", withoutEnlargement: true })
     .webp({ quality: 78 })

@@ -182,7 +182,8 @@ async function artworkBuffer(url: string): Promise<Buffer | null> {
   const raw = await fetchImageBuffer(url)
   if (!raw) return null
   try {
-    let img = sharp(raw, { density: 300 }).ensureAlpha()
+    // unlimited: a big SVG upload is over librsvg's 10 MB attribute cap (render service, 14 Dec 2026).
+    let img = sharp(raw, { density: 300, unlimited: true }).ensureAlpha()
     try {
       img = sharp(await img.trim({ threshold: 1 }).png().toBuffer())
     } catch {

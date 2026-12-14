@@ -41,7 +41,8 @@ async function fetchPng(url: string | null, trim = false): Promise<Buffer | null
     if (!got) return null
     // Normalise anything (webp, svg, jpg) to a bounded PNG pdf-lib can embed.
     const src = got.buffer
-    const read = () => sharp(src, { density: 400 })
+    // unlimited: an SVG with a big picture inside is over librsvg's 10 MB attribute cap (render service, 14 Dec 2026).
+    const read = () => sharp(src, { density: 400, unlimited: true })
     // Artwork: drop transparent margins so it can be drawn at its true print size.
     const img = trim ? sharp(await read().trim().png().toBuffer().catch(() => read().png().toBuffer())) : read()
     return await img.resize({ width: 1800, height: 1800, fit: "inside", withoutEnlargement: true }).png().toBuffer()
@@ -53,7 +54,7 @@ async function fetchPng(url: string | null, trim = false): Promise<Buffer | null
 /** Ink colours in an artwork file (lib/dsp-inks inkClusters); null when sharp can't read it (PDF/AI). */
 export async function artworkInks(buf: Buffer): Promise<InkCluster[] | null> {
   try {
-    const data = await sharp(buf, { density: 150 }).resize({ width: 800, height: 800, fit: "inside", withoutEnlargement: true }).ensureAlpha().raw().toBuffer()
+    const data = await sharp(buf, { density: 150, unlimited: true }).resize({ width: 800, height: 800, fit: "inside", withoutEnlargement: true }).ensureAlpha().raw().toBuffer()
     return inkClusters(data)
   } catch {
     return null
@@ -87,7 +88,7 @@ export async function garmentColour(buf: Buffer): Promise<string | null> {
 /** The artwork flattened onto the garment colour — white ink opens blank on a white previewer. */
 export async function artworkPreview(buf: Buffer, garmentHex: string): Promise<Buffer | null> {
   try {
-    return await sharp(buf, { density: 300 }).resize({ width: 1800, height: 1800, fit: "inside", withoutEnlargement: true }).flatten({ background: garmentHex }).png().toBuffer()
+    return await sharp(buf, { density: 300, unlimited: true }).resize({ width: 1800, height: 1800, fit: "inside", withoutEnlargement: true }).flatten({ background: garmentHex }).png().toBuffer()
   } catch {
     return null // PDFs/AI files sharp can't read — DSP opens those in Illustrator anyway
   }
