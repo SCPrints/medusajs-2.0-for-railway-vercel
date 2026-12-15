@@ -205,7 +205,8 @@
   </div>
   <label class="row"><span>Upscale <button class="qm" data-help="scale" title="What does this do?">?</button></span>
     <select id="scale"><option value="1">1×</option><option value="2">2×</option><option value="3">3×</option><option value="4" selected>4×</option></select>
-    <small id="scaleInfo">Smooth curves need room. Output is capped at 6000 px.</small></label>
+    <small id="scaleInfo">Smooth curves need room. Output is capped at 6000 px.</small>
+    <small>Only Upscale changes the pixels. Export size just labels the print size, unless dots, Thicken lines or White outline are on.</small></label>
   <div id="flat2">
   <label class="row"><span>Old background colour <button class="qm" data-help="matte" title="What does this do?">?</button></span>
     <select id="matte"><option value="auto">Auto-detect</option><option value="black">Black</option><option value="white">White</option><option value="custom">Pick colour…</option><option value="none">None</option></select>
@@ -983,6 +984,7 @@ const HELP = {
   print: { title: "Export size", text: [
     "The size the artwork will be printed on the garment, in centimetres: <b>wide × tall</b>, measured across the design itself. Type either one and the other follows. Empty space round the design doesn't count: it is trimmed off when you download.",
     "The downloaded file is <b>saved at exactly this size</b>, so the print software opens it at the right size. <b>Don't resize it there.</b> The dots are made for this size, and shrinking the file afterwards blurs them into a pale patch. For another size, change it here and download again.",
+    "It doesn't change how many pixels the file has: <b>Upscale</b> does that. Two downloads at different Export sizes have the same pixels, unless halftone dots, Thicken lines or a white outline are on.",
     "It also sets the <b>dot size</b>, so dots come out the same real size whether the print is a pocket logo or a full back, and it runs the <b>Print checks</b> at the top: whether the file has enough pixels to look sharp at that size, whether the dots are a safe size, and whether any lines are too thin to print.",
     "The line under it names the <b>print size</b> the job falls in, by the same sizes the prices use: A6 up to 10 × 15 cm, A4 up to 21 × 30 cm, A3 up to 29 × 42 cm, Oversize up to 38 × 48 cm. A design fits a size either way up.",
   ] },
@@ -1064,6 +1066,7 @@ Object.assign(HELP, {
     "Makes the output bigger than the file that was loaded: 4× turns a 1000 px file into 4000 px. It can't add detail, but it gives the tool room to redraw jagged, stair-stepped edges as smooth curves.",
     "<b>4×</b> is the default and gives the smoothest edges. <b>1×</b> keeps the original pixels, stair-steps and all. Go lower only when you need a smaller file.",
     "The output is capped at 6000 px on its longest side, so big files only offer 1× or 2×. The edge settings adjust themselves to match, so the same slider values give the same look at any upscale.",
+    "<b>Just want a bigger file?</b> Pick the Upscale and download. You don't need to set the Export size: it doesn't change the pixels, it only labels the size the file opens at in the print software. It only changes the picture when halftone dots, Thicken lines or Add a white outline are on, because those are measured in real millimetres.",
   ] },
   matte: { title: "Old background colour", zoom: 24, text: [
     "The edge pixels of cut-out art are a blend of the art and the background it used to sit on. Left alone, that blend prints as a pale or dark ring round the design. This tells the tool which colour to take back out of those edge pixels.",
