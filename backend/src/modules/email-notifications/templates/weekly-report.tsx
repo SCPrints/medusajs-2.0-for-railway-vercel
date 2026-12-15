@@ -40,8 +40,17 @@ const change = (now: number | null, before: number | null, lowerIsBetter = false
 
 type Kpi = { label: string; value: string; was: string; delta: { label: string; color: string } }
 
+const overseas = (w: ReportWeek) => w.clicks - w.ausClicks
+
 const kpis = (a: ReportWeek, b: ReportWeek): Kpi[] => [
-  { label: "Clicks from Google", value: fmt(a.clicks), was: fmt(b.clicks), delta: change(a.clicks, b.clicks) },
+  { label: "Google clicks, Australia", value: fmt(a.ausClicks), was: fmt(b.ausClicks), delta: change(a.ausClicks, b.ausClicks) },
+  {
+    label: "Google clicks, overseas",
+    value: fmt(overseas(a)),
+    was: fmt(overseas(b)),
+    // Grey either way: overseas clicks are almost never customers, so neither direction is good or bad.
+    delta: { ...change(overseas(a), overseas(b)), color: FLAT },
+  },
   { label: "Times shown in Google", value: fmt(a.impressions), was: fmt(b.impressions), delta: change(a.impressions, b.impressions) },
   {
     label: "Average Google position",
@@ -64,7 +73,7 @@ export const WeeklyReportEmail = ({ report, charts, images, adminUrl }: WeeklyRe
   const a = report.latest
   const b = report.previous
   const cards = kpis(a, b)
-  const rows = [0, 2, 4, 6].map((i) => cards.slice(i, i + 2))
+  const rows = cards.flatMap((_, i) => (i % 2 ? [] : [cards.slice(i, i + 2)]))
   const chart = (id: string) => charts.find((c) => c.id === id)
   const chartImg = (id: string) => {
     const c = chart(id)
@@ -81,7 +90,7 @@ export const WeeklyReportEmail = ({ report, charts, images, adminUrl }: WeeklyRe
   }
 
   return (
-    <Base preview={`${fmt(a.clicks)} Google clicks, ${fmt(a.engaged)} engaged visits, ${a.orders} online orders (${money(a.revenue)}).`}>
+    <Base preview={`${fmt(a.ausClicks)} Google clicks from Australia, ${fmt(a.engaged)} engaged visits, ${a.orders} online orders (${money(a.revenue)}).`}>
       <Section>
         <Text style={{ margin: 0, fontSize: "12px", color: "#737373", textTransform: "uppercase", letterSpacing: "0.06em" }}>
           SC Prints weekly report
@@ -183,7 +192,8 @@ export const WeeklyReportEmail = ({ report, charts, images, adminUrl }: WeeklyRe
 
         <Hr style={{ margin: "18px 0", borderColor: "#e5e5e5" }} />
         <Text style={{ margin: 0, fontSize: "11px", color: "#9ca3af", lineHeight: "16px" }}>
-          Weeks run Monday to Sunday. Engaged visits are visits that lasted 10 seconds, saw two pages or did something; raw visit
+          Weeks run Monday to Sunday. Google clicks are split by where the searcher was: overseas clicks are almost never
+          customers, so they are kept apart. Engaged visits are visits that lasted 10 seconds, saw two pages or did something; raw visit
           counts are left out because most Direct visits are bots. Online orders are checkout orders (accepted quotes, cancelled
           and refunded orders left out). Sources: Google Search Console, Google Analytics and the shop's orders.
           {adminUrl ? (

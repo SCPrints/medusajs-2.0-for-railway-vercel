@@ -13,6 +13,9 @@ export type WeeklyRaw = {
   weekEnd: string
   weeks: number
   gscDays: GscDay[]
+  /** Clicks from searchers in Australia; the rest of gscDays is overseas. */
+  gscAusDays: GscDay[]
+  /** Searches for our name, from Australia. */
   gscBrandDays: GscDay[]
   gscQueries: { previous: GscQueryRow[]; latest: GscQueryRow[] }
   gaDays: { date: string; sessions: number; engaged: number; cartAdds: number; checkouts: number }[]
@@ -38,7 +41,11 @@ export type ReportWeek = {
   end: string
   /** "30 Nov" */
   label: string
+  /** Google clicks from every country. */
   clicks: number
+  /** Google clicks from Australia (overseas = clicks − ausClicks). */
+  ausClicks: number
+  /** Australian clicks on searches for our name. */
   brandClicks: number
   impressions: number
   /** Impression-weighted average Google position; null when no impressions. */
@@ -114,6 +121,7 @@ const emptyWeek = (start: string): ReportWeek => ({
   end: addDays(start, 6),
   label: dayLabel(start),
   clicks: 0,
+  ausClicks: 0,
   brandClicks: 0,
   impressions: 0,
   position: null,
@@ -145,6 +153,10 @@ export function buildWeeklyReport(raw: WeeklyRaw): WeeklyReport {
     positionWeight.set(w, (positionWeight.get(w) ?? 0) + d.position * d.impressions)
   }
   for (const w of weeks) w.position = w.impressions ? (positionWeight.get(w) ?? 0) / w.impressions : null
+  for (const d of raw.gscAusDays) {
+    const w = weekOf(d.date)
+    if (w) w.ausClicks += d.clicks
+  }
   for (const d of raw.gscBrandDays) {
     const w = weekOf(d.date)
     if (w) w.brandClicks += d.clicks

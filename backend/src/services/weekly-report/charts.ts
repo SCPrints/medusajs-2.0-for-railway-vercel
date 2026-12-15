@@ -15,6 +15,8 @@ const SERIES = ["#257de0", "#f47230", "#00b894", "#f2a600", "#ee7fac", "#008a17"
 const BLUE = SERIES[0]
 const BLUE_LIGHT = "#84b9f3"
 const BLUE_DARK = "#1b64be"
+// Overseas clicks: grey, because they are almost never customers.
+const OVERSEAS = "#a8a8a8"
 const TEXT = "#191919"
 const TEXT_2 = "#666666"
 const GRID = "#ebebeb"
@@ -123,25 +125,26 @@ const linePanel = (
   return out
 }
 
-/** Chart 1: Google clicks (generic vs our name), impressions and position, as three panels. */
+/** Chart 1: Google clicks (Australia by search type, then overseas), impressions and position, as three panels. */
 export function searchChartSvg(r: WeeklyReport): string {
   const w = r.weeks
   const n = w.length
   const last = r.latest
   let body = ""
 
-  // Panel 1: clicks, stacked generic (bottom) + brand (top).
+  // Panel 1: clicks, stacked Australia generic (bottom), Australia brand, overseas (top).
   let y = 14
-  body += panelTitle(y, "Clicks from Google", `${fmt(last.clicks)} last week`)
+  body += panelTitle(y, "Clicks from Google", `${fmt(last.ausClicks)} Australia · ${fmt(last.clicks - last.ausClicks)} overseas`)
   body += legend(
     [
-      { label: "Searches for what we do", color: BLUE },
-      { label: "Searches for SC Prints", color: BLUE_LIGHT },
+      { label: "Australia, what we do", color: BLUE },
+      { label: "Australia, our name", color: BLUE_LIGHT },
+      { label: "Overseas", color: OVERSEAS },
     ],
     0,
     y + 20,
-    2,
-    170
+    3,
+    150
   )
   const p1y = y + 32
   const p1h = 80
@@ -150,12 +153,21 @@ export function searchChartSvg(r: WeeklyReport): string {
   const bw = band(n) * 0.62
   w.forEach((x, i) => {
     const bx = xCenter(i, n) - bw / 2
-    const generic = Math.max(0, x.clicks - x.brandClicks)
-    const gh = (p1h * generic) / top1
-    const bh = (p1h * x.brandClicks) / top1
-    // 2px surface gap between the two segments; only the top one is rounded.
-    body += bh > 0 ? `<rect x="${bx}" y="${p1y + p1h - gh}" width="${bw}" height="${gh}" fill="${BLUE}"/>` : bar(bx, p1y + p1h - gh, bw, gh, BLUE)
-    if (bh > 0) body += bar(bx, p1y + p1h - gh - bh, bw, Math.max(0, bh - 2), BLUE_LIGHT)
+    const segments: [number, string][] = [
+      [Math.max(0, x.ausClicks - x.brandClicks), BLUE],
+      [x.brandClicks, BLUE_LIGHT],
+      [Math.max(0, x.clicks - x.ausClicks), OVERSEAS],
+    ]
+    const topIndex = segments.map(([v]) => v > 0).lastIndexOf(true)
+    let base = p1y + p1h
+    segments.forEach(([v, color], si) => {
+      const h = (p1h * v) / top1
+      if (h <= 0) return
+      // 2px surface gap above a lower segment; only the top segment is rounded.
+      const drawn = base < p1y + p1h ? Math.max(0, h - 2) : h
+      body += si === topIndex ? bar(bx, base - h, bw, drawn, color) : `<rect x="${bx}" y="${base - h}" width="${bw}" height="${drawn}" fill="${color}"/>`
+      base -= h
+    })
   })
 
   // Panel 2: impressions.

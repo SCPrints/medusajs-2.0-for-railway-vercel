@@ -12,6 +12,12 @@ const raw = (): WeeklyRaw => ({
     { date: "2026-12-05", clicks: 2, impressions: 200, position: 30 },
     { date: "2026-12-06", clicks: 1, impressions: 20, position: 10 },
   ],
+  // Australia only: the rest of gscDays is overseas.
+  gscAusDays: [
+    { date: "2026-11-23", clicks: 8, impressions: 80, position: 40 },
+    { date: "2026-11-30", clicks: 5, impressions: 150, position: 30 },
+    { date: "2026-12-05", clicks: 2, impressions: 150, position: 30 },
+  ],
   gscBrandDays: [{ date: "2026-12-01", clicks: 3, impressions: 5, position: 1 }],
   gscQueries: {
     previous: [
@@ -68,6 +74,8 @@ describe("buildWeeklyReport", () => {
     expect(r.previous.clicks).toBe(14)
     expect(r.latest.clicks).toBe(9)
     expect(r.latest.brandClicks).toBe(3)
+    // Australia vs overseas: 7 of 9 last week, 8 of 14 the week before.
+    expect([r.latest.ausClicks, r.previous.ausClicks]).toEqual([7, 8])
     expect(r.latest.impressions).toBe(420)
     // Impression-weighted: (200×30 + 200×30 + 20×10) / 420
     expect(r.latest.position).toBeCloseTo(29.05, 2)
@@ -130,6 +138,7 @@ describe("charts", () => {
       expect(s.startsWith("<svg")).toBe(true)
       expect(s).not.toMatch(/NaN|Infinity|undefined/)
     }
+    expect(searchChartSvg(r)).toContain("7 Australia · 2 overseas")
     expect(niceMax(42)).toBe(50)
     expect(niceMax(6584)).toBe(8000)
     expect(niceMax(2929)).toBe(3000)

@@ -37,7 +37,9 @@ export async function collectSearchAndTraffic(
     version: "v1",
     auth: buildGoogleJwt(["https://www.googleapis.com/auth/webmasters.readonly"]),
   })
-  const gscQuery = async (startDate: string, endDate: string, dimension: string, brandOnly = false) => {
+  const AUSTRALIA = { dimension: "country", operator: "equals", expression: "aus" }
+  const BRAND = { dimension: "query", operator: "includingRegex", expression: BRAND_QUERY_REGEX }
+  const gscQuery = async (startDate: string, endDate: string, dimension: string, filters: (typeof BRAND)[] = []) => {
     const res = await withTransientRetry(() =>
       gsc.searchanalytics.query({
         siteUrl: GSC_SITE_URL!,
@@ -48,11 +50,7 @@ export async function collectSearchAndTraffic(
           rowLimit: 1000,
           // "all" includes the last day or two that "final" still leaves out.
           dataState: "all",
-          ...(brandOnly && {
-            dimensionFilterGroups: [
-              { filters: [{ dimension: "query", operator: "includingRegex", expression: BRAND_QUERY_REGEX }] },
-            ],
-          }),
+          ...(filters.length && { dimensionFilterGroups: [{ filters }] }),
         },
       })
     )
@@ -87,10 +85,12 @@ export async function collectSearchAndTraffic(
     }))
   }
 
-  const [gscDays, gscBrandDays, previousQueries, latestQueries, gaDays, gaSources, gaEvents, gaPurchases] =
+  const [gscDays, gscAusDays, gscBrandDays, previousQueries, latestQueries, gaDays, gaSources, gaEvents, gaPurchases] =
     await Promise.all([
       gscQuery(from, weekEnd, "date"),
-      gscQuery(from, weekEnd, "date", true),
+      // A country filter keeps GSC's anonymised queries; only query filters drop them.
+      gscQuery(from, weekEnd, "date", [AUSTRALIA]),
+      gscQuery(from, weekEnd, "date", [BRAND, AUSTRALIA]),
       gscQuery(previousStart, previousEnd, "query"),
       gscQuery(latestStart, weekEnd, "query"),
       ga4Rows(["date"], ["sessions", "engagedSessions", "addToCarts", "checkouts"]),
@@ -112,6 +112,7 @@ export async function collectSearchAndTraffic(
     weekEnd,
     weeks: REPORT_WEEKS,
     gscDays: gscDays.map(day),
+    gscAusDays: gscAusDays.map(day),
     gscBrandDays: gscBrandDays.map(day),
     gscQueries: { previous: previousQueries, latest: latestQueries },
     gaDays: gaDays.map(({ d, m }) => ({
