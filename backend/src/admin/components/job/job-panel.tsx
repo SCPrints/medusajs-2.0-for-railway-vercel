@@ -276,6 +276,8 @@ export function JobPanel({ job, order, onChanged }: Props) {
       {/* ── Header ─────────────────────────────────────────────────────── */}
       <Container className="flex flex-col gap-y-4">
         <div className="flex flex-wrap items-start justify-between gap-4">
+          <div className="flex min-w-0 items-start gap-x-4">
+          <JobNumber job={job} big />
           <div className="min-w-0">
             <Heading level="h1" className="truncate">
               {job.order?.rush_tier ? <Badge color="red" className="mr-2 align-middle">{job.order.rush_tier === "express" ? "Express" : "Priority"}</Badge> : null}
@@ -296,8 +298,8 @@ export function JobPanel({ job, order, onChanged }: Props) {
                   {viewers.join(", ")} {viewers.length === 1 ? "is" : "are"} also in this job
                 </span>
               ) : null}
-              {job.quote ? <span>{job.quote.public_id}</span> : null}
-              {job.order ? <span>Order #{job.order.display_id ?? ""}</span> : null}
+              {/* The job number box shows the order #, or the quote ref before there's an order. */}
+              {job.quote && job.order ? <span>{job.quote.public_id}</span> : null}
               {job.order?.po_number ? <span>PO {job.order.po_number}</span> : null}
               {job.order?.po_document ? (
                 <a href={job.order.po_document.url} target="_blank" rel="noreferrer" className="text-ui-fg-interactive underline">
@@ -309,6 +311,7 @@ export function JobPanel({ job, order, onChanged }: Props) {
               {job.order?.cost_centre ? <span>Cost centre {job.order.cost_centre}</span> : null}
               <NeededBy job={job} onChanged={onChanged} />
             </div>
+          </div>
           </div>
           <div className="flex gap-x-6 text-right">
             {!job.order ? (
@@ -578,6 +581,7 @@ export function JobPanel({ job, order, onChanged }: Props) {
           <Container className="p-0">
             <SectionHead
               title="Delivery"
+              tag={<JobNumber job={job} />}
               summary={addressLine(job)}
               tone={job.address.placeholder || (!job.address.shipping && !!job.order) ? "warn" : undefined}
               open={open.delivery}
@@ -769,7 +773,7 @@ function DeliveryAddress({ job, onChanged }: { job: JobView; onChanged: () => vo
         <Text size="small">Pick up from the studio</Text>
       ) : a && !job.address.placeholder ? (
         <Text size="small" className="whitespace-pre-line">
-          {[a.name, a.company, streetLine(a), [a.city, a.province, a.postal_code].filter(Boolean).join(" "), a.phone].filter(Boolean).join("\n")}
+          {[a.name, a.company, streetLine(a), [a.city, a.province, a.postal_code].filter(Boolean).join(" "), a.phone, job.customer.email].filter(Boolean).join("\n")}
         </Text>
       ) : (
         <Text size="small" className="text-ui-tag-orange-text">{job.address.placeholder ? "Studio placeholder — ask the customer for the delivery address" : "No delivery address on file"}</Text>
@@ -786,11 +790,27 @@ function DeliveryAddress({ job, onChanged }: { job: JobView; onChanged: () => vo
   )
 }
 
+/** The job's number the way staff say it: the order's #, or the quote's ref before there's an order. */
+function JobNumber({ job, big }: { job: JobView; big?: boolean }) {
+  const no = job.order ? `#${job.order.display_id ?? ""}` : job.quote?.public_id
+  if (!no) return null
+  return (
+    <span
+      title="Job number"
+      className={`inline-flex shrink-0 items-baseline gap-x-1.5 whitespace-nowrap rounded-md bg-ui-fg-base font-black tabular-nums text-ui-bg-base ${big ? "px-3 py-2 text-3xl leading-none" : "px-2 py-0.5 text-base"}`}
+    >
+      <span className={`font-semibold uppercase tracking-wider opacity-70 ${big ? "text-sm" : "text-[10px]"}`}>Job</span>
+      {no}
+    </span>
+  )
+}
+
 /** A section's one-line summary; click the row to open the tools under it. */
-function SectionHead({ title, summary, open, onToggle, tone }: { title: string; summary: string; open?: boolean; onToggle?: () => void; tone?: "warn" }) {
+function SectionHead({ title, tag, summary, open, onToggle, tone }: { title: string; tag?: ReactNode; summary: string; open?: boolean; onToggle?: () => void; tone?: "warn" }) {
   const inner = (
     <>
       <Heading level="h2" className="shrink-0">{title}</Heading>
+      {tag}
       <Text size="small" className={`min-w-0 flex-1 truncate ${tone === "warn" ? "text-ui-tag-orange-text" : "text-ui-fg-subtle"}`}>{summary}</Text>
       {onToggle ? <span className="text-ui-fg-muted text-xs">{open ? "▴" : "▾"}</span> : null}
     </>
