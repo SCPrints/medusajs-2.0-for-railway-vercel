@@ -8,6 +8,7 @@ import {
   orderEditAddNewItemWorkflow,
   orderEditUpdateItemQuantityWorkflow,
   requestOrderEditRequestWorkflow,
+  updateOrderTaxLinesWorkflow,
 } from "@medusajs/medusa/core-flows"
 
 import { QUOTE_MODULE } from "../../modules/quote"
@@ -22,7 +23,7 @@ import {
 } from "../../lib/quote-order-lines"
 import { quoteLineNeedsSizes } from "../../lib/sizes-pending"
 import { freightAmount, isFreightLine } from "../../lib/quote-freight"
-import { customLinePayload, variantLinePayload } from "./convert"
+import { customLinePayload, freightShippingMethods, variantLinePayload } from "./convert"
 
 /**
  * Quote lines staff added after the quote became an order (shipping, a late
@@ -94,13 +95,18 @@ export async function addQuoteLinesToOrder(
   const shippingRemovals = updates.filter((c) => shippingIds.has(c.item_id))
   const rewordings = updates.filter((c) => c.to_title || c.to_description != null)
 
-  const items = lines.map((li) =>
-    li.variant_id && !quoteLineNeedsSizes(li) ? variantLinePayload(li) : customLinePayload(li, quoteLineNeedsSizes(li))
-  )
+  // Postage becomes the order's shipping, as at conversion (order #184 got it as an item).
+  const isPostage = (li: Record<string, any>) => isFreightLine(li) && freightAmount(li) != null
+  const items = lines
+    .filter((li) => !isPostage(li))
+    .map((li) =>
+      li.variant_id && !quoteLineNeedsSizes(li) ? variantLinePayload(li) : customLinePayload(li, quoteLineNeedsSizes(li))
+    )
+  const shipping = await freightShippingMethods(container, lines.filter(isPostage))
 
   // Wording only moves no money: no order edit (Medusa refuses one with nothing in it).
-  if (items.length || itemUpdates.length || shippingRemovals.length) {
-    await runOrderEdit(container, order.id, input.actorId ?? undefined, items, itemUpdates, shippingRemovals)
+  if (items.length || shipping.length || itemUpdates.length || shippingRemovals.length) {
+    await runOrderEdit(container, order.id, input.actorId ?? undefined, items, shipping, itemUpdates, shippingRemovals)
   }
   await reword(container, order.id, rewordings)
 
@@ -117,18 +123,45 @@ export async function addQuoteLinesToOrder(
   return { order_id: order.id, added: lines.length, changed: updates.length }
 }
 
-/** One Medusa order edit: new lines, quantity/price changes and postage removals together. */
+/** One Medusa order edit: new lines, new postage, quantity/price changes and postage removals together. */
 async function runOrderEdit(
   container: MedusaContainer,
   orderId: string,
   actorId: string | undefined,
   items: Array<Record<string, unknown>>,
+  shipping: Array<Record<string, unknown>>,
   itemUpdates: OrderLineChange[],
   shippingRemovals: OrderLineChange[]
 ) {
   const { result: change } = await beginOrderEditOrderWorkflow(container).run({ input: { order_id: orderId, created_by: actorId } })
   try {
     if (items.length) await orderEditAddNewItemWorkflow(container).run({ input: { order_id: orderId, items: items as any } })
+    // createOrderEditShippingMethodWorkflow's steps, with conversion's method:
+    // that workflow names it after the option and drops data.quote_line_id.
+    if (shipping.length) {
+      const orders = container.resolve(Modules.ORDER) as any
+      const methods: Array<{ id: string; amount: unknown }> = await orders.createOrderShippingMethods(
+        shipping.map((m) => ({ ...m, order_id: orderId, version: (change as any).version }))
+      )
+      const ids = methods.map((m) => m.id)
+      try {
+        await createOrderChangeActionsWorkflow(container).run({
+          input: methods.map((m) => ({
+            action: ChangeActionType.SHIPPING_ADD,
+            reference: "order_shipping_method",
+            reference_id: m.id,
+            amount: m.amount as any,
+            order_change_id: (change as any).id,
+            order_id: orderId,
+          })),
+        })
+      } catch (err) {
+        // Without the action, cancelling the edit wouldn't find these methods to delete.
+        await orders.deleteOrderShippingMethods(ids).catch(() => undefined)
+        throw err
+      }
+      await updateOrderTaxLinesWorkflow(container).run({ input: { order_id: orderId, shipping_method_ids: ids } })
+    }
     if (itemUpdates.length) {
       await orderEditUpdateItemQuantityWorkflow(container).run({
         input: {

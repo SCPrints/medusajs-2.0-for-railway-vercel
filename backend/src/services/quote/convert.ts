@@ -80,6 +80,32 @@ export const customLinePayload = (li: Record<string, any>, needsSizes: boolean):
 })
 
 /**
+ * Postage quote lines as the order's shipping methods. Conversion and "Update
+ * order" both use this, so pickup and delete find them by data.quote_line_id.
+ */
+export async function freightShippingMethods(container: MedusaContainer, lines: Array<Record<string, any>>) {
+  if (!lines.length) return []
+  // The website's Standard Shipping option (scp provider): the fulfilment
+  // bridge takes its shipping option from the order's shipping method.
+  let shippingOptionId: string | null = null
+  try {
+    const fulfillment = container.resolve(Modules.FULFILLMENT) as any
+    const [opt] = await fulfillment.listShippingOptions({ provider_id: "scp_scp" }, { take: 1 })
+    shippingOptionId = opt?.id ?? null
+  } catch {
+    /* the shipping method still records the charge */
+  }
+  return lines.map((li) => ({
+    name: String(li.title).trim(),
+    amount: freightAmount(li)!,
+    // Quoted prices are GST-inclusive, same as the custom lines.
+    is_tax_inclusive: true,
+    ...(shippingOptionId ? { shipping_option_id: shippingOptionId } : {}),
+    data: { source: "quote", quote_line_id: li.id ?? null },
+  }))
+}
+
+/**
  * Quote → order conversion — no customer checkout involved. Runs when the
  * customer clicks Accept on the signed link, when staff set the status to
  * Accepted, and from the admin "Convert to order" button.
@@ -374,30 +400,10 @@ export const convertQuoteToOrder = async (
     ? new Date(Date.now() + termsDays * 86_400_000).toISOString()
     : null
 
-  // The website's Standard Shipping option (scp provider): the fulfilment
-  // bridge takes its shipping option from the order's shipping method.
-  let shippingOptionId: string | null = null
   // Picking up owes no postage (order #184: the accept page offered pickup and
   // the quote's $15 postage was charged anyway). The line stays on the quote;
   // switching the job to delivery offers it again under "Not on order yet".
-  const chargedFreight = pickup ? [] : freightLines
-  if (chargedFreight.length) {
-    try {
-      const fulfillment = container.resolve(Modules.FULFILLMENT) as any
-      const [opt] = await fulfillment.listShippingOptions({ provider_id: "scp_scp" }, { take: 1 })
-      shippingOptionId = opt?.id ?? null
-    } catch {
-      /* the shipping method still records the charge */
-    }
-  }
-  const shippingMethods = chargedFreight.map((li) => ({
-    name: String(li.title).trim(),
-    amount: freightAmount(li)!,
-    // Quoted prices are GST-inclusive, same as the custom lines above.
-    is_tax_inclusive: true,
-    ...(shippingOptionId ? { shipping_option_id: shippingOptionId } : {}),
-    data: { source: "quote", quote_line_id: li.id ?? null },
-  }))
+  const shippingMethods = await freightShippingMethods(container, pickup ? [] : freightLines)
 
   // ── Create draft → convert (POS recipe) ──────────────────────────────────
   // A job with no email sits on the walk-in placeholder; draftCustomer swaps in

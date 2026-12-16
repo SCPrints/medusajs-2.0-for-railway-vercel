@@ -47,11 +47,14 @@ describe("Update order")
 r = await A("POST", `/admin/quotes/${quoteId}/order-lines`, { line_ids: ["ln_new"], item_ids: changed.map((c) => c.item_id) })
 check("one order edit adds 1 and changes 2", r.status === 200 && r.body.added === 1 && r.body.changed === 2, r.body)
 
-r = await A("GET", `/admin/orders/${orderId}?fields=total,*items`)
+r = await A("GET", `/admin/orders/${orderId}?fields=total,shipping_total,*items,*shipping_methods`)
 const items = Object.fromEntries((r.body.order?.items ?? []).map((i) => [i.title, i]))
 check("the order line is now $45", Number(items["DTF - OQP"]?.unit_price) === 45, items["DTF - OQP"])
 check("the deleted line is off the order", !items["Extra fee"] || Number(items["Extra fee"].quantity) === 0, items["Extra fee"])
-check("the new line is on the order", Number(items["Shipping"]?.unit_price) === 15, Object.keys(items))
+// Postage added after conversion is the order's shipping, as at conversion (order #184 got it as an item, 16 Dec 2026).
+check("the new postage line is the order's shipping ($15), not an item", Number(r.body.order?.shipping_total) === 15 && !items["Shipping"], { shipping_total: r.body.order?.shipping_total, items: Object.keys(items) })
+const added = (r.body.order?.shipping_methods ?? []).find((m) => m.data?.quote_line_id === "ln_new")
+check("its shipping method is named from the quote, inc GST, linked to the quote line", added?.name === "Shipping" && added?.is_tax_inclusive === true, r.body.order?.shipping_methods)
 check("order total = 50 + 4 × 45 + 15 (inc GST)", Number(r.body.order?.total) === 245, r.body.order?.total)
 
 r = await A("GET", `/admin/quotes/${quoteId}/order-lines`)
@@ -173,6 +176,7 @@ r = await A("POST", `/admin/quotes/${pkQuoteId}/order-lines`, { line_ids: ["lk_p
 check("Add to order puts the postage on", r.status === 200 && r.body.added === 1, r.body)
 o = await orderMoney(pkOrderId)
 check("delivery: total $96.59", Number(o?.total) === 96.59, o?.total)
+check("delivery: the $15 is the order's shipping, not an item", Number(o?.shipping_total) === 15 && !(o?.items ?? []).some((i) => i.title === "Postage"), o)
 
 r = await A("POST", `/admin/jobs/${pkOrderId}/address`, { pickup: true })
 check("job switched back to pickup", r.status === 200, r.body)
