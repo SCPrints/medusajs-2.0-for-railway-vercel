@@ -7,7 +7,7 @@
 
 FROM node:24-slim AS base
 # Must match packageManager in package.json
-RUN npm install -g pnpm@10.34.9
+RUN npm install -g pnpm@10.34.10
 
 # Production packages, installed where they run: pnpm's .bin launchers hold
 # absolute paths (NODE_PATH), and the medusa CLI fails without them, so they
