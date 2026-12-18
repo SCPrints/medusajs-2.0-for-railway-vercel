@@ -1,11 +1,14 @@
-# Production search. v1.57 app built beside sc-prints-meili (v1.55) on 2026-11-21 and
-# filled by copying the live index over the API, then the site and backend were switched.
-# Earlier: sc-prints-meili replaced sc-prints-search (v1.10) at the Medusa 2.21 cut-over.
-app = 'sc-prints-meili-v157'
+# Production search. v1.60 app built beside sc-prints-meili-v157 on 2026-12-18 (1.60.2 is a
+# security release) and filled with Meili's own /export from the old server, then the site
+# and backend were switched. Earlier: v157 replaced sc-prints-meili (v1.55) on 2026-11-21,
+# which replaced sc-prints-search (v1.10) at the Medusa 2.21 cut-over.
+# Fly's CLI no longer lists syd for NEW volumes (Dec 2026); the machines API still creates
+# them: POST https://api.machines.dev/v1/apps/<app>/volumes {"name","region":"syd","size_gb"}.
+app = 'sc-prints-meili-v160'
 primary_region = 'syd'
 
 [build]
-  image = 'getmeili/meilisearch:v1.57.0'
+  image = 'getmeili/meilisearch:v1.60.2'
 
 [env]
   MEILI_ENV = 'production'
