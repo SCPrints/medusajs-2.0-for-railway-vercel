@@ -91,7 +91,7 @@ All 15 numbered findings below are fixed, each with a test. The Low list is not.
 
 ## Low
 
-**Fixed 19 Dec 2026 from the two Low lists (each checked against the code first):**
+**Fixed 19 Dec 2026 from the two Low lists (each checked against the code first). Live since release v622 (commit `ddb70cdd`), 19 Dec 2026:**
 - A shopper can no longer send their own line weight (`weight_grams` is now a server-only key; it set the shipping price).
 - The safe-download check refuses `[::ffff:7f00:1]` (how Node rewrites `[::ffff:127.0.0.1]`), 198.18/15 and 224.0.0.0 upward.
 - Order email "Placed" date, the dropship order email date and "Valid until" on the design approval email are Sydney dates.

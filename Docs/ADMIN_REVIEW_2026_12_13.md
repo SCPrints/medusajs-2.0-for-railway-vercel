@@ -20,6 +20,8 @@ All 21 checked bugs below are fixed in the working tree. Type-checks clean, all 
 
 ## Fixed, 19 Dec 2026 (from "Reported, not re-checked"; each checked against the code first)
 
+All six batches below are live: commit `ddb70cdd`, backend release v622 and the storefront, 19 Dec 2026.
+
 - POS: the discount box no longer carries over to the next sale (the checkout panel is rebuilt per sale).
 - POS: resuming a parked sale brings its customer back.
 - AS Colour queue and send: a line counts as AS Colour by its product address. 135 Legend Life hats share the SKU shape (`7000-BL`) and would have been listed and sent to AS Colour. No live order was affected (checked, 90 days). The Aussie Pacific overlap the review named doesn't exist; it was Legend Life.
