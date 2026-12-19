@@ -1,5 +1,5 @@
 import { Button, Drawer, Input, Label, Text, Textarea, toast } from "@medusajs/ui"
-import { useEffect, useState } from "react"
+import { useEffect, useRef, useState } from "react"
 
 import { LineItemsEditor, draftToLineItems, type DraftLineItem, type Region } from "./quote-detail"
 import { AddressFields, addressComplete, addressPayload, blankAddress, type AddressDraft } from "../job/convert-address-form"
@@ -201,8 +201,16 @@ export function NewQuoteDrawer({
     }
   }
 
+  // One create at a time: a second click on "Design in Studio" before the
+  // first finished made a second quote.
+  const busy = useRef(false)
+
   const submit = async () => {
-    const id = await createQuote()
+    if (busy.current) return
+    busy.current = true
+    const id = await createQuote().finally(() => {
+      busy.current = false
+    })
     if (!id) return
     onCreated(id)
     onClose()
@@ -216,6 +224,16 @@ export function NewQuoteDrawer({
   // machinery as "Design in Studio" on an existing quote). If the popup is
   // blocked we still create the quote so the work isn't lost.
   const createAndDesign = async () => {
+    if (busy.current) return
+    busy.current = true
+    try {
+      await createAndDesignOnce()
+    } finally {
+      busy.current = false
+    }
+  }
+
+  const createAndDesignOnce = async () => {
     if (!hasContact()) {
       setError(contactError)
       return

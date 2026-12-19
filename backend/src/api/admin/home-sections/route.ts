@@ -1,3 +1,4 @@
+import { revalidateStorefrontTags } from "../../../lib/storefront-revalidate"
 import { MedusaRequest, MedusaResponse } from "@medusajs/framework/http"
 import { z } from "zod"
 import { HOME_SECTION_MODULE } from "../../../modules/home-section"
@@ -77,5 +78,6 @@ export async function POST(req: MedusaRequest, res: MedusaResponse) {
     },
   ])
 
+  void revalidateStorefrontTags(["home-sections"])
   res.status(201).json({ section: created })
 }

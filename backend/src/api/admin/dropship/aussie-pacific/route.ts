@@ -1,6 +1,6 @@
 import { MedusaRequest, MedusaResponse } from "@medusajs/framework/http"
 import { ContainerRegistrationKeys } from "@medusajs/framework/utils"
-import { AUSSIE_PACIFIC_NAME, isAussiePacificLine, needsSizesForSupplier, noSkuForSupplier, type NeedsSizesOrder } from "../../../../lib/sizes-pending"
+import { AUSSIE_PACIFIC_NAME, isAussiePacificLine, needsSizesForSupplier, noSkuForSupplier, stillNeedsBlanks, type NeedsSizesOrder } from "../../../../lib/sizes-pending"
 import { resolveTracksFromMeta } from "../../../../lib/production-stage"
 
 const LOOKBACK_DAYS = 90
@@ -120,7 +120,7 @@ export async function GET(req: MedusaRequest, res: MedusaResponse) {
         supplier_last_synced_at: meta.aussiepacific_last_synced_at ?? null,
         supplier_last_error: meta.aussiepacific_last_error ?? null,
       })
-    } else if (resolveTracksFromMeta(meta).blanks === "not_started") {
+    } else if (stillNeedsBlanks(resolveTracksFromMeta(meta))) {
       // Only jobs still waiting on blanks. Until 13 Dec 2026 this queue never found an AP line,
       // so staff ordered every AP garment another way: those jobs must not show as unsent.
       pending.push(base)

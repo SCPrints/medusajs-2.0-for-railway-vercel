@@ -193,6 +193,9 @@ function MeasureFlow(props: {
     const raw = value.trim().replace(",", ".")
     if (!raw) return go(i + 1) // skip for now
     const num = Number(raw)
+    // "56cm" is not a number, and a non-number is sent as "no value", which
+    // the save route reads as "clear this measurement".
+    if (!Number.isFinite(num) || num <= 0) return setError("Type the number only, in centimetres (for example 56).")
     const unchanged = existing && !existing.estimated && existing.value_cm === num
     if (unchanged) return go(i + 1) // already saved; don't re-ask
     if (!confirmed) {

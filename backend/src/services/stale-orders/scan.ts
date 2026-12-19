@@ -237,6 +237,8 @@ export async function scanStaleOrders(
       "status",
       "payment_status",
       "metadata",
+      // A full refund only shows in the summary (payment_status comes back empty).
+      "summary.*",
     ],
     pagination: { take: 5000, skip: 0 },
   })

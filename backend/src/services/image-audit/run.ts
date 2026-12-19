@@ -275,8 +275,10 @@ export async function runImageAudit(
 
       if (next !== "broken" && prev === "broken") summary.cleared++
 
+      // Only our own key. Medusa merges metadata on update, so every other key
+      // stays as it is now; sending back all the keys read at the start of a
+      // long scan undid any change made to the product meanwhile.
       const nextMeta = {
-        ...(p.metadata ?? {}),
         image_audit: {
           status: next,
           status_code: thumbCheck?.status ?? null,

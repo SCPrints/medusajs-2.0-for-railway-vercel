@@ -94,6 +94,8 @@ export async function getPrintQueue(
       "email",
       "status",
       "payment_status",
+      // The refund shows only in the summary: without it a fully refunded job stayed in the queue.
+      "summary.*",
       "created_at",
       "metadata",
       "items.id",

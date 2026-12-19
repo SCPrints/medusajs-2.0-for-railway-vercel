@@ -17,7 +17,7 @@ import { HelpTooltip } from "./help-tooltip"
 type Metric = {
   key: string
   label: string
-  current_value: number
+  current_value: number | null
 }
 
 type Alert = {

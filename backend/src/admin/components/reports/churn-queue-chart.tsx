@@ -54,8 +54,10 @@ export const ChurnQueueChart = () => {
   // The churn queue is point-in-time and not period-bound, so the standard
   // date-range filter doesn't apply.
   const go = useGo()
-  const { data, loading, error } = useReportData<Response>("/admin/reports/churn-queue")
   const [refreshNonce, setRefreshNonce] = useState(0)
+  // The counter rides in the query, so a real send reloads the list and the
+  // customers just emailed drop off (a second click used to list them again).
+  const { data, loading, error } = useReportData<Response>("/admin/reports/churn-queue", { r: refreshNonce })
   const [actionMessage, setActionMessage] = useState<string | null>(null)
   const [actionRunning, setActionRunning] = useState(false)
 

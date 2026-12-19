@@ -361,6 +361,30 @@ export function compareSizeCodes(a: string, b: string): number {
 }
 
 /**
+ * A colour's photo set with every link the safe image writer refused taken
+ * out. A refused front, back or model photo falls back to the one already
+ * saved. The weekly repair used to write refused links onto the colour anyway.
+ */
+export function dropRefusedGarmentImages(
+  next: { front: string; back?: string; model_image?: string; all: string[] },
+  prev: Record<string, unknown>,
+  refused: ReadonlySet<string>
+): { front: string; back?: string; model_image?: string; all: string[] } {
+  const pick = (key: "front" | "back" | "model_image"): string | undefined => {
+    const url = next[key]
+    if (!url || !refused.has(url)) return url
+    return typeof prev[key] === "string" && prev[key] ? (prev[key] as string) : undefined
+  }
+  return {
+    ...next,
+    front: pick("front") ?? "",
+    back: pick("back"),
+    model_image: pick("model_image"),
+    all: next.all.filter((u) => !refused.has(u)),
+  }
+}
+
+/**
  * Build the `garment_images` metadata block for one colour. The storefront
  * customizer + admin widgets read this — the contract is the same across
  * every importer (front URL is load-bearing; back/all are optional).

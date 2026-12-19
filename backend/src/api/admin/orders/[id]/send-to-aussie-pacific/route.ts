@@ -22,6 +22,7 @@ import {
 import { getPostHog } from "../../../../../lib/posthog"
 import { markBlanksOrdered } from "../../../../../lib/mark-blanks-ordered"
 import { isAussiePacificLine } from "../../../../../lib/sizes-pending"
+import { mergeOrderMetadata } from "../../../../../lib/order-metadata"
 
 const paramsSchema = z.object({ id: z.string().min(1) })
 
@@ -92,11 +93,19 @@ export async function POST(req: MedusaRequest, res: MedusaResponse) {
     throw new MedusaError(MedusaError.Types.INVALID_DATA, params.error.message)
   }
   const body = bodySchema.parse(req.body ?? {})
-
-  const { order, ap, orderModuleService } = await loadOrderAndModule(
-    req,
-    params.data.id
+  // One send at a time per order. Without the lock two clicks (or two staff)
+  // both passed the "already sent" check and placed two real supplier orders.
+  const locking = req.scope.resolve(Modules.LOCKING) as any
+  return locking.execute(
+    `supplier-send:aussiepacific:${params.data.id}`,
+    () => sendOnce(req, res, params.data.id, body),
+    { timeout: 90 }
   )
+}
+
+/** Runs inside the lock: reads the order fresh, so a second click finds the first one's AP order id. */
+async function sendOnce(req: MedusaRequest, res: MedusaResponse, orderId: string, body: z.infer<typeof bodySchema>) {
+  const { order, ap } = await loadOrderAndModule(req, orderId)
   const meta = (order.metadata ?? {}) as Record<string, any>
 
   if (meta.aussiepacific_order_id) {
@@ -143,15 +152,13 @@ export async function POST(req: MedusaRequest, res: MedusaResponse) {
       apOrder?.id ?? apOrder?.reference ?? `AP-${poNumber}`
     const apStatus = apOrder?.status ?? "Submitted"
 
-    await orderModuleService.updateOrders(order.id, {
-      metadata: {
-        ...meta,
-        aussiepacific_order_id: apOrderId,
-        aussiepacific_status: apStatus,
-        aussiepacific_sent_at: new Date().toISOString(),
-        aussiepacific_po_number: poNumber,
-        aussiepacific_last_error: null,
-      },
+    // Only our own keys, so a change made while AP was answering isn't undone.
+    await mergeOrderMetadata(req.scope, order.id, {
+      aussiepacific_order_id: apOrderId,
+      aussiepacific_status: apStatus,
+      aussiepacific_sent_at: new Date().toISOString(),
+      aussiepacific_po_number: poNumber,
+      aussiepacific_last_error: null,
     })
     const adminId =
       (req as any).auth_context?.actor_id ??
@@ -180,12 +187,7 @@ export async function POST(req: MedusaRequest, res: MedusaResponse) {
       payload,
     })
   } catch (err: any) {
-    await orderModuleService.updateOrders(order.id, {
-      metadata: {
-        ...meta,
-        aussiepacific_last_error: String(err?.message ?? err),
-      },
-    })
+    await mergeOrderMetadata(req.scope, order.id, { aussiepacific_last_error: String(err?.message ?? err) })
     throw err
   }
 }

@@ -21,31 +21,27 @@ import { parseDateRange, parseRegionFilter } from "../../../../lib/reports/order
 const ABANDONMENT_THRESHOLD_MS = 24 * 60 * 60 * 1000
 
 export async function GET(req: MedusaRequest, res: MedusaResponse) {
-  const query = req.scope.resolve(ContainerRegistrationKeys.QUERY)
   const logger = (req.scope as any).resolve?.("logger") ?? console
 
   const { from, to } = parseDateRange(req.query as Record<string, unknown>)
   const regionFilter = parseRegionFilter(req.query as Record<string, unknown>)
 
+  // Read in SQL, one light row per cart with something in it, for the chosen
+  // dates only. The old load hydrated 5,000 carts in no order with no date
+  // filter, so once the shop passed 5,000 carts it read an arbitrary slice.
   let carts: any[] = []
   try {
-    const { data } = await query.graph({
-      entity: "cart",
-      fields: [
-        "id",
-        "created_at",
-        "updated_at",
-        "completed_at",
-        "region_id",
-        "currency_code",
-        "email",
-        "items.id",
-        "items.unit_price",
-        "items.quantity",
-      ],
-      pagination: { take: 5000, skip: 0 },
-    })
-    carts = (data as any[]) ?? []
+    const pg = req.scope.resolve(ContainerRegistrationKeys.PG_CONNECTION) as any
+    const { rows } = await pg.raw(
+      `select c.id, c.created_at, c.updated_at, c.completed_at, c.region_id, c.currency_code,
+              sum(li.unit_price * li.quantity)::float8 as value
+         from cart c
+         join cart_line_item li on li.cart_id = c.id and li.deleted_at is null
+        where c.deleted_at is null and c.created_at >= ? and c.created_at <= ?
+        group by c.id`,
+      [from, to]
+    )
+    carts = rows ?? []
   } catch (err: any) {
     logger.warn?.(
       `[cart-conversion] cart graph failed: ${err?.message ?? err}`
@@ -81,16 +77,11 @@ export async function GET(req: MedusaRequest, res: MedusaResponse) {
 
   for (const cart of carts) {
     if (regionFilter && cart.region_id !== regionFilter) continue
-    const createdMs = Date.parse(cart.created_at ?? "")
+    const createdMs = new Date(cart.created_at).getTime()
     if (!Number.isFinite(createdMs)) continue
     if (createdMs < fromMs || createdMs > toMs) continue
-    // Skip empty carts — abandoned-then-empty isn't a meaningful signal.
-    const items = (cart.items ?? []) as Array<{ unit_price?: number; quantity?: number }>
-    if (items.length === 0) continue
-    const value = items.reduce(
-      (sum, it) => sum + Number(it.unit_price ?? 0) * Number(it.quantity ?? 0),
-      0
-    )
+    // Empty carts are left out by the query: abandoned-then-empty isn't a meaningful signal.
+    const value = Number(cart.value) || 0
 
     total += 1
 
@@ -100,7 +91,7 @@ export async function GET(req: MedusaRequest, res: MedusaResponse) {
       continue
     }
 
-    const lastModMs = Date.parse(cart.updated_at ?? cart.created_at ?? "")
+    const lastModMs = new Date(cart.updated_at ?? cart.created_at).getTime()
     if (Number.isFinite(lastModMs) && now - lastModMs < ABANDONMENT_THRESHOLD_MS) {
       active += 1
     } else {

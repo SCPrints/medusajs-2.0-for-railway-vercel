@@ -78,7 +78,7 @@ export async function evaluateMetrics(
   let shippedLast30 = 0
 
   for (const o of orders) {
-    if (o?.status === "canceled") continue
+    if (isNotProceeding(o)) continue
 
     // SLA + reprint walk: each move against the previous entry on its own track.
     let touchedLast7 = false
@@ -105,7 +105,10 @@ export async function evaluateMetrics(
       const sla = STAGE_SLA_DAYS[stage]
       if (sla == null) continue
       const daysAt = Math.max(0, (nowMs - Date.parse(changed_at)) / 86_400_000)
-      if (daysAt > sla) currentlyBreaching += 1
+      if (daysAt > sla) {
+        currentlyBreaching += 1
+        break // the figure is "open orders": one late track is enough, three tracks counted one order three times
+      }
     }
 
     // Capacity: open jobs against the rate we finish them.

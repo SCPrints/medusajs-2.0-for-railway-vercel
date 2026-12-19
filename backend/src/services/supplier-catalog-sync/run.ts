@@ -307,12 +307,13 @@ async function syncSupplier(
   if (mode === "apply") {
     const now = new Date().toISOString()
     for (const p of hideNow) {
-      const existing = ours.find((o) => o.id === p.id)?.metadata ?? {}
       try {
         await updateProductsWorkflow(container).run({
           input: {
             products: [
-              { id: p.id, status: "draft", metadata: { ...existing, supplier_sync: { hidden_at: now, reason: p.reason } } },
+              // Only our own key: Medusa merges metadata, so the rest stays as it is now
+              // (the details read at the start of the run could be minutes old).
+              { id: p.id, status: "draft", metadata: { supplier_sync: { hidden_at: now, reason: p.reason } } },
             ] as any,
           },
         })

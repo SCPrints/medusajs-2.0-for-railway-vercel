@@ -19,16 +19,16 @@ type VariantRow = {
 const toDraft = (weight: number | null | undefined): string =>
   typeof weight === "number" && Number.isFinite(weight) ? String(weight) : ""
 
-const draftToWeight = (raw: string): number | null => {
+/** Whole grams; null = blank (clear the weight); undefined = not a weight (a typo). */
+const draftToWeight = (raw: string): number | null | undefined => {
   const trimmed = raw.trim()
   if (!trimmed) {
     return null
   }
-  const numeric = Number.parseInt(trimmed, 10)
-  if (!Number.isFinite(numeric) || numeric < 0) {
-    return null
+  if (!/^\d+$/.test(trimmed)) {
+    return undefined
   }
-  return numeric
+  return Number.parseInt(trimmed, 10)
 }
 
 const VariantWeightsWidget = ({ data }: DetailWidgetProps<AdminProduct>) => {
@@ -80,7 +80,7 @@ const VariantWeightsWidget = ({ data }: DetailWidgetProps<AdminProduct>) => {
     () =>
       rows.filter((row) => {
         const next = draftToWeight(row.draft)
-        return next !== row.weight
+        return next !== undefined && next !== row.weight
       }),
     [rows]
   )
@@ -102,7 +102,17 @@ const VariantWeightsWidget = ({ data }: DetailWidgetProps<AdminProduct>) => {
   }, [rows])
 
   const onSave = useCallback(async () => {
-    if (!productId || !dirtyRows.length) {
+    if (!productId) {
+      return
+    }
+    // "-300" or "300g" used to save as "no weight" and wipe the figure.
+    const typo = rows.find((row) => draftToWeight(row.draft) === undefined)
+    if (typo) {
+      setSuccess(null)
+      setError(`"${typo.draft.trim()}" isn't a weight. Type whole grams, for example 180.`)
+      return
+    }
+    if (!dirtyRows.length) {
       return
     }
     setSaving(true)
@@ -125,7 +135,7 @@ const VariantWeightsWidget = ({ data }: DetailWidgetProps<AdminProduct>) => {
     } finally {
       setSaving(false)
     }
-  }, [dirtyRows, productId, refresh])
+  }, [dirtyRows, productId, refresh, rows])
 
   if (!productId) {
     return null
@@ -178,7 +188,7 @@ const VariantWeightsWidget = ({ data }: DetailWidgetProps<AdminProduct>) => {
             <Button
               size="small"
               variant="primary"
-              disabled={loading || saving || !dirtyRows.length}
+              disabled={loading || saving || (!dirtyRows.length && !rows.some((row) => draftToWeight(row.draft) === undefined))}
               onClick={onSave}
               isLoading={saving}
             >
@@ -263,4 +273,5 @@ export const config = defineWidgetConfig({
   zone: "product.details.after",
 })
 
-export default withWidgetBoundary(VariantWeightsWidget, "variant-weights")
+export default withWidgetBoundary(VariantWeightsWidget
+, "variant-weights")

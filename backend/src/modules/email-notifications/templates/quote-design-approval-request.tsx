@@ -137,7 +137,7 @@ export const QuoteDesignApprovalRequestEmail = ({
           </Text>
           {q.expiresAt ? (
             <Text style={{ margin: "6px 0 0", fontSize: "12px", color: "#9ca3af" }}>
-              Valid until {new Date(q.expiresAt).toLocaleDateString("en-AU", { day: "numeric", month: "long", year: "numeric" })}.
+              Valid until {new Date(q.expiresAt).toLocaleDateString("en-AU", { day: "numeric", month: "long", year: "numeric", timeZone: "Australia/Sydney" })}.
             </Text>
           ) : null}
         </Section>

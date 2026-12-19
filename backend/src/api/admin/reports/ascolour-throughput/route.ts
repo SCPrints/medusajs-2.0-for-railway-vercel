@@ -17,8 +17,9 @@ import {
  * "Sent to AS Colour" = `metadata.ascolour_order_id` is set on the order.
  * Lead time is computed from `production_stage_history`: time between
  * the first blanks `ordered` entry and the first blanks `arrived` entry
- * for the same order. Failure rate is the share of AS-Colour-sent orders
- * with `metadata.ascolour_status === "failed"`.
+ * for the same order. Failure rate counts a send that failed and has not gone
+ * through since (`ascolour_last_error` with no order id; a later good send
+ * clears the error), plus any order AS Colour itself marks "failed".
  */
 
 type LeadBucket = "<2d" | "2-3d" | "3-5d" | "5-7d" | "7-14d" | ">14d"
@@ -45,6 +46,7 @@ export async function GET(req: MedusaRequest, res: MedusaResponse) {
 
   let sent = 0
   let failed = 0
+  let sendFailures = 0
   let pending = 0
   let leadTimes: number[] = []
   const histogram: Record<LeadBucket, number> = {
@@ -61,7 +63,11 @@ export async function GET(req: MedusaRequest, res: MedusaResponse) {
     if (!matchesRegion(order, regionFilter)) continue
     const meta = (order.metadata ?? {}) as Record<string, unknown>
     const ascolourId = meta.ascolour_order_id
-    if (ascolourId == null || ascolourId === "") continue
+    if (ascolourId == null || ascolourId === "") {
+      // A send that failed never gets an order id, so the rate was always 0.
+      if (meta.ascolour_last_error && inRange(order?.created_at, from, to)) sendFailures += 1
+      continue
+    }
     if (!inRange(order?.created_at, from, to)) continue
 
     sent += 1
@@ -125,9 +131,10 @@ export async function GET(req: MedusaRequest, res: MedusaResponse) {
     to: to.toISOString(),
     summary: {
       sent,
-      failed,
+      failed: failed + sendFailures,
       pending,
-      failure_rate: sent > 0 ? Math.round((failed / sent) * 1000) / 1000 : 0,
+      failure_rate:
+        sent + sendFailures > 0 ? Math.round(((failed + sendFailures) / (sent + sendFailures)) * 1000) / 1000 : 0,
       median_lead_time_days: Math.round(median * 10) / 10,
       average_lead_time_days: Math.round(average * 10) / 10,
       sample_size: leadTimes.length,

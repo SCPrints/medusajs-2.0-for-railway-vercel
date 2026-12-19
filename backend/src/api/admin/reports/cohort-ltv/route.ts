@@ -5,6 +5,7 @@ import {
   loadOrdersOr500,
   matchesRegion,
   parseRegionFilter,
+  isNotProceeding,
 } from "../../../../lib/reports/orders"
 import { studioDay, studioDayStart } from "../../../../lib/business-days"
 
@@ -50,7 +51,7 @@ export async function GET(req: MedusaRequest, res: MedusaResponse) {
   const byCustomer = new Map<string, CustomerOrders>()
   for (const o of orders) {
     if (!matchesRegion(o, regionFilter)) continue
-    if (o?.status === "canceled") continue
+    if (isNotProceeding(o)) continue
     const key = (o.customer_id as string) || (o.email as string) || ""
     if (!key) continue
     const created = Date.parse(o?.created_at ?? "")

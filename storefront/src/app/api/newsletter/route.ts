@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server"
 import { enforceRateLimit, readJsonBounded } from "@lib/util/api-guard"
+import { leadRelayHeaders } from "@lib/util/lead-relay"
 
 const MAX_BODY_BYTES = 16 * 1024
 
@@ -18,6 +19,9 @@ async function postNewsletterSubscription(endpoint: string, payload: unknown) {
     method: "POST",
     headers: {
       "Content-Type": "application/json",
+      // Proves the sign-up came through this relay. No bot check: this path
+      // isn't listed in instrumentation-client.ts, so a check would flag everyone.
+      ...(await leadRelayHeaders({ botCheck: false })),
     },
     body: JSON.stringify(payload),
     cache: "no-store",

@@ -8,8 +8,8 @@
  * Idempotent — safe to re-run.
  *
  * Usage:
- *   DRY_RUN=1 pnpm --filter backend medusa exec cleanup-ascolour-discontinued
- *   pnpm --filter backend medusa exec cleanup-ascolour-discontinued
+ *   pnpm --filter backend medusa exec cleanup-ascolour-discontinued            (preview only)
+ *   APPLY=1 pnpm --filter backend medusa exec cleanup-ascolour-discontinued    (deletes)
  */
 
 import { ExecArgs } from "@medusajs/framework/types"
@@ -21,8 +21,9 @@ export default async function cleanupAscolourDiscontinued({
 }: ExecArgs) {
   const logger = container.resolve(ContainerRegistrationKeys.LOGGER)
   const query = container.resolve(ContainerRegistrationKeys.QUERY)
-  const dryRun =
-    process.env.DRY_RUN === "1" || process.env.DRY_RUN === "true"
+  // Deletes only with APPLY=1. It used to delete unless DRY_RUN=1 was set, so
+  // a forgotten flag removed live products.
+  const dryRun = process.env.APPLY !== "1"
 
   logger.info(`AS Colour discontinued-style cleanup — dryRun=${dryRun}`)
 

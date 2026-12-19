@@ -237,6 +237,10 @@ export async function importAussiePacificStyles(
         seenSkus.add(v.sku)
         const ladderResult = ladderBySku.get(v.sku)
         if (!ladderResult) continue
+        // A size with a blank colour or size has no value for one of the
+        // style's options, and Medusa then refuses the whole style, every
+        // night. Leave that one size out.
+        if ((hasColour && !v.colour) || (hasSize && !v.size)) continue
 
         const variantOptions: Record<string, string> = {}
         if (hasColour && v.colour) variantOptions["Colour"] = v.colour

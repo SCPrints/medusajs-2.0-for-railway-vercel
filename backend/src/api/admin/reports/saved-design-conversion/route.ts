@@ -71,7 +71,8 @@ export async function GET(req: MedusaRequest, res: MedusaResponse) {
 
   let orders: any[] = []
   try {
-    orders = await fetchOrdersForReports(query)
+    // With `pg`: the shared load, without the Studio drawings (they were ~46 of 47 MB).
+    orders = await fetchOrdersForReports(query, { pg: req.scope.resolve(ContainerRegistrationKeys.PG_CONNECTION) })
   } catch (err: any) {
     logger.warn?.(
       `[saved-design-conversion] order fetch failed: ${err?.message ?? err}`

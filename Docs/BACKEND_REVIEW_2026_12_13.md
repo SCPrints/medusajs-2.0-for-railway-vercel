@@ -91,6 +91,25 @@ All 15 numbered findings below are fixed, each with a test. The Low list is not.
 
 ## Low
 
+**Fixed 19 Dec 2026 from the two Low lists (each checked against the code first):**
+- A shopper can no longer send their own line weight (`weight_grams` is now a server-only key; it set the shipping price).
+- The safe-download check refuses `[::ffff:7f00:1]` (how Node rewrites `[::ffff:127.0.0.1]`), 198.18/15 and 224.0.0.0 upward.
+- Order email "Placed" date, the dropship order email date and "Valid until" on the design approval email are Sydney dates.
+- The POS "email receipt" reply-to is the job's inbox.
+- The guest "email me my design" email has a reply-to (the staffed inbox).
+- Proof reminders and the stale-job scan skip fully refunded orders. They only skipped cancelled ones: the refund shows in the order summary, which neither loaded.
+- The SLA breach alert skips fully refunded orders, as the SLA report already did.
+- The automation rules' alert email carries the rule's own subject (it arrived as "You have a new notification").
+- Checked and left: the contact-attachment route can't take the relay check as it is, because the browser uploads straight to the backend (through the shop, Vercel's 4.5 MB cap would cut artwork files). `isOwnArchiveUrl` left: tightening it needs the live storage address confirmed first. The order email's "Shipping to" block on pickup and POS orders is a wording change, so it waits for Sean.
+- Third batch: the order confirmation and restock confirmation emails carry a key, so an event delivered twice sends one email (the artwork and stage emails already did). Stage emails to watchers each have their own try, so one bad address no longer stops the people after it. The proof PDF's order date is the Sydney date (an 8 am order read as the day before). The nightly AS Colour sync passes the same brand hint as the hand-run importer, so a new style with no gender in its data is tagged Unisex.
+- Left for a portal round (the freeze wants a portal check with each): the team-store "closed" email to the organiser replies to the general inbox, not the run's job inbox.
+- Fourth batch: the three cleanup scripts (AS Colour discontinued, Aussie Pacific run-out, FashionBiz clearance) only preview unless run with `APPLY=1`; they used to delete unless `DRY_RUN=1` was set. The nightly Aussie Pacific import leaves out a size with a blank colour or size instead of losing the whole style. The AS Colour and Aussie Pacific page readers stop at 500 pages. The AS Colour stock sync logs an error and holds its place when rows come back with no `sku` (it used to say "no changes"). The breach alert counts each late order once, not once per track.
+- Fifth batch: the monthly digest counts Sydney months (the server clock is UTC, which put the first 10 or 11 hours of each Sydney month into the month before) and leaves out fully refunded orders. The NPS email's reply-to is the job's inbox (NPS is still off). Sales reports, the print queue and the refund list: see the admin review's fifth batch.
+- Checked and left in the fifth batch: the print-run tasks made when an order is placed are real to-do items, not job flags, so they stay as direct tasks. The capacity alert with nothing shipped in 30 days has no clear right rule. Leftover draft orders stay in the sales reports, because stock pulls, organisation orders, quote converts and POS sales all start as drafts.
+- Sixth batch: NPS (still off) asks once per email address, about the latest delivery, only within 30 days of its ask day, and never about a cancelled or fully refunded order. It reads the delivered date from the stage history, because a later artwork or blanks move also moved the date it used. Switched on as it was, it would have emailed all 34 delivered orders, several to the same customer. The newsletter sign-up route accepts only the shop's own relay (the storefront relay now sends the proof; deploy the storefront first). `_backfill-ramo-cdn-images.ts` writes through `writeProductImages` and clears the shop cache.
+- Checked and left in the sixth batch: the morning email's job links (`/app/jobs?folder=mine&job=`) work, the jobs page opens that job beside the list. The two direct task makers (failed proof email, stale order) are left: `raiseAttention` also emails staff and makes a different task, which is a change in behaviour. An inbound email with a faked `@scprints.com.au` sender needs the mail checks (SPF/DKIM) from Resend's webhook, which I have not seen. A product staff put back on sale is still hidden again by the catalogue sync: the rule for that is your call. The shared walk-in customer and other POS items wait, since the POS has not completed a sale.
+- Past POS sales (tracker 15-5): there are none. 299 POS sessions were opened since May and none was completed, so no sale recorded a wrong payment.
+
 **Portal**
 - A batch order link's cart stays claimed if that cart is abandoned.
 - Stock pulls count against the primary contact's monthly limit, not the person who pulled. One line: use `placed_by_customer_id`, as the order list already does.

@@ -402,9 +402,19 @@ const POSPage = () => {
         })
         const json = (await res.json()) as { pos_session: POSSession }
         const next = json.pos_session
+        // A parked sale keeps its customer id: load the customer back, or the
+        // sale went through as a walk-in with no name or email.
+        let parkedCustomer: POSCustomer | null = null
+        if (next.customer_id) {
+          const cRes = await fetch(
+            `/admin/customers/${next.customer_id}?fields=id,email,first_name,last_name,phone`,
+            { credentials: "include" }
+          )
+          if (cRes.ok) parkedCustomer = ((await cRes.json()) as { customer?: POSCustomer }).customer ?? null
+        }
         setSession(next)
         setItems(Array.isArray(next.items) ? next.items : [])
-        setCustomer(null)
+        setCustomer(parkedCustomer)
         setWalkInMode(false)
         setDiscount(EMPTY_DISCOUNT)
         polledItemIds.current = new Set(
@@ -520,6 +530,7 @@ const POSPage = () => {
         <section className="overflow-hidden">
           {session && (
             <CheckoutPanel
+              key={session.id}
               sessionId={session.id}
               items={items}
               region={region}

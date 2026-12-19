@@ -58,7 +58,8 @@ export async function GET(req: MedusaRequest, res: MedusaResponse) {
   // 2. Fetch orders to count design references.
   let orders: any[] = []
   try {
-    orders = await fetchOrdersForReports(query)
+    // With `pg`: the shared load, without the Studio drawings (they were ~46 of 47 MB).
+    orders = await fetchOrdersForReports(query, { pg: req.scope.resolve(ContainerRegistrationKeys.PG_CONNECTION) })
   } catch (err: any) {
     logger.warn?.(
       `[designs-utilization] order fetch failed: ${err?.message ?? err}`

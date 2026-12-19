@@ -24,16 +24,19 @@ type Hit = {
   href: string
 }
 
+/**
+ * The ILIKE pattern for typed text: % and _ match themselves. They used to be
+ * deleted, so cart_ / cus_ ids and john_smith@ never matched anything.
+ */
+const likeTerm = (q: string): string => `%${q.replace(/[\\%_]/g, "\\$&")}%`
+
 export async function GET(req: MedusaRequest, res: MedusaResponse) {
   const query = req.scope.resolve(ContainerRegistrationKeys.QUERY)
-  // Strip LIKE wildcards (%/_) so a user typing "%" doesn't match everything.
-  const q =
-    typeof req.query.q === "string"
-      ? req.query.q.trim().replace(/[%_]/g, "")
-      : ""
-  if (q.length === 0) {
+  const q = typeof req.query.q === "string" ? req.query.q.trim() : ""
+  if (q.replace(/[%_]/g, "").length === 0) {
     return res.json({ q, hits: [] })
   }
+  const like = likeTerm(q)
 
   const results: Hit[] = []
 
@@ -44,7 +47,7 @@ export async function GET(req: MedusaRequest, res: MedusaResponse) {
     if (Number.isFinite(numeric) && numeric > 0) {
       filters.display_id = numeric
     } else {
-      filters.email = { $ilike: `%${q}%` }
+      filters.email = { $ilike: like }
     }
     const { data } = await query.graph({
       entity: "order",
@@ -117,9 +120,9 @@ export async function GET(req: MedusaRequest, res: MedusaResponse) {
   // Customers — match email or first/last name
   try {
     const orFilters: any[] = [
-      { email: { $ilike: `%${q}%` } },
-      { first_name: { $ilike: `%${q}%` } },
-      { last_name: { $ilike: `%${q}%` } },
+      { email: { $ilike: like } },
+      { first_name: { $ilike: like } },
+      { last_name: { $ilike: like } },
     ]
     const { data } = await query.graph({
       entity: "customer",
@@ -151,8 +154,8 @@ export async function GET(req: MedusaRequest, res: MedusaResponse) {
       fields: ["id", "title", "handle", "thumbnail"],
       filters: {
         $or: [
-          { title: { $ilike: `%${q}%` } },
-          { handle: { $ilike: `%${q}%` } },
+          { title: { $ilike: like } },
+          { handle: { $ilike: like } },
         ],
       } as any,
       pagination: { take: LIMIT, skip: 0 },

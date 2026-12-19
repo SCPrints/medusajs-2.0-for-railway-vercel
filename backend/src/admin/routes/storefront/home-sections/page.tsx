@@ -100,7 +100,8 @@ const HomeSectionsPage = () => {
     try {
       const payload = {
         title: draft.title.trim(),
-        subtitle: draft.subtitle.trim() || undefined,
+        // null on an edit clears the subtitle; left out, the old one stayed.
+        subtitle: draft.subtitle.trim() || (editingId ? null : undefined),
         weight: Number(draft.weight) || 0,
         product_handles: draft.product_handles,
       }

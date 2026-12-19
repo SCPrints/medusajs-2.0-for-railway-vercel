@@ -10,6 +10,7 @@ import {
   parseRegionFilter,
   pctDelta,
   priorRange,
+  isNotProceeding,
 } from "../../../../lib/reports/orders"
 
 /**
@@ -49,7 +50,7 @@ export async function GET(req: MedusaRequest, res: MedusaResponse) {
       (o) =>
         matchesRegion(o, regionFilter) &&
         inRange(o?.created_at, windowFrom, windowTo) &&
-        o?.status !== "canceled"
+        !isNotProceeding(o)
     )
     const ordersByCustomer = new Map<string, number>()
     let totalLineItems = 0

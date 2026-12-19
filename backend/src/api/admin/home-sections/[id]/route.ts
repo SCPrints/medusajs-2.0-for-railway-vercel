@@ -1,3 +1,4 @@
+import { revalidateStorefrontTags } from "../../../../lib/storefront-revalidate"
 import { MedusaRequest, MedusaResponse } from "@medusajs/framework/http"
 import { z } from "zod"
 import { HOME_SECTION_MODULE } from "../../../../modules/home-section"
@@ -35,6 +36,7 @@ export async function POST(req: MedusaRequest, res: MedusaResponse) {
   )
   await service.updateHomeSections([update])
   const updated = await service.retrieveHomeSection(id)
+  void revalidateStorefrontTags(["home-sections"])
   res.json({ section: updated })
 }
 
@@ -44,5 +46,6 @@ export async function DELETE(req: MedusaRequest, res: MedusaResponse) {
     HOME_SECTION_MODULE
   )
   await service.deleteHomeSections([id])
+  void revalidateStorefrontTags(["home-sections"])
   res.json({ ok: true })
 }

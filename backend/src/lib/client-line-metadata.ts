@@ -56,6 +56,9 @@ export const SERVER_TRUST_METADATA_KEYS = [
   // any garment took up to 30% off. Set only by the server (line server_metadata).
   "bundle_id",
   "bundle_item_id",
+  // lib/cart-weight.ts reads this before the variant's weight: a forged 1 g
+  // made any parcel ship at the lightest rate. Nothing in the shop sends it.
+  "weight_grams",
 ] as const
 
 export const CLIENT_LINE_METADATA_KEYS = [

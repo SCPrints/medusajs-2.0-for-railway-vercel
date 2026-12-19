@@ -11,6 +11,7 @@ import {
   parseRegionFilter,
   pctDelta,
   priorRange,
+  isNotProceeding,
 } from "../../../../lib/reports/orders"
 
 /**
@@ -93,7 +94,7 @@ export async function GET(req: MedusaRequest, res: MedusaResponse) {
     let count = 0
     const customers = new Set<string>()
     for (const o of rows) {
-      if (o?.status === "canceled") continue
+      if (isNotProceeding(o)) continue
       count += 1
       totalRevenue += Number(o.total ?? 0)
       paid += Number(o.summary?.paid_total ?? 0)
@@ -134,7 +135,7 @@ export async function GET(req: MedusaRequest, res: MedusaResponse) {
       yoy_revenue: 0,
     }))
     for (const o of inPeriod) {
-      if (o.status === "canceled") continue
+      if (isNotProceeding(o)) continue
       const idx = findBucket(o.created_at)
       if (idx >= 0 && idx < series.length) {
         series[idx].orders += 1
@@ -144,7 +145,7 @@ export async function GET(req: MedusaRequest, res: MedusaResponse) {
     // YoY: shift each YoY order's created_at forward by 365 days so it
     // falls in the current-period buckets, then bucket as normal.
     for (const o of inYoyPeriod) {
-      if (o.status === "canceled") continue
+      if (isNotProceeding(o)) continue
       const ms = Date.parse(o?.created_at ?? "")
       if (!Number.isFinite(ms)) continue
       const shiftedIso = new Date(ms + yoyShiftMs).toISOString()
@@ -159,10 +160,13 @@ export async function GET(req: MedusaRequest, res: MedusaResponse) {
     const days: Array<{ label: string }> = []
     const dayIndex = new Map<string, number>()
     const startYmd = studioDate(from)
+    const endYmd = studioDate(to)
     for (let d = 0; d < dayCount; d++) {
       const label = new Date(Date.parse(`${startYmd}T00:00:00Z`) + d * 86_400_000)
         .toISOString()
         .slice(0, 10)
+      // dayCount rounds up and adds one, which put tomorrow on the chart at $0.
+      if (label > endYmd) break
       dayIndex.set(label, d)
       days.push({ label })
     }
@@ -176,7 +180,7 @@ export async function GET(req: MedusaRequest, res: MedusaResponse) {
       yoy_revenue: 0,
     }))
     for (const o of inPeriod) {
-      if (o.status === "canceled") continue
+      if (isNotProceeding(o)) continue
       const idx = findDailyBucket(Date.parse(o.created_at ?? ""))
       if (idx >= 0 && idx < series.length) {
         series[idx].orders += 1
@@ -184,7 +188,7 @@ export async function GET(req: MedusaRequest, res: MedusaResponse) {
       }
     }
     for (const o of inYoyPeriod) {
-      if (o.status === "canceled") continue
+      if (isNotProceeding(o)) continue
       const ms = Date.parse(o?.created_at ?? "")
       if (!Number.isFinite(ms)) continue
       const idx = findDailyBucket(ms + yoyShiftMs)
@@ -204,7 +208,7 @@ export async function GET(req: MedusaRequest, res: MedusaResponse) {
   // Top regions by revenue.
   const revenueByRegion = new Map<string, number>()
   for (const o of inPeriod) {
-    if (o.status === "canceled") continue
+    if (isNotProceeding(o)) continue
     const rid = typeof o.region_id === "string" ? o.region_id : null
     if (!rid) continue
     revenueByRegion.set(rid, (revenueByRegion.get(rid) ?? 0) + Number(o.total ?? 0))
@@ -251,6 +255,7 @@ export async function GET(req: MedusaRequest, res: MedusaResponse) {
       orders_delta_pct: pctDelta(period.orders, prior.orders),
       revenue_delta_pct: pctDelta(period.revenue, prior.revenue),
       aov_delta_pct: pctDelta(period.aov, prior.aov),
+      distinct_customers_delta_pct: pctDelta(period.distinct_customers, prior.distinct_customers),
     },
     series,
     top_regions: topRegions,

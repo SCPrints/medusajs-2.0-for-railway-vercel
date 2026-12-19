@@ -14,6 +14,7 @@ import { ArrowPath } from "@medusajs/icons"
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import type { NeedsSizesOrder } from "../../../../lib/sizes-pending"
 import { NeedsSizesBanner } from "../../../components/job/needs-sizes-banner"
+import { AppLink } from "../../../lib/nav"
 
 // Mirrors backend/src/admin/routes/dropship/tabs/as-colour.tsx but targets the
 // Aussie Pacific endpoints. AP exposes no status-polling API, so the Sent
@@ -330,14 +331,14 @@ const PendingTab = ({
                 className="mt-0.5 h-4 w-4 rounded-sm cursor-pointer"
               />
               <div className="w-16 shrink-0">
-                <a
-                  href={`/orders/${order.order_id}`}
+                <AppLink
+                  href={`/app/jobs/${order.order_id}`}
                   className="text-sm text-ui-fg-interactive hover:underline"
                   target="_blank"
                   rel="noreferrer"
                 >
                   #{order.display_id}
-                </a>
+                </AppLink>
               </div>
               <div className="w-24 shrink-0 text-sm text-ui-fg-subtle">
                 {fmtDate(order.created_at)}
@@ -419,14 +420,14 @@ const SentTab = ({ orders }: { orders: SentOrder[] }) => {
               className="flex items-start gap-x-3 px-4 py-3 border-b border-ui-border-base last:border-b-0 hover:bg-ui-bg-subtle/30 transition"
             >
               <div className="w-16 shrink-0">
-                <a
-                  href={`/orders/${order.order_id}`}
+                <AppLink
+                  href={`/app/jobs/${order.order_id}`}
                   className="text-sm text-ui-fg-interactive hover:underline"
                   target="_blank"
                   rel="noreferrer"
                 >
                   #{order.display_id}
-                </a>
+                </AppLink>
               </div>
               <div className="w-24 shrink-0 text-sm text-ui-fg-subtle">
                 {fmtDate(order.supplier_sent_at)}

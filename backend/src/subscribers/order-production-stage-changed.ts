@@ -114,8 +114,9 @@ export default async function orderProductionStageChangedHandler({
   )
   const recipients = [order.email, ...watchers]
 
-  try {
-    for (const recipient of recipients) {
+  // Each send has its own try: one bad watcher address used to stop the rest.
+  for (const recipient of recipients) {
+    try {
       await notificationModuleService.createNotifications({
         to: recipient,
         channel: "email",
@@ -138,13 +139,13 @@ export default async function orderProductionStageChangedHandler({
           portalUrl: emailPortalUrl,
         },
       })
+    } catch (error) {
+      logger.error(
+        `${PRODUCTION_STAGE_EVENT}: failed to send stage email (${data.to_stage}) to ${recipient} for order ${data.order_id}: ${
+          (error as Error).message
+        }`
+      )
     }
-  } catch (error) {
-    logger.error(
-      `${PRODUCTION_STAGE_EVENT}: failed to send stage email (${data.to_stage}) for order ${data.order_id}: ${
-        (error as Error).message
-      }`
-    )
   }
 
   // Phase 2: bust per-org orders cache so the stage badge on the

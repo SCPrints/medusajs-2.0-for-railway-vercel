@@ -38,7 +38,9 @@ export async function sendProofReminders(
 
   const { data: orders } = await query.graph({
     entity: "order",
-    fields: ["id", "status", "payment_status", "metadata"],
+    // summary: query.graph leaves payment_status empty, so a full refund only
+    // shows there. Without it a refunded order still got the reminder.
+    fields: ["id", "status", "payment_status", "metadata", "summary.*"],
     pagination: { take: 5000, skip: 0 },
   })
   const due = ((orders as any[]) ?? []).filter(

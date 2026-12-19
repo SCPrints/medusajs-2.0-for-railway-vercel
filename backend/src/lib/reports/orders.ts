@@ -9,7 +9,7 @@ import {
   type ProductionStage,
   type ProductionTrack,
 } from "../production-stage"
-import { studioDate } from "../business-days"
+import { studioDate, studioDayStart } from "../business-days"
 
 /**
  * Shared helpers for the report routes under /admin/reports/*. Pulled into
@@ -166,8 +166,11 @@ export const itemMethod = (item: {
  * checkout. Quote conversions stamp `metadata.quote_id` and are staff actions,
  * so behaviour reports (time of day, funnels, first-order affinity) skip them.
  */
-export const isCheckoutOrder = (order: any): boolean =>
-  (order?.metadata as Record<string, unknown> | null)?.quote_id == null
+export const isCheckoutOrder = (order: any): boolean => {
+  const meta = order?.metadata as Record<string, unknown> | null
+  // A sale rung up at the counter is staff work too: it counted as an "online order".
+  return meta?.quote_id == null && meta?.pos_session_id == null
+}
 
 export const itemHasReorderSource = (item: { metadata?: unknown }): boolean => {
   const meta = (item?.metadata ?? {}) as LineItemMeta
@@ -187,10 +190,12 @@ export const parseDateRange = (
   const toMs = Date.parse(toRaw)
   const now = Date.now()
 
-  const to = Number.isFinite(toMs) ? new Date(toMs) : new Date(now)
-  const from = Number.isFinite(fromMs)
-    ? new Date(fromMs)
-    : new Date(now - 30 * 86_400_000)
+  // Bounded on both sides: a typed-in year 1900 or 9999 built one bucket per
+  // day or week across the whole span and held the server up.
+  const earliest = Date.parse("2020-01-01T00:00:00Z")
+  const latest = now + 2 * 86_400_000
+  const to = new Date(Math.min(Number.isFinite(toMs) ? toMs : now, latest))
+  const from = new Date(Math.max(Number.isFinite(fromMs) ? fromMs : now - 30 * 86_400_000, earliest))
   return { from, to }
 }
 
@@ -289,15 +294,17 @@ export const inRange = (
  * helper to find which bucket a given date belongs to.
  */
 export const buildWeekBuckets = (from: Date, to: Date) => {
+  // Weeks start at Monday midnight in Sydney. UTC weeks put a Monday-morning
+  // order (before 10 or 11 am) in the week before. Dates are stepped as
+  // calendar dates so a daylight-saving change never shifts a week's start.
   const buckets: Array<{ start: Date; label: string }> = []
-  const cursor = startOfWeek(from)
-  while (cursor.getTime() <= to.getTime()) {
-    const start = new Date(cursor)
-    buckets.push({
-      start,
-      label: start.toISOString().slice(0, 10),
-    })
-    cursor.setUTCDate(cursor.getUTCDate() + 7)
+  const fromDay = Date.parse(`${studioDate(from)}T00:00:00Z`)
+  const daysPastMonday = (new Date(fromDay).getUTCDay() + 6) % 7
+  for (let day = fromDay - daysPastMonday * 86_400_000; ; day += 7 * 86_400_000) {
+    const label = new Date(day).toISOString().slice(0, 10)
+    const start = studioDayStart(label)
+    if (!(start.getTime() <= to.getTime())) break // also ends on an unreadable `to`
+    buckets.push({ start, label })
   }
   const findBucket = (iso: string): number => {
     const t = Date.parse(iso)
@@ -308,16 +315,6 @@ export const buildWeekBuckets = (from: Date, to: Date) => {
     return -1
   }
   return { buckets, findBucket }
-}
-
-const startOfWeek = (d: Date): Date => {
-  const x = new Date(d)
-  const dow = x.getUTCDay() // 0 = Sunday
-  // Monday = 1; back up however many days we are past Monday.
-  const diff = (dow + 6) % 7
-  x.setUTCDate(x.getUTCDate() - diff)
-  x.setUTCHours(0, 0, 0, 0)
-  return x
 }
 
 /**

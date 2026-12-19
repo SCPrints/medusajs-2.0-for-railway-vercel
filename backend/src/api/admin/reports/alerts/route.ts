@@ -50,11 +50,18 @@ export async function GET(req: MedusaRequest, res: MedusaResponse) {
       ],
       pagination: { take: 200, skip: 0 },
     })
-    const snapshot = await evaluateMetrics(req.scope as any)
+    // The figures get their own try: when they failed, the whole answer came
+    // back empty, the page showed no saved alerts and staff made them again.
+    let snapshot: Partial<Record<MetricKey, number>> = {}
+    try {
+      snapshot = await evaluateMetrics(req.scope as any)
+    } catch (err: any) {
+      logger.warn?.(`[alerts] current figures failed: ${err?.message ?? err}`)
+    }
     const metrics = (Object.keys(METRIC_LABELS) as MetricKey[]).map((k) => ({
       key: k,
       label: METRIC_LABELS[k],
-      current_value: snapshot[k],
+      current_value: snapshot[k] ?? null,
     }))
     return res.json({
       alerts: (data as any[]) ?? [],

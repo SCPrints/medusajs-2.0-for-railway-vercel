@@ -48,6 +48,9 @@ const formatCurrency = (n: number, code: string) => {
   }
 }
 
+/** The tab icon as it was before the first dot, so the dot can be taken off again. */
+let originalFavicon: string | null = null
+
 /** Generate a 16x16 favicon with optional red badge dot. */
 const setBrowserBadge = (count: number) => {
   if (typeof document === "undefined") return
@@ -62,7 +65,9 @@ const setBrowserBadge = (count: number) => {
       ) as HTMLLinkElement | null) ?? null
     if (!link) return
     if (count === 0) {
-      // Restore original on next pageload by browser default
+      // Put the real icon back. The admin is one long-lived page, so "the next
+      // page load" never came and the dot stayed for the day.
+      if (originalFavicon !== null) link.href = originalFavicon
       return
     }
     const canvas = document.createElement("canvas")
@@ -83,6 +88,7 @@ const setBrowserBadge = (count: number) => {
     ctx.arc(24, 8, 7, 0, Math.PI * 2)
     ctx.fillStyle = "#dc2626"
     ctx.fill()
+    if (originalFavicon === null) originalFavicon = link.href
     link.href = canvas.toDataURL("image/png")
   } catch {
     /* favicon update is best-effort */

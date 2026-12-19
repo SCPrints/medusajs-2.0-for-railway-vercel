@@ -119,23 +119,23 @@ export async function GET(req: MedusaRequest, res: MedusaResponse) {
       }
     }
     totalRefunded += orderRefundedAmount
-    if (recent.length < 50) {
-      recent.push({
-        order_id: o.id,
-        display_id:
-          typeof o.display_id === "number" ? o.display_id : null,
-        refund_amount: Math.round(orderRefundedAmount * 100) / 100,
-        refunded_at:
-          typeof mostRecentRefund?.created_at === "string"
-            ? mostRecentRefund.created_at
-            : null,
-        note:
-          typeof mostRecentRefund?.note === "string"
-            ? mostRecentRefund.note
-            : null,
-        methods,
-      })
-    }
+    // Every refunded order is kept, then the newest 50 are sent: stopping at
+    // the first 50 met gave an arbitrary 50, not the latest.
+    recent.push({
+      order_id: o.id,
+      display_id:
+        typeof o.display_id === "number" ? o.display_id : null,
+      refund_amount: Math.round(orderRefundedAmount * 100) / 100,
+      refunded_at:
+        typeof mostRecentRefund?.created_at === "string"
+          ? mostRecentRefund.created_at
+          : null,
+      note:
+        typeof mostRecentRefund?.note === "string"
+          ? mostRecentRefund.note
+          : null,
+      methods,
+    })
   }
 
   const refundRate =
@@ -177,6 +177,6 @@ export async function GET(req: MedusaRequest, res: MedusaResponse) {
       refund_rate_pct:
         b.orders > 0 ? Math.round((b.refunded / b.orders) * 1000) / 10 : 0,
     })),
-    recent,
+    recent: recent.slice(0, 50),
   })
 }

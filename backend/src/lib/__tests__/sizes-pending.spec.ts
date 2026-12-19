@@ -1,5 +1,6 @@
 import {
   colourFromAnySizeTitle,
+  isAsColourLine,
   isAussiePacificLine,
   isSizesPendingLine,
   onlyVariantFor,
@@ -9,6 +10,7 @@ import {
   sizeSplitError,
   sizesPendingFromQuoteLine,
   sizesPendingUnits,
+  stillNeedsBlanks,
 } from "../sizes-pending"
 
 describe("colour of a waiting line", () => {
@@ -92,6 +94,18 @@ describe("sizesPendingUnits", () => {
   })
 })
 
+describe("isAsColourLine", () => {
+  it("goes by the product handle, so Legend Life hats with the same SKU shape stay out", () => {
+    expect(isAsColourLine({ variant_sku: "5001-BLACK-M", product_handle: "as-colour-staple-tee-5001" })).toBe(true)
+    expect(isAsColourLine({ variant_sku: "7000-BL", product_handle: "legend-black-cap-7000" })).toBe(false)
+    expect(isAsColourLine({ variant_sku: "1300-BLK-S", product_handle: "aussie-pacific-1300" })).toBe(false)
+    // No handle on the line (old orders): the SKU shape still decides.
+    expect(isAsColourLine({ variant_sku: "5001-BLACK-M" })).toBe(true)
+    expect(isAsColourLine({ variant_sku: "X", metadata: { ascolour: { sku: "X" } }, product_handle: "custom" })).toBe(true)
+    expect(isAsColourLine({ variant_sku: null, product_handle: "as-colour-staple-tee-5001" })).toBe(false)
+  })
+})
+
 describe("isAussiePacificLine", () => {
   it("finds online AP orders by their product handle, and needs a SKU", () => {
     expect(isAussiePacificLine({ variant_sku: "1001-BLK-M", product_handle: "aussie-pacific-1001" })).toBe(true)
@@ -99,5 +113,17 @@ describe("isAussiePacificLine", () => {
     expect(isAussiePacificLine({ variant_sku: "X", metadata: { aussiepacific: { sku: "X" } } })).toBe(true)
     expect(isAussiePacificLine({ variant_sku: "5001-BLK-M", product_handle: "ascolour-staple-tee-5001" })).toBe(false)
     expect(isAussiePacificLine({ variant_sku: null, product_handle: "aussie-pacific-1001" })).toBe(false)
+  })
+})
+
+describe("stillNeedsBlanks", () => {
+  it("is true only while nothing is ordered and the job hasn't gone to print", () => {
+    expect(stillNeedsBlanks({ blanks: "not_started", downstream: "received" })).toBe(true)
+    // Ordered by hand on the job page: must not show as unsent.
+    expect(stillNeedsBlanks({ blanks: "ordered", downstream: "received" })).toBe(false)
+    expect(stillNeedsBlanks({ blanks: "arrived", downstream: "received" })).toBe(false)
+    // Sent to print or shipped without the blanks track being moved.
+    expect(stillNeedsBlanks({ blanks: "not_started", downstream: "in_production" })).toBe(false)
+    expect(stillNeedsBlanks({ blanks: "not_started", downstream: "shipped" })).toBe(false)
   })
 })

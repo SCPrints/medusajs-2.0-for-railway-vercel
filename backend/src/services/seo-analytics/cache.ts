@@ -33,6 +33,9 @@ export async function writeSummary(
   container: MedusaContainer,
   summary: SeoSummary
 ): Promise<void> {
+  // Every source failed (Google down, key expired): keep the last good report
+  // instead of caching an empty one for the day. The caller still gets the errors.
+  if (summary.status === "error") return
   try {
     const cache = container.resolve(Modules.CACHE) as any
     // Cache modules vary in whether they accept objects or strings — stringify

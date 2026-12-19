@@ -3,17 +3,10 @@ import { ContainerRegistrationKeys } from "@medusajs/framework/utils"
 
 import { ASCOLOUR_MODULE } from "../../../../modules/ascolour"
 import type AsColourService from "../../../../modules/ascolour/service"
-import { AS_COLOUR_NAME, needsSizesForSupplier, noSkuForSupplier, type NeedsSizesOrder } from "../../../../lib/sizes-pending"
+import { AS_COLOUR_NAME, isAsColourLine, needsSizesForSupplier, noSkuForSupplier, stillNeedsBlanks, type NeedsSizesOrder } from "../../../../lib/sizes-pending"
 import { resolveTracksFromMeta } from "../../../../lib/production-stage"
 
 const LOOKBACK_DAYS = 90
-
-function isAsColourItem(li: any): boolean {
-  const sku: string | undefined = li.variant_sku ?? li.metadata?.ascolour?.sku
-  if (!sku) return false
-  const meta = li.metadata ?? {}
-  return !!(meta?.ascolour || meta?.source === "ascolour" || /^\d{3,5}-/.test(sku))
-}
 
 function formatItem(
   li: any
@@ -60,6 +53,7 @@ export async function GET(req: MedusaRequest, res: MedusaResponse) {
         "shipping_address.last_name",
         "items.id",
         "items.variant_sku",
+        "items.product_handle",
         "items.title",
         "items.quantity",
         "items.metadata",
@@ -108,7 +102,7 @@ export async function GET(req: MedusaRequest, res: MedusaResponse) {
     }
 
     const items: any[] = order.items ?? []
-    const ascolourItems = items.filter(isAsColourItem)
+    const ascolourItems = items.filter(isAsColourLine)
     if (!ascolourItems.length) continue
 
     const base = {
@@ -139,7 +133,7 @@ export async function GET(req: MedusaRequest, res: MedusaResponse) {
         ascolour_in_house_at: meta.ascolour_in_house_at,
         ascolour_in_house_note: meta.ascolour_in_house_note ?? null,
       })
-    } else {
+    } else if (stillNeedsBlanks(resolveTracksFromMeta(meta))) {
       pending.push(base)
     }
   }

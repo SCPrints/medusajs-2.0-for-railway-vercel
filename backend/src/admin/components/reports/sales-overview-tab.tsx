@@ -54,6 +54,7 @@ type Response = {
     orders_delta_pct: number | null
     revenue_delta_pct: number | null
     aov_delta_pct: number | null
+    distinct_customers_delta_pct?: number | null
   }
   series: SeriesPoint[]
   top_regions: TopRegion[]
@@ -156,6 +157,7 @@ regionId,
           noPrior="no prior data"
           label="Distinct customers"
           value={String(summary?.distinct_customers ?? 0)}
+          delta={summary?.distinct_customers_delta_pct ?? null}
         />
       </div>
 

@@ -1,3 +1,4 @@
+import { revalidateStorefrontTags } from "../../../../lib/storefront-revalidate"
 import { MedusaRequest, MedusaResponse } from "@medusajs/framework/http"
 import { MedusaError } from "@medusajs/framework/utils"
 import { z } from "zod"
@@ -110,6 +111,7 @@ export async function POST(req: MedusaRequest, res: MedusaResponse) {
     { order: { position: "ASC" } }
   )
 
+  void revalidateStorefrontTags(["bundles"])
   res.json({ bundle: { ...updated, items } })
 }
 
@@ -127,5 +129,6 @@ export async function DELETE(req: MedusaRequest, res: MedusaResponse) {
   }
 
   await bundleService.deleteBundles(id)
+  void revalidateStorefrontTags(["bundles"])
   res.json({ id, object: "bundle", deleted: true })
 }

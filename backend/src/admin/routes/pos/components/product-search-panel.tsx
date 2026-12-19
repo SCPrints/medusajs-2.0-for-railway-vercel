@@ -45,6 +45,8 @@ export const ProductSearchPanel = ({
       const params = new URLSearchParams()
       if (q.trim()) params.set("q", q.trim())
       params.set("limit", "20")
+      // Published only: a draft could be added to the sale and then failed at checkout.
+      params.append("status[]", "published")
       // Request RAW prices, not `calculated_price`: the admin /admin/products
       // route strips region_id/currency_code, so a calculated_price request
       // with no pricing context throws INVALID_DATA → HTTP 400. Raw prices need

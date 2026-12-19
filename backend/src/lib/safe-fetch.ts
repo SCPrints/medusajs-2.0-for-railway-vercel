@@ -19,11 +19,19 @@ const PRIVATE_V4: Array<[number, number]> = [
   [0xa9fe0000, 16], // 169.254/16 (cloud metadata)
   [0xac100000, 12], // 172.16/12
   [0xc0a80000, 16], // 192.168/16
+  [0xc6120000, 15], // 198.18/15 (benchmarking)
+  [0xe0000000, 3], // 224/3 (multicast, reserved, broadcast)
 ]
 
 export function isPrivateAddress(ip: string): boolean {
   const mapped = ip.toLowerCase().match(/^::ffff:(\d+\.\d+\.\d+\.\d+)$/)
   if (mapped) return isPrivateAddress(mapped[1])
+  // new URL() rewrites [::ffff:127.0.0.1] as [::ffff:7f00:1], so check that form too.
+  const hex = ip.toLowerCase().match(/^::ffff:([0-9a-f]{1,4}):([0-9a-f]{1,4})$/)
+  if (hex) {
+    const [hi, lo] = [parseInt(hex[1], 16), parseInt(hex[2], 16)]
+    return isPrivateAddress(`${hi >> 8}.${hi & 255}.${lo >> 8}.${lo & 255}`)
+  }
   if (isIP(ip) === 4) {
     const n = ip.split(".").reduce((a, o) => (a << 8) + Number(o), 0) >>> 0
     return PRIVATE_V4.some(([net, bits]) => n >>> (32 - bits) === net >>> (32 - bits))

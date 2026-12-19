@@ -40,6 +40,8 @@ export async function GET(req: MedusaRequest, res: MedusaResponse) {
       "payment_status",
       "created_at",
       "metadata",
+      // A full refund and the real total only show in the summary.
+      "summary.*",
     ],
     pagination: { take: 5000, skip: 0 },
   })
@@ -49,13 +51,17 @@ export async function GET(req: MedusaRequest, res: MedusaResponse) {
     if (isNotProceeding(o)) continue
     const meta = (o?.metadata as Record<string, unknown> | undefined) ?? {}
     const stage = typeof meta.production_stage === "string" ? meta.production_stage : null
-    if (stage === "delivered") continue
+    // Shipped is finished for the studio, and nothing marks a job delivered on its own.
+    if (stage === "delivered" || stage === "shipped") continue
     entries.push({
       order_id: o.id as string,
       display_id: typeof o.display_id === "number" ? o.display_id : null,
       email: typeof o.email === "string" ? o.email : null,
+      // Loaded without its lines, order.total is postage only: the summary has the real figure.
       total:
-        typeof o.total === "number"
+        Number.isFinite(Number(o?.summary?.current_order_total))
+          ? Number(o.summary.current_order_total)
+          : typeof o.total === "number"
           ? o.total
           : typeof o.total === "string"
             ? Number.parseFloat(o.total)

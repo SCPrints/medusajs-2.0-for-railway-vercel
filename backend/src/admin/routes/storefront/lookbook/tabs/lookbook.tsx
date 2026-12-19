@@ -159,11 +159,14 @@ const LookbookPage = () => {
         .map((s) => s.trim())
         .filter(Boolean)
       const weight = parseInt(form.weight, 10)
+      // On an edit a blank field is sent as null, which clears it. Left out
+      // (as it was), the old text could never be removed.
+      const blank = editingId ? null : undefined
       const payload: Record<string, unknown> = {
         title: form.title.trim(),
-        description: form.description.trim() || undefined,
-        attribution: form.attribution.trim() || undefined,
-        order_id: form.orderId.trim() || undefined,
+        description: form.description.trim() || blank,
+        attribution: form.attribution.trim() || blank,
+        order_id: form.orderId.trim() || blank,
         product_handles: form.productHandles,
         tags,
         // Blank → the server derives it from the title.

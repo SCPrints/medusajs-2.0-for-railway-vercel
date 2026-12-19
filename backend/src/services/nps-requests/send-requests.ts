@@ -14,6 +14,7 @@ import {
   SUPPORT_REPLY_TO_EMAIL,
 } from "../../lib/constants"
 import { tagUrl } from "../../lib/email-utm"
+import { orderInboxAddress } from "../../lib/order-inbox-alias"
 import { getPostHog } from "../../lib/posthog"
 import { shouldSendMarketingEmail } from "../../lib/marketing-email"
 import { buildUnsubscribeUrl } from "../../lib/unsubscribe-token"
@@ -115,7 +116,8 @@ export async function sendNpsRequests(
         template: EmailTemplates.NPS_REQUEST,
         data: {
           emailOptions: {
-            replyTo: SUPPORT_REPLY_TO_EMAIL,
+            // A reply is about this job, so it lands on the job (the house rule for job emails).
+            replyTo: orderInboxAddress(c.order_id) ?? SUPPORT_REPLY_TO_EMAIL,
             subject: `How was your SC Prints order${c.order_display_id ? ` #${c.order_display_id}` : ""}?`,
             headers: {
               "List-Unsubscribe": `<${unsubscribeUrl}>`,

@@ -173,7 +173,8 @@ export async function POST(req: MedusaRequest, res: MedusaResponse) {
           ? Math.round(quantity * unit_price * 100) / 100
           : li.total ?? null
       const restored = li.customizerDesign && typeof li.customizerDesign !== "object"
-        ? storedById.get(String(design_from ?? li.id))?.customizerDesign ?? null
+        ? // The line's own saved design is the fallback when the line it was copied from is gone.
+          (storedById.get(String(design_from ?? li.id)) ?? storedById.get(String(li.id)))?.customizerDesign ?? null
         : null
       const customizerDesign =
         li.customizerDesign && typeof li.customizerDesign === "object"
@@ -188,8 +189,11 @@ export async function POST(req: MedusaRequest, res: MedusaResponse) {
     events.push({ type: "line_items_updated", body: { count: items.length } })
   }
 
+  // The stamp after this save, so the page's next save isn't read as someone else's change.
+  let savedAt: unknown = current.updated_at
   if (Object.keys(updatePayload).length > 1) {
-    await quoteService.updateQuotes([updatePayload])
+    const saved = await quoteService.updateQuotes([updatePayload])
+    savedAt = (Array.isArray(saved) ? saved[0] : saved)?.updated_at ?? new Date()
   }
 
   if (events.length > 0) {
@@ -226,7 +230,7 @@ export async function POST(req: MedusaRequest, res: MedusaResponse) {
   // Merge in-memory rather than re-retrieving — the row can be tens of MB
   // with Studio designs, and this response is slimmed anyway.
   return res.json({
-    quote: slimQuoteForAdmin({ ...current, ...updatePayload }),
+    quote: slimQuoteForAdmin({ ...current, ...updatePayload, updated_at: savedAt }),
     ...(orderError ? { order_error: orderError } : {}),
   })
 }

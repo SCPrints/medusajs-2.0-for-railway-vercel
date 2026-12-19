@@ -11,6 +11,8 @@ import {
 } from "../../../../../modules/ascolour/types"
 import { getPostHog } from "../../../../../lib/posthog"
 import { markBlanksOrdered } from "../../../../../lib/mark-blanks-ordered"
+import { isAsColourLine } from "../../../../../lib/sizes-pending"
+import { mergeOrderMetadata } from "../../../../../lib/order-metadata"
 
 const paramsSchema = z.object({ id: z.string().min(1) })
 
@@ -80,8 +82,19 @@ export async function POST(req: MedusaRequest, res: MedusaResponse) {
     throw new MedusaError(MedusaError.Types.INVALID_DATA, params.error.message)
   }
   const body = bodySchema.parse(req.body ?? {})
+  // One send at a time per order. Without the lock two clicks (or two staff)
+  // both passed the "already sent" check and placed two real supplier orders.
+  const locking = req.scope.resolve(Modules.LOCKING) as any
+  return locking.execute(
+    `supplier-send:ascolour:${params.data.id}`,
+    () => sendOnce(req, res, params.data.id, body),
+    { timeout: 90 }
+  )
+}
 
-  const { order, ascolour, orderModuleService } = await loadOrderAndModule(req, params.data.id)
+/** Runs inside the lock: reads the order fresh, so a second click finds the first one's AS Colour id. */
+async function sendOnce(req: MedusaRequest, res: MedusaResponse, orderId: string, body: z.infer<typeof bodySchema>) {
+  const { order, ascolour } = await loadOrderAndModule(req, orderId)
   const meta = (order.metadata ?? {}) as Record<string, any>
 
   if (meta.ascolour_order_id) {
@@ -129,14 +142,13 @@ export async function POST(req: MedusaRequest, res: MedusaResponse) {
 
   try {
     const ascolourOrder = await ascolour.createDropshipOrder(payload)
-    await orderModuleService.updateOrders(order.id, {
-      metadata: {
-        ...meta,
-        ascolour_order_id: ascolourOrder.id,
-        ascolour_status: ascolourOrder.status ?? "Pending",
-        ascolour_sent_at: new Date().toISOString(),
-        ascolour_last_error: null,
-      },
+    // Only our own keys: writing back everything read above undid any change
+    // made to the order while AS Colour was answering.
+    await mergeOrderMetadata(req.scope, order.id, {
+      ascolour_order_id: ascolourOrder.id,
+      ascolour_status: ascolourOrder.status ?? "Pending",
+      ascolour_sent_at: new Date().toISOString(),
+      ascolour_last_error: null,
     })
     const adminId =
       (req as any).auth_context?.actor_id ??
@@ -165,12 +177,7 @@ export async function POST(req: MedusaRequest, res: MedusaResponse) {
       payload,
     })
   } catch (err: any) {
-    await orderModuleService.updateOrders(order.id, {
-      metadata: {
-        ...meta,
-        ascolour_last_error: String(err?.message ?? err),
-      },
-    })
+    await mergeOrderMetadata(req.scope, order.id, { ascolour_last_error: String(err?.message ?? err) })
     throw err
   }
 }
@@ -227,16 +234,7 @@ async function buildItems(
   if (!lineItems.length) return []
 
   // Identify AS Colour line items first so we only look up inventory for them.
-  let ascolourLineItems = lineItems.filter((li) => {
-    const sku: string | undefined = li.variant_sku ?? li.metadata?.ascolour?.sku
-    if (!sku) return false
-    const meta = li.metadata ?? {}
-    return (
-      meta?.ascolour ||
-      meta?.source === "ascolour" ||
-      (typeof sku === "string" && /^\d{3,5}-/.test(sku))
-    )
-  })
+  let ascolourLineItems = lineItems.filter(isAsColourLine)
 
   // Narrow to the explicitly-selected lines when the caller passes a filter —
   // lets the dropship queue hold back lines the studio already stocks.

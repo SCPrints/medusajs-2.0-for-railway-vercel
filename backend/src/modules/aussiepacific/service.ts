@@ -14,6 +14,8 @@ type InjectedDependencies = {
 }
 
 const PAGE_SIZE = 250
+// A supplier that ignores the page number would otherwise be read for ever.
+const MAX_PAGES = 500
 
 export default class AussiePacificService {
   static identifier = "aussiepacific"
@@ -64,7 +66,7 @@ export default class AussiePacificService {
   async fetchAllProducts(): Promise<AussiePacificProduct[]> {
     const all: AussiePacificProduct[] = []
     let page = 1
-    while (true) {
+    for (let safety = 0; safety < MAX_PAGES; safety++) {
       const resp = await this.client_.getProducts({
         page,
         limit: PAGE_SIZE,
@@ -91,7 +93,7 @@ export default class AussiePacificService {
   async fetchAllProductStubs(): Promise<AussiePacificProduct[]> {
     const all: AussiePacificProduct[] = []
     let page = 1
-    while (true) {
+    for (let safety = 0; safety < MAX_PAGES; safety++) {
       const resp = await this.client_.getProducts({
         page,
         limit: PAGE_SIZE,

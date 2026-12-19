@@ -148,6 +148,17 @@ export const convertQuoteToOrder = async (
     pickup?: boolean
   }
 ): Promise<ConvertQuoteResult> => {
+  // One conversion per quote at a time. Staff "Convert", staff "Accepted" and
+  // the customer's Accept all come through here; two at the same moment each
+  // found no order yet and made one. The second now waits, then is handed the
+  // first one's order by the check below.
+  const locking = container.resolve(Modules.LOCKING) as any
+  return locking.execute(`quote-convert:${args.quoteId}`, () => convertOnce(container, args), { timeout: 120 })
+}
+
+type ConvertArgs = Parameters<typeof convertQuoteToOrder>[1]
+
+const convertOnce = async (container: MedusaContainer, args: ConvertArgs): Promise<ConvertQuoteResult> => {
   const via = args.via ?? "admin"
   const service = container.resolve<QuoteModuleService>(QUOTE_MODULE)
   const query = container.resolve(ContainerRegistrationKeys.QUERY) as any

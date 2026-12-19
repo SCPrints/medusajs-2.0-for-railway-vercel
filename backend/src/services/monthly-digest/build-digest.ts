@@ -6,7 +6,9 @@ import {
   inRange,
   pctDelta,
   isStudioSlaStage,
+  isNotProceeding,
 } from "../../lib/reports/orders"
+import { studioDate, studioDayStart } from "../../lib/business-days"
 import {
   STAGE_SLA_DAYS,
   type ProductionStage,
@@ -57,33 +59,29 @@ export type MonthlyDigestPayload = {
   currency_code: string
 }
 
+// The month is Sydney's month. The server's own clock is UTC, which put the
+// first 10 or 11 hours of each Sydney month into the month before.
 const monthLabel = (d: Date): string =>
-  d.toLocaleString("en-AU", { month: "long", year: "numeric" })
+  d.toLocaleString("en-AU", { month: "long", year: "numeric", timeZone: "Australia/Sydney" })
+
+/** Midnight in Sydney on the 1st of the month `shift` months from the one holding `at`. */
+const studioMonthStart = (at: Date, shift: number): Date => {
+  const [y, m] = studioDate(at).split("-").map(Number)
+  return studioDayStart(new Date(Date.UTC(y, m - 1 + shift, 1)).toISOString().slice(0, 10))
+}
 
 /**
  * `now`-anchored "last full calendar month". E.g. running on 2026-05-15
- * yields April 2026 [from=2026-04-01, to=2026-05-01).
+ * yields April 2026 [from=2026-04-01, to=2026-05-01), in Sydney time.
  */
-export const lastFullMonth = (now = new Date()): { from: Date; to: Date } => {
-  const to = new Date(now.getFullYear(), now.getMonth(), 1, 0, 0, 0, 0)
-  const from = new Date(now.getFullYear(), now.getMonth() - 1, 1, 0, 0, 0, 0)
-  return { from, to }
-}
+export const lastFullMonth = (now = new Date()): { from: Date; to: Date } => ({
+  from: studioMonthStart(now, -1),
+  to: studioMonthStart(now, 0),
+})
 
 const monthBefore = (
   range: { from: Date; to: Date }
-): { from: Date; to: Date } => ({
-  from: new Date(
-    range.from.getFullYear(),
-    range.from.getMonth() - 1,
-    1,
-    0,
-    0,
-    0,
-    0
-  ),
-  to: range.from,
-})
+): { from: Date; to: Date } => ({ from: studioMonthStart(range.from, -1), to: range.from })
 
 export async function buildMonthlyDigest(
   container: MedusaContainer,
@@ -131,7 +129,7 @@ export async function buildMonthlyDigest(
   >()
 
   for (const o of orders) {
-    if (o?.status === "canceled") continue
+    if (isNotProceeding(o)) continue // cancelled or fully refunded
     if (typeof o.currency_code === "string") {
       currency = o.currency_code.toUpperCase()
     }
@@ -224,7 +222,7 @@ export async function buildMonthlyDigest(
   }
   const byCustomer = new Map<string, CustomerAgg>()
   for (const o of orders) {
-    if (o?.status === "canceled") continue
+    if (isNotProceeding(o)) continue // cancelled or fully refunded
     const created = Date.parse(o?.created_at ?? "")
     if (!Number.isFinite(created)) continue
     if (created > period.to.getTime()) continue

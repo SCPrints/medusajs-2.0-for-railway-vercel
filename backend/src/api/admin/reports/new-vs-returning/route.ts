@@ -10,6 +10,7 @@ import {
   parseRegionFilter,
   pctDelta,
   priorRange,
+  isNotProceeding,
 } from "../../../../lib/reports/orders"
 
 /**
@@ -35,7 +36,7 @@ export async function GET(req: MedusaRequest, res: MedusaResponse) {
   if (!orders) return
 
   const valid = orders.filter(
-    (o) => o?.status !== "canceled" && matchesRegion(o, regionFilter)
+    (o) => !isNotProceeding(o) && matchesRegion(o, regionFilter)
   )
 
   // First, find each customer's earliest paid order across all time.

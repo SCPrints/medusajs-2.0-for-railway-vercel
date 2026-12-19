@@ -174,6 +174,8 @@ const dispatchAction = async (
         channel: "email",
         template: "monthly-digest", // existing template — not ideal long-term but avoids new dependency
         data: {
+          // Without this the email arrived as "You have a new notification".
+          emailOptions: { subject: action.params.subject },
           digest: {
             period: { from: "", to: "", label: action.params.subject },
             prior: { from: "", to: "", label: "" },

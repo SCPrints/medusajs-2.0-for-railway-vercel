@@ -23,7 +23,9 @@ import {
 const BENCHMARK_DAYS = 5
 
 const BIN_EDGES = [0, 1, 2, 3, 4, 5, 6, 7, 9, 11, 14, 21, Infinity]
-const BIN_LABELS = ["0d", "1d", "2d", "3d", "4d", "5d", "6d", "7d", "8-9d", "10-11d", "12-14d", "15-21d", "22+d"]
+// One label per gap between edges. The old list had 13 labels for 12 gaps and
+// was a step out from 7 days: 7-8 days showed as "7d", 21+ days as "15-21d".
+const BIN_LABELS = ["0d", "1d", "2d", "3d", "4d", "5d", "6d", "7-8d", "9-10d", "11-13d", "14-20d", "21+d"]
 
 function toBinIndex(days: number): number {
   for (let i = 0; i < BIN_EDGES.length; i++) {

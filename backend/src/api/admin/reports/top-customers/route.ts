@@ -9,6 +9,7 @@ import {
   parseRegionFilter,
   pctDelta,
   priorRange,
+  isNotProceeding,
 } from "../../../../lib/reports/orders"
 
 /**
@@ -43,7 +44,7 @@ export async function GET(req: MedusaRequest, res: MedusaResponse) {
 
   for (const o of orders) {
     if (!matchesRegion(o, regionFilter)) continue
-    if (o?.status === "canceled") continue
+    if (isNotProceeding(o)) continue
     // Track prior-period revenue for the concentration delta tile.
     if (inRange(o?.created_at, priorFrom, priorTo)) {
       priorRevenueAll += Number(o.total ?? 0)

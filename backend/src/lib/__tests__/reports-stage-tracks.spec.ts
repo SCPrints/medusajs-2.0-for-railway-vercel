@@ -111,6 +111,7 @@ describe("shipping forecast", () => {
 describe("isCheckoutOrder", () => {
   it("is false for quote conversions", () => {
     expect(isCheckoutOrder({ metadata: { quote_id: "q_1" } })).toBe(false)
+    expect(isCheckoutOrder({ metadata: { pos_session_id: "pos_1" } })).toBe(false)
     expect(isCheckoutOrder({ metadata: {} })).toBe(true)
     expect(isCheckoutOrder({})).toBe(true)
   })

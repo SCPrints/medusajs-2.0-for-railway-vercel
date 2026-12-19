@@ -53,10 +53,20 @@ const buildScope = (quote: Record<string, any>, opts?: {
       return { data: [] }
     }),
   }
+  // One job per key at a time, like the real lock.
+  const queues = new Map<string, Promise<unknown>>()
+  const locking = {
+    execute: (key: string, job: () => Promise<unknown>) => {
+      const run = (queues.get(key) ?? Promise.resolve()).catch(() => {}).then(job)
+      queues.set(key, run)
+      return run
+    },
+  }
   return {
     resolve: (key: string) => {
       if (key === "quote") return quoteService
       if (key === "query") return query
+      if (key === "locking") return locking
       throw new Error(`unexpected resolve: ${key}`)
     },
     __quoteService: quoteService,
@@ -239,6 +249,29 @@ describe("convertQuoteToOrder", () => {
     const due = new Date(input.metadata.balance_due_at).getTime()
     expect(due).toBeGreaterThanOrEqual(before + 13.9 * 86_400_000)
     expect(due).toBeLessThanOrEqual(Date.now() + 14.1 * 86_400_000)
+  })
+
+  it("makes one order when staff Convert and the customer's Accept land together", async () => {
+    const quote = {
+      ...baseQuote,
+      metadata: {} as Record<string, unknown>,
+      line_items: { items: [{ variant_id: "var_a", quantity: 10, unit_price: 25.5, title: "Tee" }] },
+    }
+    const scope = buildScope(quote)
+    // Save the order id the way the real module does, so the second caller can see it.
+    scope.__quoteService.updateQuotes.mockImplementation(async (rows: Array<Record<string, any>>) => {
+      for (const row of [rows].flat()) if (row.metadata) quote.metadata = row.metadata
+      return [quote]
+    })
+
+    const [a, b] = await Promise.all([
+      convertQuoteToOrder(scope, { quoteId: "qt_1", actorId: "user_1" }),
+      convertQuoteToOrder(scope, { quoteId: "qt_1", actorId: null, via: "customer" }),
+    ])
+
+    expect(createOrderRun).toHaveBeenCalledTimes(1)
+    expect([a.idempotent ?? false, b.idempotent ?? false].sort()).toEqual([false, true])
+    expect(b.order_id).toBe(a.order_id)
   })
 
   it("is idempotent when the quote already carries an order", async () => {

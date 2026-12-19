@@ -1,3 +1,4 @@
+import { AppLink } from "../lib/nav"
 import { defineWidgetConfig } from "@medusajs/admin-sdk"
 import { Badge, Container, Heading, Text } from "@medusajs/ui"
 import { useCallback, useEffect, useState } from "react"
@@ -120,7 +121,7 @@ const CustomerJourneyWidget = ({ data: customer }: { data: { id: string } }) => 
                 />
                 <div className="flex items-baseline justify-between gap-x-2">
                   <Text size="small" weight="plus">
-                    {e.href ? <a href={e.href} className="hover:underline">{e.title}</a> : e.title}
+                    {e.href ? <AppLink href={e.href} className="hover:underline">{e.title}</AppLink> : e.title}
                   </Text>
                   <Text size="xsmall" className="text-ui-fg-muted whitespace-nowrap">
                     {fmtTime(e.at)}

@@ -12,12 +12,12 @@
  *                 "aussiepacific"`. Use this for a clean-slate re-import
  *                 after the taxonomy/tagging logic changes.
  *
- * Combine with DRY_RUN=1 to preview without deleting.
+ * Previews unless APPLY=1 is set.
  *
  * Usage:
- *   DRY_RUN=1 pnpm --filter backend medusa exec cleanup-aussie-pacific-runout
- *   ALL=1 DRY_RUN=1 pnpm --filter backend medusa exec cleanup-aussie-pacific-runout
- *   ALL=1 pnpm --filter backend medusa exec cleanup-aussie-pacific-runout
+ *   pnpm --filter backend medusa exec cleanup-aussie-pacific-runout                 (preview)
+ *   ALL=1 pnpm --filter backend medusa exec cleanup-aussie-pacific-runout           (preview)
+ *   ALL=1 APPLY=1 pnpm --filter backend medusa exec cleanup-aussie-pacific-runout   (deletes)
  */
 
 import { ExecArgs } from "@medusajs/framework/types"
@@ -32,8 +32,9 @@ export default async function cleanupAussiePacificRunOut({
 }: ExecArgs) {
   const logger = container.resolve(ContainerRegistrationKeys.LOGGER)
   const query = container.resolve(ContainerRegistrationKeys.QUERY)
-  const dryRun =
-    process.env.DRY_RUN === "1" || process.env.DRY_RUN === "true"
+  // Deletes only with APPLY=1. It used to delete unless DRY_RUN=1 was set, so
+  // a forgotten flag removed live products.
+  const dryRun = process.env.APPLY !== "1"
   const all = process.env.ALL === "1" || process.env.ALL === "true"
 
   logger.info(

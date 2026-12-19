@@ -166,9 +166,32 @@ export const AUSSIE_PACIFIC_NAME = /\baussie\s?pacific\b|^AP\b/i
  * handle (`aussie-pacific-…`), not the importer's variant metadata, so checking metadata alone
  * left every online AP order out of the Dropship queue (13 Dec 2026).
  */
+/**
+ * An order line AS Colour supplies. The bare SKU shape (digits, dash) only
+ * decides a line with no product handle: 135 Legend Life hats (7000-BL) share
+ * it, and listed in the AS Colour queue they would go out on a real order.
+ */
+export function isAsColourLine(li: any): boolean {
+  const meta = li?.metadata ?? {}
+  const sku = li?.variant_sku ?? meta?.ascolour?.sku
+  if (!sku) return false
+  if (meta?.ascolour || meta?.source === "ascolour") return true
+  const handle = String(li?.product_handle ?? meta?.product_handle ?? "")
+  return handle ? handle.startsWith("as-colour-") : /^\d{3,5}-/.test(String(sku))
+}
+
 export function isAussiePacificLine(li: any): boolean {
   const meta = li?.metadata ?? {}
   if (!(li?.variant_sku || meta?.aussiepacific?.sku)) return false
   const handle = String(li?.product_handle ?? meta?.product_handle ?? "")
   return Boolean(meta?.aussiepacific || meta?.source === "aussiepacific" || handle.startsWith("aussie-pacific-"))
 }
+
+/**
+ * A job that still needs its blanks ordered: nothing ordered yet, and not in
+ * production or beyond. The supplier queues list only these as unsent. A job
+ * whose blanks were ordered by hand, or that went on to print or ship, used to
+ * stay in the AS Colour queue, where Select all → Send ordered it again.
+ */
+export const stillNeedsBlanks = (tracks: { blanks: string; downstream: string }): boolean =>
+  tracks.blanks === "not_started" && tracks.downstream === "received"

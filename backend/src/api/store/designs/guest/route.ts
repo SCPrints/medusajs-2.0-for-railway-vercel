@@ -5,7 +5,7 @@ import { z } from "zod"
 import { DESIGNS_MODULE } from "../../../../modules/designs"
 import { EmailTemplates } from "../../../../modules/email-notifications/templates"
 import { guestDesignSubject } from "../../../../modules/email-notifications/templates/guest-design"
-import { GUEST_DESIGN_EMAILS_ENABLED } from "../../../../lib/constants"
+import { GUEST_DESIGN_EMAILS_ENABLED, SUPPORT_REPLY_TO_EMAIL } from "../../../../lib/constants"
 import { LEAD_RELAY_REJECTED, readLeadRelay } from "../../../../lib/lead-relay"
 import { getPostHog } from "../../../../lib/posthog"
 import {
@@ -99,7 +99,8 @@ export async function POST(req: MedusaRequest, res: MedusaResponse) {
       channel: "email",
       template: EmailTemplates.GUEST_DESIGN,
       data: {
-        emailOptions: { subject: guestDesignSubject(product.title) },
+        // The email says "Reply to this email": send the reply to the staffed inbox.
+        emailOptions: { subject: guestDesignSubject(product.title), replyTo: SUPPORT_REPLY_TO_EMAIL },
         design: {
           productTitle: product.title,
           url: guestDesignUrl(product.handle, guest.id, key)!,

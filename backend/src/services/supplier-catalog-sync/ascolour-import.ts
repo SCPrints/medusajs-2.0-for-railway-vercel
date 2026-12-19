@@ -320,6 +320,9 @@ export async function importAsColourStyles(
     sourceByHandle,
     classify: classifyAsColourProduct,
     logger,
+    // Same hint the hand-run importer passes: a new AS Colour style with no
+    // gender in its data or title is tagged Unisex (the nightly sync left it untagged).
+    brandHandle: "as-colour",
   })
 
   await applyShopCategoriesToProducts(scope, createdProducts, logger)

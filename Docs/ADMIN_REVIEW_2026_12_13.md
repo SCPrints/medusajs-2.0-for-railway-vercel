@@ -18,6 +18,70 @@ All 21 checked bugs below are fixed in the working tree. Type-checks clean, all 
 - 20: the tab follows the address on Production, Product data and Dropship.
 - Portal checks added: a partial team-store edit keeps its settings (t21), and a PO dated a day lasts to 23:59 Sydney (t3).
 
+## Fixed, 19 Dec 2026 (from "Reported, not re-checked"; each checked against the code first)
+
+- POS: the discount box no longer carries over to the next sale (the checkout panel is rebuilt per sale).
+- POS: resuming a parked sale brings its customer back.
+- AS Colour queue and send: a line counts as AS Colour by its product address. 135 Legend Life hats share the SKU shape (`7000-BL`) and would have been listed and sent to AS Colour. No live order was affected (checked, 90 days). The Aussie Pacific overlap the review named doesn't exist; it was Legend Life.
+- Aussie Pacific tab: order links open the job (they went to Page not found).
+- Quotes: the status picker no longer offers "Converting".
+- New vs returning chart: the New bar's tooltip says New.
+- Admin search: `_` and `%` are matched as typed, so `cart_` / `cus_` ids and `john_smith@` find their record.
+- Bundles: a new bundle's handle follows the whole title, not its first letter.
+- Home sections and lookbook: a subtitle, description, attribution or order id emptied on an edit is cleared.
+- Variant weights: "-300" or "300g" is refused with a message instead of wiping the weight.
+- Bookmarks: only the owner can delete one.
+
+Second batch, 19 Dec:
+- Production calendar: shipped and fully refunded jobs leave it, and each job shows its real total (it showed postage only).
+- Win-back queue: the list reloads after "Send batch", so the customers just emailed drop off.
+- Sales overview: the daily line stops on the last day asked for (it ran one day on, at $0).
+- RFM: "Can't lose them" fills. The Loyal rule sat ahead of it and caught every one.
+- Bundles and home sections: a save clears the shop's cached copy straight away (it took up to 5 minutes).
+- Cron list: "next run" is right for schedules like every 15 minutes, every 4 hours and weekdays-only.
+- A quote's "View order" opens the job page; customer-journey links no longer reload the whole admin.
+
+Third batch, 19 Dec:
+- Send to AS Colour / Aussie Pacific: one send at a time per order. Two clicks, or two staff, could each pass the "already sent" check and place two real supplier orders. The send also writes only its own details now, so a change made to the order while the supplier answers is kept.
+- New quote: a second click on "Create" or "Design in Studio" before the first finished made a second quote.
+- Report alerts page: the saved alerts still list when today's figures can't be worked out (the page came up empty and staff made them again).
+- SEO page: a refresh where Google answered nothing no longer replaces the last good report for the day. The page shows the failed refresh until it is reloaded.
+
+Fourth batch, 19 Dec:
+- AS Colour and Aussie Pacific queues: "Pending" lists only jobs that still need blanks ordered. A job whose blanks were ordered by hand, or that had gone on to print or ship, stayed in the AS Colour queue, where Select all → Send would order it again.
+- Quote → order: one conversion per quote at a time. Staff "Convert", staff "Accepted" and the customer's Accept all run the same step; two at the same moment each made an order. The second now waits and is handed the first one's order.
+- Quote page: "Save line items" keeps the colour on an Any-size line.
+- POS search shows published products only (a draft could be added, then failed at checkout).
+- Sales overview: the Distinct customers tile shows its change against the period before.
+- Supplier lead-time chart: the labels match their buckets (7-8 days showed as "7d", 21+ days as "15-21d").
+- Weekly charts (sales, refunds, on-time, new vs returning, approval time, stage time) cut their weeks at Monday midnight in Sydney. They used UTC, so a Monday-morning order landed in the week before.
+- Report date ranges are bounded (2020 to two days ahead). A typed-in year 1900 or 9999 built a bucket for every day or week across the span and held the server up.
+- The red "new order" dot on the browser tab clears when you come back to the tab.
+- Garment measurements: a typo like "56cm" shows an error. It used to clear the saved value.
+
+Fifth batch, 19 Dec:
+- Seven sales reports (sales overview, top customers, RFM, cohorts, cohort value, new vs returning, reorder rate) leave out fully refunded orders. They only left out cancelled ones, so refunded money still counted as sales.
+- Refund-rate report: "Recent refunds" lists the newest 50. It listed the first 50 it came across, which were the oldest.
+- Print queue: a fully refunded job no longer sits in the queue (the refund shows only in the order summary, which the queue did not load).
+- "Online orders" in the weekly email, and the three Studio reports (funnel, adoption, product-page conversion), leave out counter sales rung up at the POS.
+- Weekly image check: it saves only its own result on each product. It used to send back every product detail it had read at the start of the scan, which undid any change made to the product while the scan ran.
+- Weekly Gildan photo repair: a photo link the safe writer refused (not live) is no longer saved as a colour's front, back or model photo. It also saves only the photo set and its own date stamp.
+- Website cart turned into a quote: the cart is stamped with the quote in one database step. It wrote back the cart details read earlier, which could drop a change the shopper made in between.
+
+Sixth batch, 19 Dec:
+- Cart conversion report: it was wrong on the live site. It loaded 5,000 carts in no order with no date filter, and the shop had 6,746 (5,023 made in the last 30 days, nearly all empty). It now reads the chosen dates in SQL, carts with something in them only. Checked on the live database, read only: 203 carts with items in the last 30 days, 40 became orders, 160 abandoned, 3 still active; the query took 50 ms.
+- Quote page "Design" button: it saves every line before opening the Studio, and now makes the same check as "Save line items". From a stale page it used to overwrite a colleague's save without a word.
+- Quote save: a design copied from another line falls back to the line's own saved design when the line it was copied from is gone. The save also answers with its new time stamp, so a second "Design" click isn't read as someone else's change.
+- AS Colour throughput report: the failure rate counts sends that failed and have not gone through since. A failed send never got an order id, so the rate was always 0.
+- Saved-design conversion and designs utilisation reports use the shared order load (without the Studio drawings). They each ran their own full load.
+- Nightly catalogue sync: hiding a dropped product saves only its own stamp. It wrote back every detail read at the start of the run.
+
+Already fixed before 19 Dec, found while checking: payment mix, geo heatmap and the churn queue read the real order total (the shared report loader swaps it in).
+
+Also already fixed before 19 Dec: the AS Colour queue's "ordered by hand" bucket exists (`ascolour_in_house_at`).
+
+Still open from that section: POS session expiry, failed-checkout retry and "Repeat last order"; team-store edits after approval; the print queue listing jobs still waiting on approval or blanks; the "usually quiet day" badge; site search reading up to 50,000 rows with no date filter (608 rows today); Cmd+K only on the Orders list; importers writing unchecked photo links onto new drafts; bottle-shop dropship reading one page.
+
 ## Fix first: money, lost data, customers (all checked)
 
 1. **Team store edits reset delivery to bulk.** `api/admin/team-stores/[id]/route.ts:10` uses `storeBodySchema.partial()`; zod 4 still fills defaults inside `.partial()` (ran it: `{password:""}` → `delivery_mode:"bulk", expected_quantity:0`). "Remove password", "Back to draft", "Mark completed" and "Cancel store" all send partial bodies. A ship-to-each-buyer store flips to bulk: buyers pay no shipping and get the club's address. Expected units become 0, so "Suggest a price" prices for 1 unit. No other `.partial()` schema in the backend has defaults.

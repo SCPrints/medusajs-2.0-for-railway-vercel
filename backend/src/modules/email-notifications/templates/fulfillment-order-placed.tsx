@@ -150,6 +150,7 @@ export const FulfillmentOrderPlacedTemplate: React.FC<FulfillmentOrderPlacedTemp
             day: 'numeric',
             month: 'short',
             year: 'numeric',
+            timeZone: 'Australia/Sydney',
           })}
         </Text>
         {externalRef && !isMerchant ? (

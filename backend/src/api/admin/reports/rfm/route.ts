@@ -6,6 +6,7 @@ import {
   matchesRegion,
   parseDateRange,
   parseRegionFilter,
+  isNotProceeding,
 } from "../../../../lib/reports/orders"
 
 /**
@@ -74,8 +75,8 @@ const classify = (r: number, f: number, m: number): RfmSegment => {
   // common Putler / Omniconvert RFM matrix (popularised in DTC) and
   // simplified to what's actionable here.
   if (r >= 4 && f >= 4 && m >= 4) return "champions"
-  if (f >= 4 && m >= 3) return "loyal"
   if (r <= 2 && f >= 4 && m >= 4) return "cant_lose"
+  if (f >= 4 && m >= 3) return "loyal"
   if (r <= 2 && f >= 3 && m >= 3) return "at_risk"
   if (r >= 4 && f === 1) return "new_customer"
   if (r >= 4 && f <= 3) return "potential_loyalist"
@@ -112,7 +113,7 @@ export async function GET(req: MedusaRequest, res: MedusaResponse) {
 
   for (const o of orders) {
     if (!matchesRegion(o, regionFilter)) continue
-    if (o?.status === "canceled") continue
+    if (isNotProceeding(o)) continue
     const created = Date.parse(o.created_at)
     if (!Number.isFinite(created)) continue
     if (created > to.getTime()) continue

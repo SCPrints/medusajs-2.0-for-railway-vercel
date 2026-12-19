@@ -1,3 +1,4 @@
+import { studioDate } from "../../lib/business-days"
 import fs from "fs"
 import path from "path"
 import PDFDocument from "pdfkit"
@@ -132,11 +133,9 @@ interface PageData {
 }
 
 function formatDate(d: Date | string): string {
-  const date = typeof d === "string" ? new Date(d) : d
-  const day = String(date.getDate()).padStart(2, "0")
-  const month = String(date.getMonth() + 1).padStart(2, "0")
-  const year = String(date.getFullYear()).slice(-2)
-  return `${day}.${month}.${year}`
+  // Sydney date: the server runs in UTC, so an 8 am order read as the day before.
+  const [year, month, day] = studioDate(typeof d === "string" ? new Date(d) : d).split("-")
+  return `${day}.${month}.${year.slice(-2)}`
 }
 
 async function fetchImageBuffer(url: string): Promise<Buffer | null> {

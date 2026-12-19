@@ -17,6 +17,8 @@ type InjectedDependencies = {
 }
 
 const PAGE_SIZE = 250
+// A supplier that ignores the page number would otherwise be read for ever.
+const MAX_PAGES = 500
 
 function extractItems<T>(resp: PaginatedResponse<T> | T[] | null | undefined): T[] {
   if (Array.isArray(resp)) return resp
@@ -73,7 +75,7 @@ export default class AsColourService {
   async fetchAllProducts(updatedAtMin?: string): Promise<AsColourProduct[]> {
     const all: AsColourProduct[] = []
     let pageNumber = 1
-    while (true) {
+    for (let safety = 0; safety < MAX_PAGES; safety++) {
       const resp = await this.client_.getProducts({
         pageNumber,
         pageSize: PAGE_SIZE,
@@ -91,7 +93,7 @@ export default class AsColourService {
   async fetchAllPriceList(): Promise<AsColourPriceListEntry[]> {
     const all: AsColourPriceListEntry[] = []
     let pageNumber = 1
-    while (true) {
+    for (let safety = 0; safety < MAX_PAGES; safety++) {
       const resp = await this.client_.getPriceList({
         pageNumber,
         pageSize: PAGE_SIZE,
@@ -114,7 +116,7 @@ export default class AsColourService {
   async fetchAllProductVariants(styleCode: string): Promise<AsColourVariant[]> {
     const all: AsColourVariant[] = []
     let pageNumber = 1
-    while (true) {
+    for (let safety = 0; safety < MAX_PAGES; safety++) {
       const resp = await this.client_.getProductVariants(styleCode, {
         pageNumber,
         pageSize: PAGE_SIZE,
@@ -131,7 +133,7 @@ export default class AsColourService {
   async fetchInventoryDelta(updatedAtMin?: string): Promise<AsColourInventoryItem[]> {
     const all: AsColourInventoryItem[] = []
     let pageNumber = 1
-    while (true) {
+    for (let safety = 0; safety < MAX_PAGES; safety++) {
       const resp = await this.client_.getInventoryItems({
         pageNumber,
         pageSize: PAGE_SIZE,

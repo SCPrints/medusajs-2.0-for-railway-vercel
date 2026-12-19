@@ -150,10 +150,7 @@ export const NewVsReturningChart = ({
                 borderRadius: 6,
                 fontSize: 12,
               }}
-              formatter={(value: any, name: string) => {
-                const label = name === "new_revenue" ? "New" : "Returning"
-                return [formatCurrency(Number(value), currency), label]
-              }}
+              formatter={(value: any, name: string) => [formatCurrency(Number(value), currency), name]}
             />
             <Legend wrapperStyle={{ fontSize: 11 }} iconType="square" />
             <Bar

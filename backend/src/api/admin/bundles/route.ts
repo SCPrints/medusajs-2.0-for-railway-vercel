@@ -1,3 +1,4 @@
+import { revalidateStorefrontTags } from "../../../lib/storefront-revalidate"
 import { MedusaRequest, MedusaResponse } from "@medusajs/framework/http"
 import { MedusaError } from "@medusajs/framework/utils"
 import { z } from "zod"
@@ -117,5 +118,6 @@ export async function POST(req: MedusaRequest, res: MedusaResponse) {
     { order: { position: "ASC" } }
   )
 
+  void revalidateStorefrontTags(["bundles"])
   res.status(201).json({ bundle: { ...created, items } })
 }

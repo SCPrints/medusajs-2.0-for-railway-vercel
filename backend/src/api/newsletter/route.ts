@@ -15,6 +15,7 @@ import {
   NEWSLETTER_NOTIFICATION_EMAIL,
 } from "../../lib/constants"
 import { cleanEmail, isValidEmail } from "../../lib/email-validation"
+import { LEAD_RELAY_REJECTED, readLeadRelay } from "../../lib/lead-relay"
 import { parseNotificationEmailList } from "../../lib/notification-recipients"
 import { getPostHog } from "../../lib/posthog"
 import { getStorefrontOriginAllowlist } from "../../lib/storefront-origins"
@@ -86,6 +87,11 @@ export async function OPTIONS(req: MedusaRequest, res: MedusaResponse) {
 export async function POST(req: MedusaRequest, res: MedusaResponse) {
   setManualCors(req, res)
 
+  // Only the shop's own relay may sign people up (it has the rate limit).
+  // Posting straight here had none, and each new address emails staff.
+  const relay = readLeadRelay(req)
+  if (!relay.ok) return res.status(403).json(LEAD_RELAY_REJECTED)
+
   const body = (req.body ?? {}) as Record<string, unknown>
   const email = cleanEmail(body.email)
 
@@ -96,12 +102,10 @@ export async function POST(req: MedusaRequest, res: MedusaResponse) {
     })
   }
 
-  const sourceIpHeader = req.headers["x-forwarded-for"]
-  const sourceIp = Array.isArray(sourceIpHeader)
-    ? sourceIpHeader[0] ?? null
-    : sourceIpHeader?.split(",")?.[0]?.trim() ?? null
+  // The visitor's own address and browser, as the relay passes them on (not Vercel's).
+  const sourceIp = relay.clientIp
   const sourceOrigin = req.headers.origin ?? null
-  const userAgent = req.headers["user-agent"] ?? null
+  const userAgent = relay.userAgent
 
   await ensureNewsletterTable()
 

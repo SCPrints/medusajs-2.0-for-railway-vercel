@@ -342,10 +342,11 @@ export async function createQuoteFromCart(
     { quote_id: quote.id, type: "created", actor: opts.actor, body: { source: "cart", cart_id: cartId, line_count: items.length } },
   ])
 
-  // Stamp the cart (spread — a jsonb update replaces the whole object).
+  // Stamp the cart with a merge done in the database. Writing back the details
+  // read before the quote was built dropped anything the shopper changed meanwhile.
   await knex("cart")
     .where("id", cartId)
-    .update({ metadata: { ...(cart.metadata ?? {}), requested_quote_id: quote.id } })
+    .update({ metadata: knex.raw("coalesce(metadata, '{}'::jsonb) || ?::jsonb", [JSON.stringify({ requested_quote_id: quote.id })]) })
 
   return { quote_id: quote.id, public_id: publicId, created: true, notify: !opts.quiet }
 }

@@ -69,6 +69,11 @@ describe("stripServerTrustMetadata (core line-items routes)", () => {
     expect(out.dtfGangsheetSheetSize).toBe("30cm × 40cm")
   })
 
+  it("drops a line weight a shopper sends (it would set the shipping price)", () => {
+    expect(stripServerTrustMetadata({ weight_grams: 1, note: "x" })).toEqual({ note: "x" })
+    expect(allowlistClientLineMetadata({ weight_grams: 1 }).metadata).toEqual({})
+  })
+
   it("returns undefined for non-object metadata", () => {
     expect(stripServerTrustMetadata(undefined)).toBeUndefined()
     expect(stripServerTrustMetadata(null)).toBeUndefined()

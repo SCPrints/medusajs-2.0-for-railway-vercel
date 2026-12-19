@@ -12,8 +12,8 @@
  * (case-insensitive).
  *
  * Usage:
- *   DRY_RUN=1 pnpm --filter backend medusa exec cleanup-fashionbiz-clearance
- *   (drop DRY_RUN to apply)
+ *   pnpm --filter backend medusa exec cleanup-fashionbiz-clearance            (preview only)
+ *   APPLY=1 pnpm --filter backend medusa exec cleanup-fashionbiz-clearance    (deletes)
  */
 
 import { ExecArgs } from "@medusajs/framework/types"
@@ -25,8 +25,9 @@ export default async function cleanupFashionBizClearance({
 }: ExecArgs) {
   const logger = container.resolve(ContainerRegistrationKeys.LOGGER)
   const query = container.resolve(ContainerRegistrationKeys.QUERY)
-  const dryRun =
-    process.env.DRY_RUN === "1" || process.env.DRY_RUN === "true"
+  // Deletes only with APPLY=1. It used to delete unless DRY_RUN=1 was set, so
+  // a forgotten flag removed live products.
+  const dryRun = process.env.APPLY !== "1"
 
   logger.info(`FashionBiz clearance cleanup — dryRun=${dryRun}`)
 

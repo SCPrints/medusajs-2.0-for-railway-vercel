@@ -159,6 +159,8 @@ export default async function orderPlacedHandler({
           to: order.email,
           channel: "email",
           template: EmailTemplates.FULFILLMENT_ORDER_PLACED,
+          // If the event is delivered twice the customer still gets one email.
+          idempotency_key: `restock-placed:${order.id}`,
           data: {
             emailOptions: {
               replyTo: replyToSupport,
@@ -282,6 +284,9 @@ export default async function orderPlacedHandler({
         to: order.email,
         channel: "email",
         template: EmailTemplates.ORDER_PLACED,
+        // If the event is delivered twice (a later step failed and the bus
+        // retried) the customer still gets one confirmation.
+        idempotency_key: `order-placed:${order.id}`,
         ...(invoiceAttachments ? { attachments: invoiceAttachments } : {}),
         data: {
           emailOptions: {

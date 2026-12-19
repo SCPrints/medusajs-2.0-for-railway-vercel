@@ -1,3 +1,4 @@
+import { nextFireUtc } from "../../../../lib/cron-next-fire"
 import { MedusaRequest, MedusaResponse } from "@medusajs/framework/http"
 import path from "node:path"
 import fs from "node:fs"
@@ -42,50 +43,6 @@ const humanizeCron = (expr: string): string => {
   const parts = expr.split(/\s+/)
   if (parts.length !== 5) return expr
   return `Cron: ${expr} (UTC)`
-}
-
-/**
- * Compute the next fire time for a 5-field UTC cron expression. Handles
- * the common `min hour day-of-month month day-of-week` patterns we use
- * (literal numbers, * wildcards). Doesn't support ranges/lists/steps —
- * good enough for the current job set; falls back to null otherwise.
- */
-const nextFireUtc = (expr: string, from: Date = new Date()): Date | null => {
-  const parts = expr.split(/\s+/)
-  if (parts.length !== 5) return null
-  const [minStr, hourStr, dayStr, monthStr, dowStr] = parts
-  const parseField = (s: string, max: number): number[] | "*" => {
-    if (s === "*") return "*"
-    const n = Number(s)
-    if (Number.isFinite(n) && n >= 0 && n <= max) return [n]
-    return "*"
-  }
-  const mins = parseField(minStr, 59)
-  const hours = parseField(hourStr, 23)
-  const days = parseField(dayStr, 31)
-  const months = parseField(monthStr, 12)
-  const dows = parseField(dowStr, 6)
-
-  // Search up to 366 days forward.
-  for (let dayOffset = 0; dayOffset < 366; dayOffset++) {
-    const candidateDay = new Date(from.getTime() + dayOffset * 86_400_000)
-    const cy = candidateDay.getUTCFullYear()
-    const cm = candidateDay.getUTCMonth() + 1
-    const cd = candidateDay.getUTCDate()
-    const cdow = candidateDay.getUTCDay()
-    if (months !== "*" && !months.includes(cm)) continue
-    if (days !== "*" && !days.includes(cd)) continue
-    if (dows !== "*" && !dows.includes(cdow)) continue
-    const hourList = hours === "*" ? Array.from({ length: 24 }, (_, h) => h) : hours
-    const minList = mins === "*" ? Array.from({ length: 60 }, (_, m) => m) : mins
-    for (const h of hourList) {
-      for (const m of minList) {
-        const ms = Date.UTC(cy, cm - 1, cd, h, m, 0)
-        if (ms > from.getTime()) return new Date(ms)
-      }
-    }
-  }
-  return null
 }
 
 export async function GET(_req: MedusaRequest, res: MedusaResponse) {

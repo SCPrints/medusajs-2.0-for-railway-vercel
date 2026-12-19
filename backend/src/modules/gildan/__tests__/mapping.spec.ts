@@ -1,6 +1,7 @@
 import {
   buildGildanGarmentImages,
   cleanTitle,
+  dropRefusedGarmentImages,
   compareSizeCodes,
   groupRowsByStyle,
   handleForGildanProduct,
@@ -997,5 +998,26 @@ describe("priceLadderFromGildan + resolveGildanCost", () => {
     expect(ladder!.tier10to19).toBeGreaterThan(ladder!.tier20to49)
     expect(ladder!.tier20to49).toBeGreaterThan(ladder!.tier50to99)
     expect(ladder!.tier50to99).toBeGreaterThan(ladder!.tier100Plus)
+  })
+})
+
+describe("dropRefusedGarmentImages", () => {
+  const next = { front: "new-front.jpg", back: "new-back.jpg", all: ["new-front.jpg", "new-back.jpg", "side.jpg"] }
+
+  it("leaves the set alone when nothing was refused", () => {
+    expect(dropRefusedGarmentImages(next, {}, new Set())).toEqual(next)
+  })
+
+  it("keeps the saved front when the new one was refused, and drops it from the list", () => {
+    const out = dropRefusedGarmentImages(next, { front: "old-front.jpg" }, new Set(["new-front.jpg"]))
+    expect(out.front).toBe("old-front.jpg")
+    expect(out.back).toBe("new-back.jpg")
+    expect(out.all).toEqual(["new-back.jpg", "side.jpg"])
+  })
+
+  it("has no back photo when the new one was refused and none was saved", () => {
+    const out = dropRefusedGarmentImages(next, {}, new Set(["new-back.jpg"]))
+    expect(out.back).toBeUndefined()
+    expect(out.front).toBe("new-front.jpg")
   })
 })

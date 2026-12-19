@@ -55,7 +55,7 @@ import {
   normalizeImageUrlForDedup,
 } from "../modules/gildan/image-scraper"
 import { GildanSitemapResolver } from "../modules/gildan/sitemap-resolver"
-import { buildGildanGarmentImages } from "../modules/gildan/mapping"
+import { buildGildanGarmentImages, dropRefusedGarmentImages } from "../modules/gildan/mapping"
 import type { GildanColour } from "../modules/gildan/types"
 import { writeProductImages } from "../lib/safe-product-images"
 
@@ -233,7 +233,8 @@ export default async function repairGildanImages({ container, args }: ExecArgs) 
     // Per-variant garment images (colour fallback resolves youth styles).
     const variantWrites: Array<{
       id: string
-      metadata: Record<string, unknown>
+      garment: ReturnType<typeof buildGildanGarmentImages>
+      prevGarment: Record<string, unknown>
       gainedFront: boolean
     }> = []
     const orderedColourImages: string[] = []
@@ -265,7 +266,8 @@ export default async function repairGildanImages({ container, args }: ExecArgs) 
         typeof prevGarment.front === "string" && prevGarment.front.length > 0
       variantWrites.push({
         id: v.id,
-        metadata: { ...prevMeta, garment_images: garment },
+        garment,
+        prevGarment,
         gainedFront: !hadFront,
       })
     }
@@ -299,6 +301,8 @@ export default async function repairGildanImages({ container, args }: ExecArgs) 
     }
     if (!apply) continue
 
+    // Links the safe writer refused (not a live 200): kept off the colours too.
+    let refused: ReadonlySet<string> = new Set()
     try {
       // HARD RULE 0/2: route through the safe chokepoint — it HEAD-validates
       // every scraped URL (only confirmed-live 200s are added), force-keeps
@@ -314,6 +318,7 @@ export default async function repairGildanImages({ container, args }: ExecArgs) 
         allowRepairRemovals: true,
         logger,
       })
+      refused = new Set(writeResult.rejected.map((r) => r.url))
       if (writeResult.wrote) {
         productsUpdated++
         imagesAddedTotal += writeResult.added.length
@@ -321,10 +326,8 @@ export default async function repairGildanImages({ container, args }: ExecArgs) 
         // touches images/thumbnail, not metadata (read-modify-write to keep
         // every other metadata key).
         await productModule.updateProducts(p.id, {
-          metadata: {
-            ...(p.metadata ?? {}),
-            gildan_image_repair_at: new Date().toISOString(),
-          },
+          // Only this key: Medusa merges metadata, the rest stays as it is now.
+          metadata: { gildan_image_repair_at: new Date().toISOString() },
         })
       }
     } catch (e: any) {
@@ -333,7 +336,9 @@ export default async function repairGildanImages({ container, args }: ExecArgs) 
     }
     for (const w of variantWrites) {
       try {
-        await productModule.updateProductVariants(w.id, { metadata: w.metadata })
+        // Only the photo set is sent (Medusa merges metadata, so the size's other details stay as they are now).
+        const garment_images = refused.size ? dropRefusedGarmentImages(w.garment, w.prevGarment, refused) : w.garment
+        await productModule.updateProductVariants(w.id, { metadata: { garment_images } })
         variantsUpdated++
       } catch (e: any) {
         logger.warn(`    variant update failed (${w.id}): ${e?.message ?? e}`)

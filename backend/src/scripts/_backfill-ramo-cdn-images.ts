@@ -19,7 +19,7 @@
  *      Colour option value across all variants.
  *   3. HEAD-check each candidate URL. Keep only the 200-OK ones.
  *   4. Merge with the product's existing images[] (dedup by URL), set
- *      thumbnail if missing, and persist via updateProducts.
+ *      thumbnail if missing, and persist via writeProductImages.
  *
  * Throttled to ~10 req/sec (100ms between HEADs). Per-URL timeout 8s.
  *
@@ -37,7 +37,10 @@
  */
 
 import { ExecArgs } from "@medusajs/framework/types"
-import { ContainerRegistrationKeys, Modules } from "@medusajs/framework/utils"
+import { ContainerRegistrationKeys } from "@medusajs/framework/utils"
+
+import { writeProductImages } from "../lib/safe-product-images"
+import { revalidateStorefrontTags } from "../lib/storefront-revalidate"
 
 const CDN_BASE =
   "https://www.ramo.com.au/persistent/catalogue_images/products/"
@@ -134,7 +137,6 @@ export default async function backfillRamoCdnImages({
 }: ExecArgs) {
   const logger = container.resolve(ContainerRegistrationKeys.LOGGER)
   const query = container.resolve(ContainerRegistrationKeys.QUERY) as any
-  const productModule = container.resolve(Modules.PRODUCT) as any
 
   const apply = getApplyFlag(args)
   const limitEnv = Number.parseInt(process.env.RAMO_CDN_LIMIT ?? "", 10)
@@ -195,10 +197,8 @@ export default async function backfillRamoCdnImages({
         existingUrls.add(heroUrl)
         if (apply) {
           try {
-            await productModule.updateProducts(p.id, {
-              thumbnail: p.thumbnail || heroUrl,
-              images: Array.from(existingUrls).map((url) => ({ url })),
-            })
+            // Image hard rule 0: every image write goes through the safe writer.
+            await writeProductImages(container, p.id, Array.from(existingUrls), { thumbnail: p.thumbnail || heroUrl, logger })
             updatedProducts++
             addedTotal++
             logger.info(`  [${processed}] ${p.handle}: +1 hero ✓`)
@@ -254,10 +254,7 @@ export default async function backfillRamoCdnImages({
 
     if (apply) {
       try {
-        await productModule.updateProducts(p.id, {
-          thumbnail: p.thumbnail || added[0],
-          images: Array.from(existingUrls).map((url) => ({ url })),
-        })
+        await writeProductImages(container, p.id, Array.from(existingUrls), { thumbnail: p.thumbnail || added[0], logger })
         updatedProducts++
         logger.info(
           `  [${processed}] ${p.handle} (${style}): +${added.length} / -${missed.length} ✓`
@@ -277,6 +274,9 @@ export default async function backfillRamoCdnImages({
       }
     }
   }
+
+  // The shop caches product pages; a module write doesn't clear them (image hard rule 6).
+  if (apply && updatedProducts > 0) await revalidateStorefrontTags(["products"], logger)
 
   logger.info("=== Summary ===")
   logger.info(`Processed:           ${processed}`)

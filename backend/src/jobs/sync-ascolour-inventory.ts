@@ -61,6 +61,12 @@ async function syncAsColourInventory(container: MedusaContainer) {
   // review 2-24). The delta says WHICH sizes changed; their totals come from the
   // full feed. A first run (no checkpoint) already has the full feed.
   const changed = new Set((items as any[]).map((it) => it?.sku).filter(Boolean) as string[])
+  if (!changed.size) {
+    // Rows came back but none has a sku: AS Colour changed its reply. Saying
+    // "no changes" here would quietly stop every stock update.
+    logger.error(`AS Colour stock reply has ${items.length} rows and no "sku" on any of them — nothing written, checkpoint not advanced.`)
+    return
+  }
   const full = checkpoint ? await ascolour.fetchInventoryDelta(undefined) : items
   if (!full.length) {
     logger.warn("AS Colour full stock feed came back empty — nothing written, checkpoint not advanced.")

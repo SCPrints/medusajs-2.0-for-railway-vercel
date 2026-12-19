@@ -441,12 +441,6 @@ const BundleFormDrawer = ({
     }
   }, [open, editBundle])
 
-  useEffect(() => {
-    if (!editBundle && draft.title && !draft.handle) {
-      setDraft((d) => ({ ...d, handle: slugifyBundleHandle(d.title) }))
-    }
-  }, [draft.title, draft.handle, editBundle])
-
   const addItem = () => {
     setDraft((d) => ({
       ...d,
@@ -533,9 +527,19 @@ const BundleFormDrawer = ({
               <Label className="text-xs">Title *</Label>
               <Input
                 value={draft.title}
-                onChange={(e) =>
-                  setDraft((d) => ({ ...d, title: e.currentTarget.value }))
-                }
+                onChange={(e) => {
+                  const title = e.currentTarget.value
+                  // A new bundle's handle follows the title until someone types
+                  // their own (it used to stick on the title's first letter).
+                  setDraft((d) => ({
+                    ...d,
+                    title,
+                    handle:
+                      !editBundle && d.handle === slugifyBundleHandle(d.title)
+                        ? slugifyBundleHandle(title)
+                        : d.handle,
+                  }))
+                }}
                 placeholder="e.g. Site Ready Starter Pack"
               />
             </div>

@@ -122,6 +122,7 @@ export const OrderPlacedTemplate: React.FC<OrderPlacedTemplateProps> & {
                     day: 'numeric',
                     month: 'short',
                     year: 'numeric',
+                    timeZone: 'Australia/Sydney',
                   })}
                   {q.subject ? <> &middot; {q.subject}</> : null}
                 </Text>
@@ -175,10 +176,12 @@ export const OrderPlacedTemplate: React.FC<OrderPlacedTemplateProps> & {
         ) : null}
         <Text style={{ margin: '4px 0 0', fontSize: '14px', color: SLATE }}>
           <strong style={{ color: NAVY }}>Placed:</strong>{' '}
+          {/* The server runs in UTC: without the zone an 8 am Sydney order read as the day before. */}
           {new Date(order.created_at).toLocaleDateString('en-AU', {
             day: 'numeric',
             month: 'short',
             year: 'numeric',
+            timeZone: 'Australia/Sydney',
           })}
         </Text>
         <Text

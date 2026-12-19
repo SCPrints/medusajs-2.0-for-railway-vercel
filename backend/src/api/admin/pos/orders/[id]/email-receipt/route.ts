@@ -7,6 +7,7 @@ import type {
 import { z } from "zod"
 
 import { SUPPORT_REPLY_TO_EMAIL } from "../../../../../../lib/constants"
+import { orderInboxAddress } from "../../../../../../lib/order-inbox-alias"
 import { EmailTemplates } from "../../../../../../modules/email-notifications/templates"
 import { writeAudit } from "../../../../../../lib/audit-log"
 import { AUDIT_ACTION, AUDIT_ENTITY } from "../../../../../../lib/audit-entities"
@@ -72,7 +73,8 @@ export async function POST(req: MedusaRequest, res: MedusaResponse) {
       template: EmailTemplates.ORDER_PLACED,
       data: {
         emailOptions: {
-          replyTo: SUPPORT_REPLY_TO_EMAIL,
+          // A reply lands on this job, like every other email about an order.
+          replyTo: orderInboxAddress(order.id) ?? SUPPORT_REPLY_TO_EMAIL,
           subject: `Your receipt for order #${displayId}`,
         },
         order,

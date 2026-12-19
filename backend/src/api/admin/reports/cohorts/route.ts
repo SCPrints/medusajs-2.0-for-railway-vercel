@@ -5,6 +5,7 @@ import {
   loadOrdersOr500,
   matchesRegion,
   parseRegionFilter,
+  isNotProceeding,
 } from "../../../../lib/reports/orders"
 import { studioDate, studioDay } from "../../../../lib/business-days"
 
@@ -35,7 +36,7 @@ export async function GET(req: MedusaRequest, res: MedusaResponse) {
 
   // Filter to non-canceled orders that match region.
   const valid = orders.filter(
-    (o) => o?.status !== "canceled" && matchesRegion(o, regionFilter)
+    (o) => !isNotProceeding(o) && matchesRegion(o, regionFilter)
   )
 
   // First, build customer → first-order date.

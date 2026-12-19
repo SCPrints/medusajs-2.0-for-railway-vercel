@@ -54,6 +54,7 @@ export type Quote = {
       product_id?: string | null
       variant_id?: string | null
       product_handle?: string | null
+      colour?: string | null
       thumbnail?: string | null
       customizerDesign?: unknown | null
       mockup_urls?: Array<{ side?: string | null; url: string }> | null
@@ -110,6 +111,9 @@ export type DraftLineItem = {
   product_id?: string | null
   variant_id?: string | null
   product_handle?: string | null
+  // The colour of an "Any size" line. Carried through untouched: a save used
+  // to drop it, leaving only the line's title to say which colour.
+  colour?: string | null
   thumbnail?: string | null
   customizerDesign?: unknown | null
   // Derived server-side from design.artifacts (see lib/quote-admin-slim.ts);
@@ -141,6 +145,7 @@ export function lineItemsToDraft(items?: Quote["line_items"]["items"]): DraftLin
     product_id: li.product_id ?? null,
     variant_id: li.variant_id ?? null,
     product_handle: li.product_handle ?? null,
+    colour: li.colour ?? null,
     thumbnail: li.thumbnail ?? null,
     customizerDesign: li.customizerDesign ?? null,
     mockup_urls: li.mockup_urls ?? null,
@@ -173,6 +178,7 @@ export function draftToLineItems(rows: DraftLineItem[]): QuoteLineItem[] {
         product_id: r.product_id ?? null,
         variant_id: r.variant_id ?? null,
         product_handle: r.product_handle ?? null,
+        ...(r.colour ? { colour: r.colour } : {}),
         thumbnail: r.thumbnail ?? null,
         customizerDesign: r.customizerDesign ?? null,
         print_size_id: r.print_size_id ?? null,
@@ -861,6 +867,8 @@ export function QuoteDetail({
   const [draftLineItems, setDraftLineItems] = useState<DraftLineItem[]>(
     lineItemsToDraft(quote.line_items?.items)
   )
+  // When "Design" last saved the lines itself, so a second "Design" click isn't read as someone else's change.
+  const designSavedAt = useRef<string | null>(null)
   // True while a Studio popup is open — used to disable "Save line items" so a
   // full-array save can't clobber a design the popup posts back (lost-update
   // race), and to show a hint instead.
@@ -1105,7 +1113,7 @@ export function QuoteDetail({
           {convertedOrderId ? (
             <Button size="small" variant="secondary" asChild>
               <AppLink
-                href={`/app/orders/${convertedOrderId}`}
+                href={`/app/jobs/${convertedOrderId}`}
                 target="_blank"
                 rel="noreferrer"
               >
@@ -1188,7 +1196,9 @@ export function QuoteDetail({
               <Select.Value />
             </Select.Trigger>
             <Select.Content>
-              {(Object.keys(STATUS_LABELS) as Quote["status"][]).map((s) => (
+              {(Object.keys(STATUS_LABELS) as Quote["status"][])
+                .filter((s) => (s as string) !== "converting" || (quote.status as string) === "converting")
+                .map((s) => (
                 <Select.Item key={s} value={s}>
                   {STATUS_LABELS[s]}
                 </Select.Item>
@@ -1306,16 +1316,25 @@ export function QuoteDetail({
               const group_id = `gs_${crypto.randomUUID().replace(/-/g, "")}`
               const key = garmentKey(row)
               const next = draftLineItems.map((r) => (!r.group_id && garmentKey(r) === key ? { ...r, group_id } : r))
+              // Same check as "Save line items": this saves every line, so from a
+              // stale page it used to overwrite a colleague's save without a word.
+              const seen = [designSavedAt.current, (quote as any).updated_at].filter(Boolean).sort().pop()
               const res = await fetch(`/admin/quotes/${quote.id}`, {
                 method: "POST",
                 credentials: "include",
                 headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({ line_items: draftToLineItems(next) }),
+                body: JSON.stringify({ line_items: draftToLineItems(next), expected_updated_at: seen }),
               })
+              const saved = await res.json().catch(() => ({}))
+              if (res.status === 409 && saved?.code === "quote_changed") {
+                toast.error(saved.error ?? "This quote changed — reload before designing.")
+                return
+              }
               if (!res.ok) {
                 toast.error("Couldn't prepare the line for the Studio — save line items and try again")
                 return
               }
+              designSavedAt.current = saved?.quote?.updated_at ?? designSavedAt.current
               setDraftLineItems(next)
               serverSig.current = lineItemsSignature(draftToLineItems(next))
               return openStudio(group_id, row.product_handle ?? null, row.variant_id ?? null)
