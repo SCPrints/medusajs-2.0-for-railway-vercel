@@ -12,6 +12,8 @@
 import { execFileSync } from "node:child_process"
 import { appendFileSync, writeFileSync } from "node:fs"
 
+import { hogql } from "./real-vitals.mjs"
+
 const HOURS = Number(process.env.SINCE_HOURS) || 24
 const VERCEL_TEAM = "team_JwvzvbWe0eWmOdH8tESXdC35"
 const VERCEL_PROJECT = "prj_fp8ekwq8VV4lhJi7UiGXsG7kpWrF"
@@ -56,16 +58,6 @@ function vercelErrors() {
 }
 
 // ── PostHog ──────────────────────────────────────────────────────────────
-async function hogql(query) {
-  const host = process.env.POSTHOG_HOST || "https://us.i.posthog.com"
-  const res = await fetch(`${host}/api/projects/${process.env.POSTHOG_PROJECT_ID}/query/`, {
-    method: "POST",
-    headers: { authorization: `Bearer ${process.env.POSTHOG_PERSONAL_API_KEY}`, "content-type": "application/json" },
-    body: JSON.stringify({ query: { kind: "HogQLQuery", query } }),
-  })
-  if (!res.ok) throw new Error(`PostHog ${res.status}: ${(await res.text()).slice(0, 200)}`)
-  return (await res.json()).results
-}
 
 const since = `timestamp > now() - INTERVAL ${HOURS} HOUR`
 // Triple-clicking a text box selects its text to retype it; PostHog counts that as a
