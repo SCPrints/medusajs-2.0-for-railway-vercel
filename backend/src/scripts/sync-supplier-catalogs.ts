@@ -21,6 +21,7 @@ export default async function syncSupplierCatalogs({ container }: ExecArgs) {
     if (r.pending_add.length) console.log(`to add ${r.pending_add.length}:`, r.pending_add.map((l) => `${l.code} ${l.title}`).join(" | "))
     if (r.hidden.length) console.log(`to hide/hidden ${r.hidden.length}:`, r.hidden.map((l) => `${l.code} ${l.title} [${l.reason}]`).join(" | "))
     if (r.hide_blocked_reason) console.log(`hide blocked: ${r.hide_blocked_reason}`)
+    if (r.clearance.length) console.log(`live but on clearance ${r.clearance.length}:`, r.clearance.map((l) => `${l.code} ${l.title}`).join(" | "))
     if (r.add_errors.length) console.log(`problems:`, JSON.stringify(r.add_errors))
   }
 }

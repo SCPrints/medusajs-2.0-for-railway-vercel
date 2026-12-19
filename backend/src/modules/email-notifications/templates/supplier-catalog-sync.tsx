@@ -17,6 +17,7 @@ export interface SupplierCatalogSyncProps {
       pending_add: Line[]
       hidden: Array<Line & { reason: "discontinued" | "not_listed" }>
       held: Line[]
+      clearance?: Line[]
       hide_blocked_reason: string | null
       error: string | null
     }>
@@ -94,6 +95,11 @@ export const SupplierCatalogSyncEmail = ({ sync, preview }: SupplierCatalogSyncP
             title="Missing from the supplier's list, NOT hidden (safety stop)"
             items={r.held}
             note={r.hide_blocked_reason ?? undefined}
+          />
+          <List
+            title={`On ${r.supplier}'s clearance list but live here (not changed)`}
+            items={r.clearance ?? []}
+            note="Clearance stock runs out. Check each one and set it to draft in admin if it should come off."
           />
 
           {r.add_errors.length ? (

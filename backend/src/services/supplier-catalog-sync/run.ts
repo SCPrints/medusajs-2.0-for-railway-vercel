@@ -36,6 +36,7 @@ import {
 } from "../../lib/constants"
 import { EmailTemplates } from "../../modules/email-notifications/templates"
 import { importAsColourStyles } from "./ascolour-import"
+import { fetchAsColourOutletCodes, liveOnClearance } from "./ascolour-outlet"
 import { importFashionBizStyles } from "./fashionbiz-import"
 import { importAussiePacificStyles } from "./aussiepacific-import"
 import { importLegendLifeStyles } from "./legendlife-import"
@@ -76,6 +77,8 @@ export type SupplierSyncReport = {
   hidden: Array<ProductLine & { reason: HideReason }>
   /** Missing from the feed but not hidden because the safety stop tripped. */
   held: ProductLine[]
+  /** Live here but on the supplier's clearance list: flagged only, never hidden. */
+  clearance: ProductLine[]
   hide_blocked_reason: string | null
   error: string | null
 }
@@ -97,6 +100,8 @@ type Supplier = {
   ourGroup?: (row: { handle: string; metadata: any }) => string | null
   /** Of these codes, the ones the supplier still shows stock for (see holdStillStocked). */
   stockedCodes?: (svc: any, codes: string[]) => Promise<Set<string>>
+  /** Codes on the supplier's clearance list that its feed doesn't mark discontinued (flag only). */
+  clearanceCodes?: () => Promise<Set<string>>
   importCodes: (container: MedusaContainer, svc: any, items: FeedItem[]) => Promise<{
     imported: string[]
     errors: Array<{ code: string; error: string }>
@@ -124,6 +129,7 @@ const SUPPLIERS: Supplier[] = [
           discontinued: /S$/.test(String(p.styleCode ?? "")),
         })),
     ourCode: (row) => row.metadata?.ascolour?.styleCode ?? null,
+    clearanceCodes: () => fetchAsColourOutletCodes(),
     importCodes: async (container, svc, items) => {
       const r = await importAsColourStyles(container, svc, items.map((f) => f.code), ProductStatus.DRAFT)
       return { imported: r.imported, errors: r.errors.map((e) => ({ code: e.styleCode, error: e.error })) }
@@ -258,6 +264,7 @@ async function syncSupplier(
     pending_add: [],
     hidden: [],
     held: [],
+    clearance: [],
     hide_blocked_reason: null,
     error: null,
   }
@@ -318,6 +325,19 @@ async function syncSupplier(
     report.hidden = hideNow.map((p) => ({ ...line({ ...p, code: p.code ?? "" }), reason: p.reason }))
   }
 
+  // ---- clearance: flag only ----
+  if (s.clearanceCodes) {
+    try {
+      const listed = await s.clearanceCodes()
+      const goingAnyway = new Set(plan.toHide.map((p) => p.id))
+      report.clearance = liveOnClearance(ours, listed)
+        .filter((p) => !goingAnyway.has(p.id))
+        .map((p) => line({ ...p, code: p.code ?? "" }))
+    } catch (err: any) {
+      report.add_errors.push({ code: "clearance list", error: `Could not read ${s.label}'s clearance list: ${err?.message ?? err}` })
+    }
+  }
+
   // ---- add ----
   const batch = mode === "apply" ? plan.toAdd.slice(0, MAX_ADDS_PER_RUN) : []
   const rest = mode === "apply" ? plan.toAdd.slice(MAX_ADDS_PER_RUN) : plan.toAdd
@@ -342,7 +362,7 @@ async function syncSupplier(
 }
 
 export const reportHasNews = (r: SupplierSyncReport) =>
-  !!(r.added.length || r.add_errors.length || r.pending_add.length || r.hidden.length || r.held.length || r.error)
+  !!(r.added.length || r.add_errors.length || r.pending_add.length || r.hidden.length || r.held.length || r.clearance.length || r.error)
 
 /**
  * Run the sync for every registered supplier and email one report.
@@ -401,6 +421,7 @@ const emptyReport = (supplier: string, mode: CatalogSyncMode, error: string): Su
   pending_add: [],
   hidden: [],
   held: [],
+  clearance: [],
   hide_blocked_reason: null,
   error,
 })
