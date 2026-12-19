@@ -124,7 +124,7 @@ interface PageData {
   mockups: Array<{ side: string; buf: Buffer; printSizeLabel: string }>
   /** Each side's artwork as it will print (its print file), shown big on the garment's colour under the mockups. */
   artwork: Array<{ side: string; buf: Buffer; printSizeLabel: string }>
-  /** The garment's colour for the artwork panels: name as ordered, hex from the catalogue's colour list (null = not on file). */
+  /** The garment's colour for the artwork panels: name as ordered, hex from the catalogue's colour list, else read off the mockup photo (null = neither). */
   colourName: string
   garmentHex: string | null
   sizes: SizeQuantity[]
@@ -175,6 +175,38 @@ export function garmentHex(handle: string | null | undefined, colourName: string
   // "Navy Marle" ordered, "NAVY MARLE" listed, or a longer catalogue name ("Black / Black"): the closest containing match.
   const near = list.filter(([n]) => colourKey(n).includes(want) || want.includes(colourKey(n)))
   return near.sort((a, b) => Math.abs(colourKey(a[0]).length - want.length) - Math.abs(colourKey(b[0]).length - want.length))[0]?.[1] ?? null
+}
+
+/**
+ * The garment's colour read off its mockup photo, for a product or colour the colour list doesn't have (job 189,
+ * 16 Dec 2026: Ramo T203HO, one of ~1,100 live products the 11 Nov list never had, so every panel went grey).
+ * The background is the colour round the photo's edge; the garment is the commonest colour that isn't background
+ * (coarse steps, so the fabric's shading counts as one colour). Next to nothing off the background = a white
+ * garment on a white photo. Null when the photo can't be read.
+ * shortcut: a white garment under a very large one-colour print can read as the print's colour; sample outside the print area if that turns up.
+ */
+export async function garmentHexFromPhoto(photo: Buffer): Promise<string | null> {
+  try {
+    const W = 80, H = 100
+    const raw = await sharp(photo).flatten({ background: "#ffffff" }).resize(W, H, { fit: "fill" }).removeAlpha().raw().toBuffer()
+    const pixels = Array.from({ length: W * H }, (_, i) => [raw[i * 3], raw[i * 3 + 1], raw[i * 3 + 2]])
+    const mean = (list: number[][]) => [0, 1, 2].map((c) => list.reduce((t, p) => t + p[c], 0) / list.length)
+    const bg = mean(pixels.filter((_, i) => i < W || i >= W * (H - 1) || i % W === 0 || i % W === W - 1))
+    const garment = pixels.filter((p) => p.some((v, c) => Math.abs(v - bg[c]) > 24))
+    let rgb = bg
+    if (garment.length >= pixels.length * 0.1) {
+      const bins = new Map<number, number[][]>()
+      for (const p of garment) {
+        const k = (p[0] >> 5) * 64 + (p[1] >> 5) * 8 + (p[2] >> 5)
+        if (!bins.has(k)) bins.set(k, [])
+        bins.get(k)!.push(p)
+      }
+      rgb = mean([...bins.values()].sort((a, b) => b.length - a.length)[0])
+    }
+    return "#" + rgb.map((v) => Math.round(v).toString(16).padStart(2, "0")).join("")
+  } catch {
+    return null
+  }
 }
 
 /** A print file for the artwork panel: transparent margins trimmed, at most 1400 px, kept as PNG (alpha). */
@@ -711,7 +743,10 @@ export async function generateMockupPdf(
         .map((side, i) => ({ side, buf: artBufs[i] }))
         .filter((a): a is { side: string; buf: Buffer } => a.buf !== null)
 
-      return buildPageData(groupItems, mockups, dimensionOverrides, proofNotesOverrides, artwork, approved?.design)
+      const page = buildPageData(groupItems, mockups, dimensionOverrides, proofNotesOverrides, artwork, approved?.design)
+      // Not on the colour list: read it off the mockup, the garment photo the customer sees above the panels.
+      if (!page.garmentHex && page.artwork.length > 0 && mockups[0]) page.garmentHex = await garmentHexFromPhoto(mockups[0].buf)
+      return page
     })
   )
 
@@ -922,7 +957,7 @@ function buildPdf(params: {
             .font("PJS")
             .fontSize(7)
             .fillColor("#666666")
-            .text("Garment colour not on file: the artwork is shown on grey.", ML, afterImages + 2, { width: usableW })
+            .text("Garment colour not known: the artwork is shown on grey.", ML, afterImages + 2, { width: usableW })
           afterImages += 10
         }
       }

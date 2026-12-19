@@ -64,6 +64,8 @@ Customer-facing approval PDF (one page per garment side, sizes table, watermarke
 
 **Background removal**: corner-sampled white detection (threshold ≥220 RGB); edge flood-fill for black. Preserves design black at ≤30 RGB only if background is white. **Image fetch timeout**: 12s per URL; nulls drop silently.
 
+**"Artwork as it will print" panel colour** (16 Dec 2026): the colour list `backend/src/assets/garment-colours.json` first (a fixed copy from 11 Nov 2026; ~1,100 of 2,770 live products are not in it), then `garmentHexFromPhoto` reads it off the page's first mockup: the commonest colour that isn't the photo's edge background; almost nothing off the background = a white garment. Grey with a note only when both fail. Job 189 (Ramo T203HO) was all grey before this.
+
 ### Order timeline + presence + watchers + stale + photos
 Cluster of widgets on the order detail page giving operators a single pane of glass.
 
