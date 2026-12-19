@@ -630,7 +630,11 @@ export type JobGroupSpec = {
   unitSellOverrideMajor?: number | null
 }
 
-export type JobDesignSpec = { id: string; label: string; repeat?: boolean }
+/** `textOnly` = lettering only (names): digitizing at the text-only rate. */
+export type JobDesignSpec = { id: string; label: string; repeat?: boolean; textOnly?: boolean }
+
+/** Text-only digitizing (names, plain lettering): half the full fee (Sean, 17 Dec 2026). */
+export const DIGITIZING_TEXT_ONLY_FEE_MAJOR = 30
 
 /** A free-form charge inside the job (colour change, sample, freight, artwork…). */
 export type JobExtraSpec = { id: string; label: string; quantity: number; unitSellMajor: number; unitCostExMajor?: number | null }
@@ -954,10 +958,10 @@ export function priceGroupedJob(job: JobSpec): JobPrice {
       extras.push(
         component({
           key: `digitizing-${d.id}`,
-          label: `Digitizing — design ${d.label}`,
+          label: `Digitizing${d.textOnly ? " (text only)" : ""} — design ${d.label}`,
           kind: "setup",
           quantity: 1,
-          unitSellMajor: DIGITIZING_FEE_MAJOR,
+          unitSellMajor: d.textOnly ? DIGITIZING_TEXT_ONLY_FEE_MAJOR : DIGITIZING_FEE_MAJOR,
           unitCostExMajor: 0,
           setupProduct: "embroidery_setup",
           notes: [`Used on: ${usedOn(d.id, "embroidery")}`, "Cost is owner time in-house (GAA charges $30–100 if outsourced)."],

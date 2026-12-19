@@ -103,7 +103,7 @@ type UiPosition = {
 }
 /** `imageUrl` = artwork dropped onto the letter (R2 via /admin/uploads) → line thumbnail + approval email. */
 /** `name` = optional customer-facing name ("Bull (back)") shown with the letter on the quote. */
-type JobDesign = { id: string; label: string; name?: string; repeat: boolean; imageUrl?: string | null }
+type JobDesign = { id: string; label: string; name?: string; repeat: boolean; textOnly?: boolean; imageUrl?: string | null }
 /** ANY_SIZE is the "Any" cell key — a whole-product line, size chosen at order time. */
 const ANY_SIZE = ""
 type GroupRow = {
@@ -941,7 +941,7 @@ export function QuotePricerPage({ targetQuoteId, onDone }: { targetQuoteId: stri
   )
   const buildJob = useCallback(
     (override?: { groupId: string; rowId: string; size: string; quantity: number; garmentTierQty: number }): JobSpec => ({
-      designs: state.designs.map((d) => ({ id: d.id, label: d.label, repeat: d.repeat })),
+      designs: state.designs.map((d) => ({ id: d.id, label: d.label, repeat: d.repeat, textOnly: d.textOnly })),
       groups: state.groups.map((g): JobGroupSpec => ({
         id: g.id,
         title: g.supplied ? "Customer-supplied garments" : g.product?.title ?? "Garment",
@@ -1448,6 +1448,7 @@ export function QuotePricerPage({ targetQuoteId, onDone }: { targetQuoteId: stri
                   <Input size="small" className="w-36" placeholder="name (optional)" title="Customer-facing name shown with the letter on the quote, e.g. Bull (back)" value={d.name ?? ""} onChange={(e) => patchDesign(d.id, { name: e.target.value })} />
                   <span className="text-ui-fg-muted">{uses} position{uses === 1 ? "" : "s"}</span>
                   <label className="flex items-center gap-1"><Checkbox checked={d.repeat} onCheckedChange={(v) => patchDesign(d.id, { repeat: v === true })} /> repeat (≤6 mo: screens $39, transfer $35, no digitizing)</label>
+                  <label className="flex items-center gap-1" title="Lettering only, e.g. names: digitizing $30 instead of $60"><Checkbox checked={d.textOnly === true} onCheckedChange={(v) => patchDesign(d.id, { textOnly: v === true })} /> text only (digitizing $30)</label>
                   {d.imageUrl ? <button type="button" className="text-ui-fg-muted hover:text-ui-fg-base" onClick={() => patchDesign(d.id, { imageUrl: null })} title="Remove artwork">clear art</button> : null}
                   {state.designs.length > 1 ? <button type="button" className="text-ui-fg-muted hover:text-ui-fg-base" onClick={() => removeDesign(d.id)} aria-label={`Remove design ${d.label}`}><XMark /></button> : null}
                 </div>

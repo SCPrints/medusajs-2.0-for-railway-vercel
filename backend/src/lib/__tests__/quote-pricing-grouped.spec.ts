@@ -119,6 +119,14 @@ describe("priceGroupedJob", () => {
     expect(rep.extras.find((c) => c.key === "screen-setup-B")?.unitSellMajor).toBe(99)
   })
 
+  it("text-only design: digitizing at $30, not $60", () => {
+    expect(r.extras.find((c) => c.key === "digitizing-A")?.unitSellMajor).toBe(60)
+    const txt = priceGroupedJob({ ...job, designs: [{ id: "A", label: "A", textOnly: true }, { id: "B", label: "B" }] })
+    const d = txt.extras.find((c) => c.key === "digitizing-A")
+    expect(d?.unitSellMajor).toBe(30)
+    expect(d?.label).toBe("Digitizing (text only) — design A")
+  })
+
   it("sums group + setup totals and reports margin over the costed parts", () => {
     const groupsSell = r.groups.reduce((s, g) => s + g.sellTotalMajor, 0)
     const extrasSell = r.extras.reduce((s, c) => s + c.sellTotalMajor, 0)
