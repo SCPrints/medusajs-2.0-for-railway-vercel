@@ -33,6 +33,8 @@ export interface OrderPlacedTemplateProps {
   poNumber?: string | null
   /** Merchant only: Staff vs Online banner (lib/order-source.ts). */
   orderSource?: { by: 'staff' | 'online'; label: string } | null
+  /** Merchant only: the cart's "Need it sooner?" request (metadata.rush_request). Price not agreed. */
+  rushRequest?: { tier: 'priority' | 'express'; needed_by?: string } | null
 }
 
 export const isOrderPlacedTemplateData = (data: any): data is OrderPlacedTemplateProps =>
@@ -49,6 +51,7 @@ export const OrderPlacedTemplate: React.FC<OrderPlacedTemplateProps> & {
   adminQuotesUrl,
   poNumber,
   orderSource,
+  rushRequest,
 }) => {
   const isMerchant = audience === 'merchant'
   const effectivePreview =
@@ -88,6 +91,15 @@ export const OrderPlacedTemplate: React.FC<OrderPlacedTemplateProps> & {
           <Text style={{ ...STYLES.body, margin: '4px 0 0' }}>
             <strong style={{ color: NAVY }}>Internal id:</strong> {order.id}
           </Text>
+          {rushRequest ? (
+            <Text style={{ ...STYLES.body, margin: '12px 0 0', fontWeight: 700, color: '#b91c1c' }}>
+              Rush asked for: {rushRequest.tier === 'express' ? 'Express' : 'Priority'}
+              {rushRequest.needed_by
+                ? `, needed by ${new Date(`${rushRequest.needed_by}T00:00:00`).toLocaleDateString('en-AU', { weekday: 'short', day: 'numeric', month: 'short' })}`
+                : ''}
+              . Price not agreed yet.
+            </Text>
+          ) : null}
           {openQuotes?.length ? (
             <Section
               style={{

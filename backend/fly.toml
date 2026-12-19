@@ -30,6 +30,9 @@ primary_region = 'syd'
 
 [env]
   PORT = '9000'
+  # Staff links in emails (jobs, quotes, tasks, reports). Unset, they fell back
+  # to sc-prints-backend.fly.dev (order #183's alert, Dec 2026).
+  ADMIN_PUBLIC_URL = 'https://api.scprints.com.au'
   NODE_ENV = 'production'
   # DigitalOcean Postgres signs its certificate with its own project CA
   # (certs/do-postgres-ca.crt, valid to 2036). Trusting it lets the backend

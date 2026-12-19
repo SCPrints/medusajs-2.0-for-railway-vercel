@@ -16,7 +16,8 @@ import {
   SUPPORT_REPLY_TO_EMAIL,
 } from "../lib/constants"
 import { parseNotificationEmailList } from "../lib/notification-recipients"
-import { findOpenQuotes, openQuoteSubjectTag } from "../lib/open-quotes"
+import { cleanRushRequest } from "../api/middlewares/clean-cart-rush-request"
+import { closeCartQuoteOnOrder, findOpenQuotes, openQuoteSubjectTag } from "../lib/open-quotes"
 import { orderInboxAddress } from "../lib/order-inbox-alias"
 import { orderSource, orderSourceSubjectTag, resolveOrderSource } from "../lib/order-source"
 import { resolveOrderPoNumber } from "../lib/po-number"
@@ -374,7 +375,8 @@ export default async function orderPlacedHandler({
   const openQuotes = order.email
     ? await findOpenQuotes(container, {
         email: order.email,
-        excludeQuoteId: typeof meta.quote_id === "string" ? meta.quote_id : null,
+        // The quote this order was accepted from, and the cart's own quote PDF (same items).
+        excludeQuoteIds: [meta.quote_id, meta.requested_quote_id].filter((v): v is string => typeof v === "string"),
         orderId: data.id,
       }).catch((error) => {
         logger.warn(
@@ -383,6 +385,11 @@ export default async function orderPlacedHandler({
         return []
       })
     : []
+  if (typeof meta.requested_quote_id === "string") {
+    await closeCartQuoteOnOrder(container, { quoteId: meta.requested_quote_id, orderId: data.id, label: `#${displayId}` }).catch((error) =>
+      logger.warn(`order.placed: closing cart quote ${meta.requested_quote_id} failed for order ${data.id}: ${(error as Error).message}`)
+    )
+  }
   const quoteTag = openQuoteSubjectTag(openQuotes)
   const source = await resolveOrderSource(container, data.id, meta)
   const sourceTag = orderSourceSubjectTag(source)
@@ -407,6 +414,7 @@ export default async function orderPlacedHandler({
           poNumber,
           openQuotes,
           adminQuotesUrl,
+          rushRequest: cleanRushRequest(meta.rush_request),
           orderSource: source,
           preview: `${sourceTag}${quoteTag}New order #${displayId}${source ? ` · ${source.label}` : ""}`,
         },

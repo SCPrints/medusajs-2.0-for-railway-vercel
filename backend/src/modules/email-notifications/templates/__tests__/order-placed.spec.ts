@@ -24,3 +24,16 @@ describe("order-placed source banner", () => {
     expect(html).not.toContain("Created by staff")
   })
 })
+
+describe("order-placed rush request", () => {
+  it("staff copy shows the customer's rush request", async () => {
+    const staff = await text({ ...base, audience: "merchant", rushRequest: { tier: "priority", needed_by: "2026-12-24" } })
+    expect(staff).toContain("Rush asked for: Priority, needed by")
+    expect(staff).toContain("Price not agreed yet")
+  })
+
+  it("the customer's copy never shows it", async () => {
+    const html = await text({ ...base, audience: "customer", rushRequest: { tier: "express" } })
+    expect(html).not.toContain("Rush asked for")
+  })
+})

@@ -1,4 +1,4 @@
-import { openQuoteSubjectTag, summarizeOpenQuotes } from "../open-quotes"
+import { openQuoteSubjectTag, shouldCloseCartQuote, summarizeOpenQuotes } from "../open-quotes"
 
 const row = (over: Record<string, any>) => ({
   id: "qt_1",
@@ -19,7 +19,7 @@ describe("summarizeOpenQuotes", () => {
       row({ id: "qt_conv", public_id: "Q-CONV", metadata: { order_id: "order_1" } }),
       row({ id: "qt_excl", public_id: "Q-EXCL" }),
     ]
-    const out = summarizeOpenQuotes(rows, { excludeQuoteId: "qt_excl", orderId: "order_1", limit: 1 })
+    const out = summarizeOpenQuotes(rows, { excludeQuoteIds: ["qt_excl", null], orderId: "order_1", limit: 1 })
     expect(out.map((q) => q.public_id)).toEqual(["Q-NEW"])
     expect(out[0].status).toBe("quoted")
   })
@@ -32,5 +32,15 @@ describe("openQuoteSubjectTag", () => {
     expect(openQuoteSubjectTag([])).toBe("")
     expect(openQuoteSubjectTag(one)).toBe("[Open quote Q-AAA] ")
     expect(openQuoteSubjectTag(two)).toBe("[2 open quotes] ")
+  })
+})
+
+describe("shouldCloseCartQuote", () => {
+  it("closes only a still-new quote made from a cart", () => {
+    expect(shouldCloseCartQuote(row({ metadata: { source_cart_id: "cart_1" } }))).toBe(true)
+    expect(shouldCloseCartQuote(row({ status: "quoted", metadata: { source_cart_id: "cart_1" } }))).toBe(false)
+    expect(shouldCloseCartQuote(row({ metadata: {} }))).toBe(false)
+    expect(shouldCloseCartQuote(row({ metadata: { source_cart_id: "cart_1", order_id: "order_1" } }))).toBe(false)
+    expect(shouldCloseCartQuote(null)).toBe(false)
   })
 })

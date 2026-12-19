@@ -99,7 +99,7 @@ Every reminder/digest job is gated behind an `*_ENABLED` flag so accidental boot
 | `NEWSLETTER_NOTIFICATION_EMAIL` | Admin inbox for new newsletter signups. | unset |
 | `ORDER_NOTIFICATION_EMAIL` | Admin inbox for order-placed notification. | unset |
 | `FULFILLMENT_NOTIFICATION_EMAIL` | Comma-separated inboxes for internal "new fulfillment order" alerts (Phase 2 customer portal restocks). Falls back to `ORDER_NOTIFICATION_EMAIL` then `CONTACT_NOTIFICATION_EMAIL` so production gets notified even if this is unset. | unset |
-| `ADMIN_PUBLIC_URL` | Public admin URL used in digest emails. | falls back to `BACKEND_URL` |
+| `ADMIN_PUBLIC_URL` | Origin for every staff link in emails (jobs, quotes, tasks, reports, supplier sync). Set in [fly.toml](../../backend/fly.toml) `[env]` to `https://api.scprints.com.au` since 19 Dec 2026: unset, `BACKEND_URL` fell back to `sc-prints-backend.fly.dev`, because the running image doesn't carry `BACKEND_PUBLIC_URL` (only the build stage does). | falls back to `BACKEND_URL` |
 
 #### Shipping (weight-based + AusPost + dropship)
 
