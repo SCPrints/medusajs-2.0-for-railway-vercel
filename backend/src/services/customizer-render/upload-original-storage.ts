@@ -1,6 +1,7 @@
 import { Client } from "minio"
 import { ulid } from "ulid"
 
+import { storedMimeType } from "../../lib/stored-mime"
 import { getMinioConfig } from "./service"
 
 // Same ceiling as the Studio's upload cap (MAX_UPLOAD_SIZE in the storefront's
@@ -50,7 +51,7 @@ export async function uploadCustomerOriginalFile(
   const key = `customizer/${fileName}`
 
   await client.putObject(config.bucket, key, buffer, buffer.length, {
-    "Content-Type": mimeType,
+    "Content-Type": storedMimeType(fileName, buffer),
     "x-amz-acl": "public-read",
   })
 

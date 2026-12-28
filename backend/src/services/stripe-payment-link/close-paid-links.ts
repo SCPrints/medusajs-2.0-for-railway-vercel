@@ -55,6 +55,31 @@ export async function closeLinksForPaidPayment(container: MedusaContainer, payme
   return ids.length
 }
 
+/**
+ * A cancelled order must not stay payable: switch off its open links, and the
+ * open link of the quote it came from. One failure doesn't stop the rest.
+ */
+export async function closeLinksForCancelledOrder(container: MedusaContainer, orderId: string): Promise<number> {
+  const order = await (container.resolve(Modules.ORDER) as any).retrieveOrder(orderId)
+  const service = container.resolve(STRIPE_PAYMENT_LINK_MODULE) as any
+  const quoteId = order?.metadata?.quote_id
+  const links = [
+    ...((await service.listStripePaymentLinks({ order_id: orderId, status: "open" })) ?? []),
+    ...((quoteId ? await service.listStripePaymentLinks({ quote_id: quoteId, status: "open" }) : []) ?? []),
+  ]
+  let closed = 0
+  for (const id of new Set<string>(links.map((l: any) => l.id))) {
+    try {
+      await deactivatePaymentLink(container, id)
+      closed++
+    } catch (error: any) {
+      const logger = container.resolve(ContainerRegistrationKeys.LOGGER) as any
+      logger.error(`pay link ${id} is still live on cancelled order ${orderId}: ${error?.message ?? error}`)
+    }
+  }
+  return closed
+}
+
 /** Pure: open full/balance links that no longer charge what's owed. Deposit and manual links are amounts staff chose: kept. */
 export function staleAmountLinks(
   links: { id: string; status: string; scenario: string; amount: unknown }[],

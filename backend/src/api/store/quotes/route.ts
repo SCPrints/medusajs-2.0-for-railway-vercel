@@ -13,6 +13,7 @@ import { fillCustomerBlanks, findCustomerIdByEmail } from "../../../lib/customer
 import { getPostHog } from "../../../lib/posthog"
 import { LEAD_RELAY_REJECTED, readLeadRelay } from "../../../lib/lead-relay"
 import { getStorefrontOriginAllowlist } from "../../../lib/storefront-origins"
+import { storedMimeType } from "../../../lib/stored-mime"
 import { EmailTemplates } from "../../../modules/email-notifications/templates"
 import { QUOTE_MODULE } from "../../../modules/quote"
 import type QuoteModuleService from "../../../modules/quote/service"
@@ -119,7 +120,7 @@ export async function POST(req: MedusaRequest, res: MedusaResponse) {
         if (buf.byteLength > 8 * 1024 * 1024) continue // 8 MB ceiling
         const safeName = `mood-board/${publicId}/${Date.now()}-${img.filename.replace(/[^a-zA-Z0-9._-]/g, "_")}`
         const [uploaded] = await fileModuleService.createFiles([
-          { filename: safeName, mimeType: img.mime_type, content: base64 },
+          { filename: safeName, mimeType: storedMimeType(img.filename, base64), content: base64 },
         ])
         if (uploaded?.url) moodBoardUrls.push(uploaded.url)
       }

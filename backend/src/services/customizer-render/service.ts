@@ -295,6 +295,11 @@ const MAX_CONCURRENT_RENDERS = 2
 let activeRenders = 0
 const renderQueue: Array<() => void> = []
 
+// The two public render routes refuse past this: each waiting job holds its whole
+// request in memory. Our own upload shrinks are never refused.
+const MAX_QUEUED_RENDERS = 40
+export const renderQueueIsFull = () => renderQueue.length >= MAX_QUEUED_RENDERS
+
 export const withRenderSlot = async <T>(job: () => Promise<T>): Promise<T> => {
   if (activeRenders >= MAX_CONCURRENT_RENDERS) {
     await new Promise<void>((resolve) => renderQueue.push(resolve)) // slot handed over below

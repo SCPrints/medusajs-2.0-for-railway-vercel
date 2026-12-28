@@ -18,6 +18,7 @@ export interface SupplierCatalogSyncProps {
       hidden: Array<Line & { reason: "discontinued" | "not_listed" }>
       held: Line[]
       clearance?: Line[]
+      price_rises?: Array<Line & { from: number; to: number; variants: number }>
       hide_blocked_reason: string | null
       error: string | null
     }>
@@ -101,6 +102,23 @@ export const SupplierCatalogSyncEmail = ({ sync, preview }: SupplierCatalogSyncP
             items={r.clearance ?? []}
             note="Clearance stock runs out. Check each one and set it to draft in admin if it should come off."
           />
+
+          {r.price_rises?.length ? (
+            <>
+              <Text style={heading}>Supplier price rises ({r.price_rises.length})</Text>
+              <Text style={small}>
+                Our prices were not changed. Ex GST, biggest first. Checked on Mondays, so these stay listed until our cost is updated.
+              </Text>
+              {/* Gmail clips a very long email. */}
+              {r.price_rises.slice(0, 60).map((l) => (
+                <Text key={l.handle} style={small}>
+                  {l.title} <span style={{ color: "#6b7280" }}>({l.code})</span>: ${l.from.toFixed(2)} → ${l.to.toFixed(2)}
+                  <Links l={l} />
+                </Text>
+              ))}
+              {r.price_rises.length > 60 ? <Text style={small}>…and {r.price_rises.length - 60} more.</Text> : null}
+            </>
+          ) : null}
 
           {r.add_errors.length ? (
             <>

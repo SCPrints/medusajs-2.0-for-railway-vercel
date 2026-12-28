@@ -1,0 +1,16 @@
+name: Server up
+
+# Outside alarm for the backend: a failed run emails the repo owner. GitHub often
+# starts scheduled runs late, so expect to hear within an hour, not instantly.
+on:
+  schedule:
+    - cron: "*/15 * * * *"
+  workflow_dispatch:
+
+jobs:
+  health:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      # Retries ride out a blip or a deploy: about two minutes down before it fails.
+      - run: curl -fsS --retry 4 --retry-delay 30 --retry-all-errors --max-time 20 https://api.scprints.com.au/health

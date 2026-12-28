@@ -1,5 +1,11 @@
 import { createPaymentLink, deactivatePaymentLink } from "../create-link"
-import { isOrderFullyPaid, linksToClose, replaceStaleAmountLinks, staleAmountLinks } from "../close-paid-links"
+import {
+  closeLinksForCancelledOrder,
+  isOrderFullyPaid,
+  linksToClose,
+  replaceStaleAmountLinks,
+  staleAmountLinks,
+} from "../close-paid-links"
 
 jest.mock("../create-link", () => ({ createPaymentLink: jest.fn(), deactivatePaymentLink: jest.fn() }))
 
@@ -83,5 +89,30 @@ describe("replaceStaleAmountLinks", () => {
     expect(await replaceStaleAmountLinks(container([], { current_order_total: 81.59 }), "order_1")).toBe(0)
     expect(deactivatePaymentLink).not.toHaveBeenCalled()
     expect(createPaymentLink).not.toHaveBeenCalled()
+  })
+})
+
+describe("closeLinksForCancelledOrder", () => {
+  const scope = (quoteId: string | null) => {
+    const logger = { error: jest.fn() }
+    const list = jest.fn(async (filter: any) => (filter.order_id ? [{ id: "spl_1" }, { id: "spl_2" }] : [{ id: "spl_2" }, { id: "spl_q" }]))
+    const retrieveOrder = jest.fn(async () => ({ metadata: quoteId ? { quote_id: quoteId } : {} }))
+    const resolve = (key: string) =>
+      key === "order" ? { retrieveOrder } : key === "logger" ? logger : { listStripePaymentLinks: list }
+    return { resolve, list, logger } as any
+  }
+  beforeEach(() => (deactivatePaymentLink as jest.Mock).mockReset())
+
+  it("switches off the order's links and its quote's, once each", async () => {
+    expect(await closeLinksForCancelledOrder(scope("qt_1"), "order_1")).toBe(3)
+    expect((deactivatePaymentLink as jest.Mock).mock.calls.map((call) => call[1])).toEqual(["spl_1", "spl_2", "spl_q"])
+  })
+
+  it("only looks at the order when there is no quote, and carries on past a failure", async () => {
+    ;(deactivatePaymentLink as jest.Mock).mockRejectedValueOnce(new Error("Stripe down"))
+    const c = scope(null)
+    expect(await closeLinksForCancelledOrder(c, "order_1")).toBe(1)
+    expect(c.list).toHaveBeenCalledTimes(1)
+    expect(c.logger.error).toHaveBeenCalledWith(expect.stringContaining("still live"))
   })
 })

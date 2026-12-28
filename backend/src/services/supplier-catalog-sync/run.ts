@@ -6,6 +6,8 @@
  *     on the website until staff review the report and publish it.
  *   - Our live products the supplier has discontinued or stopped listing are
  *     set to draft (never deleted), stamped `metadata.supplier_sync`.
+ *   - On Mondays, products whose supplier price has gone up are listed too
+ *     (nothing is repriced).
  *   - Everything is emailed as a report: staff publish the new drafts they
  *     want, and re-publish anything hidden by mistake.
  *
@@ -22,10 +24,12 @@ import { FASHIONBIZ_MODULE } from "../../modules/fashionbiz"
 import type FashionBizService from "../../modules/fashionbiz/service"
 import type { FashionBizBrandSlug } from "../../modules/fashionbiz/types"
 import { handleForProduct as fbHandle, isFashionBizClearance } from "../../modules/fashionbiz/mapping"
+import { resolveFashionBizCost } from "../../modules/fashionbiz/pricing"
 import { AUSSIEPACIFIC_MODULE } from "../../modules/aussiepacific"
 import type AussiePacificService from "../../modules/aussiepacific/service"
-import { handleForProduct as apHandle } from "../../modules/aussiepacific/mapping"
+import { handleForProduct as apHandle, toArray } from "../../modules/aussiepacific/mapping"
 import { asColourHandle } from "../../lib/ascolour-handle"
+import { studioHourAndDay } from "../../lib/business-days"
 import { isLockSkipped, withSupplierLock } from "../../lib/supplier-sync-lock"
 import { revalidateStorefrontTags } from "../../lib/storefront-revalidate"
 import {
@@ -41,6 +45,7 @@ import { importFashionBizStyles } from "./fashionbiz-import"
 import { importAussiePacificStyles } from "./aussiepacific-import"
 import { importLegendLifeStyles } from "./legendlife-import"
 import {
+  costFromPricing,
   fetchAllLegendLifeProducts,
   fetchLegendLifePricingAndStock,
   handleFor as legendLifeHandle,
@@ -48,6 +53,7 @@ import {
   mapLimit,
   stockBySkuFrom,
 } from "../../lib/legendlife-catalog"
+import { priceRises, type CostRow, type PriceRise } from "./price-rises"
 import { holdStillStocked, isAsColourGarmentCode, planCatalogSync, type FeedItem, type HideReason, type OurProduct } from "./plan"
 
 export type CatalogSyncMode = "off" | "report" | "apply"
@@ -79,6 +85,8 @@ export type SupplierSyncReport = {
   held: ProductLine[]
   /** Live here but on the supplier's clearance list: flagged only, never hidden. */
   clearance: ProductLine[]
+  /** Supplier price now above the cost we stored (Mondays only). Report only. */
+  price_rises: Array<ProductLine & Omit<PriceRise, "product_id">>
   hide_blocked_reason: string | null
   error: string | null
 }
@@ -102,6 +110,8 @@ type Supplier = {
   stockedCodes?: (svc: any, codes: string[]) => Promise<Set<string>>
   /** Codes on the supplier's clearance list that its feed doesn't mark discontinued (flag only). */
   clearanceCodes?: () => Promise<Set<string>>
+  /** Today's ex-GST price in dollars by SKU, for the variants we sell. */
+  costs: (svc: any, rows: CostRow[]) => Promise<Map<string, number>>
   importCodes: (container: MedusaContainer, svc: any, items: FeedItem[]) => Promise<{
     imported: string[]
     errors: Array<{ code: string; error: string }>
@@ -130,6 +140,8 @@ const SUPPLIERS: Supplier[] = [
         })),
     ourCode: (row) => row.metadata?.ascolour?.styleCode ?? null,
     clearanceCodes: () => fetchAsColourOutletCodes(),
+    costs: async (svc: AsColourService) =>
+      new Map((await svc.fetchAllPriceList()).map((e) => [e.sku, Number(e.price)])),
     importCodes: async (container, svc, items) => {
       const r = await importAsColourStyles(container, svc, items.map((f) => f.code), ProductStatus.DRAFT)
       return { imported: r.imported, errors: r.errors.map((e) => ({ code: e.styleCode, error: e.error })) }
@@ -160,6 +172,18 @@ const SUPPLIERS: Supplier[] = [
     },
     ourCode: (row) => row.metadata?.fashionbiz?.slug ?? null,
     ourGroup: fbBrandOf,
+    costs: async (svc: FashionBizService) => {
+      const out = new Map<string, number>()
+      const adjustment = svc.getCostAdjustment()
+      for (const brand of FB_BRANDS) {
+        for (const p of await svc.fetchAllProductsWithDetail(brand)) {
+          const cost = resolveFashionBizCost(p.prices, adjustment)
+          if (cost === null) continue
+          for (const colour of p.colors ?? []) for (const size of colour.sizes ?? []) out.set(size.sku, cost)
+        }
+      }
+      return out
+    },
     importCodes: async (container, svc, items) => {
       const imported: string[] = []
       const errors: Array<{ code: string; error: string }> = []
@@ -185,6 +209,14 @@ const SUPPLIERS: Supplier[] = [
         discontinued: p.run_out === true,
       })),
     ourCode: (row) => row.metadata?.aussiepacific?.style_code ?? null,
+    costs: async (svc: AussiePacificService) => {
+      const adjustment = svc.getCostAdjustment()
+      return new Map(
+        (await svc.fetchAllProducts()).flatMap((p) =>
+          toArray<{ sku: string; price: unknown }>(p.variants).map((v) => [v.sku, Number(v.price) * adjustment] as const)
+        )
+      )
+    },
     importCodes: async (container, svc, items) => {
       const r = await importAussiePacificStyles(container, svc, items.map((f) => f.code), ProductStatus.DRAFT)
       return { imported: r.imported, errors: r.errors.map((e) => ({ code: e.style_code, error: e.error })) }
@@ -204,6 +236,22 @@ const SUPPLIERS: Supplier[] = [
         discontinued: false,
       })),
     ourCode: (row) => row.metadata?.legendlife?.style_code ?? null,
+    // One price per style, one call each. A style that errors is skipped.
+    costs: async (token: string, rows) => {
+      const adjustment = Number.parseFloat(process.env.LEGENDLIFE_COST_ADJUSTMENT ?? "1") || 1
+      const codes = [...new Set(rows.map((r) => r.code).filter((c): c is string => !!c))]
+      const byCode = new Map(
+        await mapLimit(codes, 4, async (code) => {
+          try {
+            const cost = costFromPricing((await fetchLegendLifePricingAndStock(code, token)).pricing)
+            return [code, cost === null ? NaN : cost * adjustment] as const
+          } catch {
+            return [code, NaN] as const
+          }
+        })
+      )
+      return new Map(rows.map((r) => [r.sku, byCode.get(r.code ?? "") ?? NaN]))
+    },
     stockedCodes: async (token: string, codes) => {
       const found = await mapLimit(codes, 4, async (code) => {
         try {
@@ -249,12 +297,29 @@ async function loadOurs(container: MedusaContainer, s: Supplier): Promise<Array<
     .map((r) => ({ ...r, code: s.ourCode(r) }))
 }
 
+/** Stored cost of every variant on our published products from one supplier. */
+async function loadCostRows(container: MedusaContainer, ours: Array<OurProduct>): Promise<CostRow[]> {
+  const published = new Map(ours.filter((p) => p.status === "published").map((p) => [p.id, p]))
+  if (!published.size) return []
+  const pg = container.resolve(ContainerRegistrationKeys.PG_CONNECTION) as any
+  const variants: Array<{ product_id: string; sku: string; cost: string }> = await pg
+    .select("product_id", "sku", pg.raw("metadata->>'cost_price_ex_gst_minor' as cost"))
+    .from("product_variant")
+    .whereNull("deleted_at")
+    .whereIn("product_id", [...published.keys()])
+  return variants.map((v) => {
+    const p = published.get(v.product_id)!
+    return { product_id: p.id, handle: p.handle, title: p.title, code: p.code ?? null, sku: v.sku, cost: Number(v.cost) }
+  })
+}
+
 async function syncSupplier(
   container: MedusaContainer,
   s: Supplier,
   svc: unknown,
   mode: CatalogSyncMode,
-  logger: Logger
+  logger: Logger,
+  checkPrices: boolean
 ): Promise<SupplierSyncReport> {
   const report: SupplierSyncReport = {
     supplier: s.label,
@@ -265,6 +330,7 @@ async function syncSupplier(
     hidden: [],
     held: [],
     clearance: [],
+    price_rises: [],
     hide_blocked_reason: null,
     error: null,
   }
@@ -339,6 +405,21 @@ async function syncSupplier(
     }
   }
 
+  // ---- price rises: flag only ----
+  if (checkPrices) {
+    try {
+      const rows = await loadCostRows(container, ours)
+      report.price_rises = priceRises(rows, await s.costs(svc, rows)).map(({ product_id, ...rise }) => ({
+        ...line({ ...rise, id: product_id }),
+        from: rise.from,
+        to: rise.to,
+        variants: rise.variants,
+      }))
+    } catch (err: any) {
+      report.add_errors.push({ code: "price check", error: `Could not check ${s.label}'s prices: ${err?.message ?? err}` })
+    }
+  }
+
   // ---- add ----
   const batch = mode === "apply" ? plan.toAdd.slice(0, MAX_ADDS_PER_RUN) : []
   const rest = mode === "apply" ? plan.toAdd.slice(MAX_ADDS_PER_RUN) : plan.toAdd
@@ -363,7 +444,7 @@ async function syncSupplier(
 }
 
 export const reportHasNews = (r: SupplierSyncReport) =>
-  !!(r.added.length || r.add_errors.length || r.pending_add.length || r.hidden.length || r.held.length || r.clearance.length || r.error)
+  !!(r.added.length || r.add_errors.length || r.pending_add.length || r.hidden.length || r.held.length || r.clearance.length || r.price_rises.length || r.error)
 
 /**
  * Run the sync for every registered supplier and email one report.
@@ -371,7 +452,7 @@ export const reportHasNews = (r: SupplierSyncReport) =>
  */
 export async function runSupplierCatalogSync(
   container: MedusaContainer,
-  opts: { mode?: CatalogSyncMode; only?: string[] } = {}
+  opts: { mode?: CatalogSyncMode; only?: string[]; prices?: boolean } = {}
 ): Promise<SupplierSyncReport[]> {
   const logger = container.resolve(ContainerRegistrationKeys.LOGGER) as Logger
   const mode = opts.mode ?? catalogSyncMode()
@@ -379,6 +460,9 @@ export async function runSupplierCatalogSync(
     logger.info("[catalog-sync] SUPPLIER_CATALOG_SYNC is off — skipping.")
     return []
   }
+
+  // Weekly, or the same rises would land every night until our cost is updated.
+  const checkPrices = opts.prices ?? studioHourAndDay(new Date()).weekday === 1
 
   const reports: SupplierSyncReport[] = []
   for (const s of SUPPLIERS) {
@@ -394,7 +478,7 @@ export async function runSupplierCatalogSync(
       continue
     }
     try {
-      const out = await withSupplierLock(container, s.key, () => syncSupplier(container, s, svc, mode, logger))
+      const out = await withSupplierLock(container, s.key, () => syncSupplier(container, s, svc, mode, logger, checkPrices))
       if (isLockSkipped(out)) {
         reports.push(emptyReport(s.label, mode, "Skipped: another sync or import for this supplier was running."))
       } else {
@@ -423,6 +507,7 @@ const emptyReport = (supplier: string, mode: CatalogSyncMode, error: string): Su
   hidden: [],
   held: [],
   clearance: [],
+  price_rises: [],
   hide_blocked_reason: null,
   error,
 })
@@ -438,10 +523,12 @@ async function emailReport(
   if (!news.length || !to) return
   const added = news.reduce((n, r) => n + r.added.length, 0)
   const hidden = news.reduce((n, r) => n + r.hidden.length, 0)
+  const rises = news.reduce((n, r) => n + r.price_rises.length, 0)
   const subject =
-    mode === "report"
+    (mode === "report"
       ? "Supplier catalog check: changes waiting (nothing changed yet)"
-      : `Supplier catalog sync: ${added} new drafts to review, ${hidden} hidden`
+      : `Supplier catalog sync: ${added} new drafts to review, ${hidden} hidden`) +
+    (rises ? `, ${rises} price rises` : "")
   try {
     const notifications = container.resolve(Modules.NOTIFICATION) as any
     await notifications.createNotifications({

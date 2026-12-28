@@ -124,6 +124,7 @@ Short form. The reason and the file paths for each are in the reference file nam
 - The **$15 small-order charge** (qty 1-9) is deliberate and lives in the garment ladder (`FREIGHT_IN_ALLOWANCE_AUD` in `backend/src/utils/bulk-price-ladder.ts`). Shipping is postage only. Don't move the charge into shipping or zero it. (shipping-and-fulfilment)
 - Pricing constants are hand-mirrored backend ↔ storefront; `pnpm check-sync` catches drift. The chatbot system prompt (`storefront/src/lib/chatbot/system-prompt.ts`) has prices hard-coded and nothing checks it: update it whenever decoration pricing changes. (customer-features)
 - Lines stamped `quote_locked_price` or `team_store_locked_price` are never re-priced. The customiser's `discountedUnitPriceCents` is **dollars** despite the name. (customer-features)
+- A line with a design is only ever added through `scp-line-items` (or another server-priced path). The payment step refuses a designed line with no server price, or a price lower than the line is worth (`paymentSessionPriceGuard`); Medusa's own add and quantity addresses don't reprice. (customer-features)
 
 **Catalogue**
 - Brand reads go through the Product↔Brand module link only: no `metadata.brand` fallbacks. (brands-and-taxonomy)

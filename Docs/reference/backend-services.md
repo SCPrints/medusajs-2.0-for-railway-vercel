@@ -14,6 +14,8 @@ Module name is historical — the underlying MinIO SDK speaks S3 so the same cod
 
 **Gotcha**: endpoint parsing strips protocol and extracts port; HTTPS implies 443, HTTP implies 80. The service calls `setBucketPolicy` on init — R2 returns "PutBucketPolicy not implemented", caught and logged as a warning, not fatal. Files keyed with ULID + extension; original filename in metadata.
 
+**A shopper's file is stored with the type its name says** ([stored-mime.ts](../../backend/src/lib/stored-mime.ts)), never the type the sender claims, and an SVG containing script is stored as a plain download. Any new public upload route uses `storedMimeType`. The two public render routes answer 503 once 40 renders are waiting.
+
 **Retention warning** (re-stated from Operational notes): if R2 lifecycle policies GC `customer_original_files` URLs, re-order will display but add-to-cart will fail to re-render print PNGs. Treat these as indefinite retention.
 
 **`pnpm audit` shows 5 flags under `minio` that cannot be patched (checked 5 Dec 2026).** They are in `decode-uri-component` (via `query-string`) and `stream-json`. The fixed versions are ESM-only and `minio` 8.0.7 (the latest) loads them with `require`, so pinning them breaks the storage client. Neither is reachable here: `minio` only calls `query-string`'s `stringify` (the flagged code is the decoder), and `stream-json` is only loaded for bucket notifications, which we do not use. Re-check when `minio` releases a version that drops them.
@@ -96,6 +98,8 @@ All schedules in UTC. Hours shown also as AEST (+10) since the studio is in NSW.
 | `30 21 * * *` | 07:30 (08:30 in summer) | [send-staff-jobs-today.ts](../../backend/src/jobs/send-staff-jobs-today.ts) | Weekday "Your jobs today" email to each admin who owns open jobs. Off with `STAFF_JOBS_EMAIL_ENABLED=false` |
 
 Cron jobs that depend on optional integrations (AS Colour, FashionBiz, AP, AusPost, PostHog, Google) no-op silently when their token/key env vars are unset.
+
+**Outside alarm**: [.github/workflows/server-up.yml](../../.github/workflows/server-up.yml) calls `api.scprints.com.au/health` about every 15 minutes; a failed run emails the repo owner.
 
 ## Subscribers — at-a-glance
 

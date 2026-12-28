@@ -4,6 +4,7 @@ import { z } from "zod"
 
 import { metadataPatch } from "../../../../../lib/metadata-patch"
 import { PO_DOCUMENT_EXTENSIONS, PO_DOCUMENT_MAX_BYTES, poDocumentFileName } from "../../../../../lib/po-document"
+import { storedMimeType } from "../../../../../lib/stored-mime"
 
 const bodySchema = z.object({
   fileName: z.string().min(1).max(255),
@@ -49,7 +50,7 @@ export async function POST(req: MedusaRequest, res: MedusaResponse) {
   }
   const files = req.scope.resolve(Modules.FILE) as any
   const [uploaded] = await files.createFiles([
-    { filename: `po-${name}`, mimeType: parsed.data.mimeType || "application/octet-stream", content: parsed.data.dataBase64 },
+    { filename: `po-${name}`, mimeType: storedMimeType(name, parsed.data.dataBase64), content: parsed.data.dataBase64 },
   ])
   if (!uploaded?.url) throw new MedusaError(MedusaError.Types.UNEXPECTED_STATE, "File storage isn't available. Try again.")
   const po_document = { url: uploaded.url as string, name }

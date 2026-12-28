@@ -1,7 +1,7 @@
 import { allowFields, authenticate, defineMiddlewares } from "@medusajs/framework/http"
 
 import { smartVariantSearchMiddleware } from "./middlewares/smart-variant-search"
-import { checkoutPriceInvariantMiddleware } from "./middlewares/checkout-price-invariant"
+import { checkoutPriceInvariantMiddleware, paymentSessionPriceGuard } from "./middlewares/checkout-price-invariant"
 import { supacolourMinimumMiddleware } from "./middlewares/supacolour-minimum"
 import { stripVariantCostMetadataMiddleware } from "./middlewares/strip-variant-cost-metadata"
 import { stripLineItemTrustMetadataMiddleware } from "./middlewares/strip-line-item-trust-metadata"
@@ -148,7 +148,8 @@ export default defineMiddlewares({
       methods: ["POST"],
       // Supacolour minimum blocks here, not at /complete: Stripe captures
       // automatically, so by /complete the money has moved.
-      middlewares: [orgPaymentSessionGuard, supacolourMinimumMiddleware],
+      // The price guard too: an under-priced cart is refused before the charge.
+      middlewares: [orgPaymentSessionGuard, supacolourMinimumMiddleware, paymentSessionPriceGuard],
     },
     {
       matcher: "/store/customizer/render-print",

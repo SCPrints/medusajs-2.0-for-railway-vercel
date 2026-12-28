@@ -322,7 +322,7 @@ export default async function orderPlacedHandler({
       }).format(Number(totalValue))
       const orderDateFormatted = new Date(order.created_at).toLocaleDateString(
         "en-AU",
-        { day: "numeric", month: "short", year: "numeric" }
+        { day: "numeric", month: "short", year: "numeric", timeZone: "Australia/Sydney" }
       )
       // An organisation's accounts-payable inbox gets the invoice too.
       let apEmail: string | null = null

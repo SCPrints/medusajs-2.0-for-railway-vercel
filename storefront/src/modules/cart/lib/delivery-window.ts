@@ -1,16 +1,24 @@
 /**
  * "Estimated delivery" window: production ETA (GET /store/production-eta, business days)
  * plus the transit the shipping policy promises for standard shipping
- * (3-6 business days metro). No public holidays, same as the backend's business-days.ts.
+ * (3-6 business days metro). Weekends and NSW public holidays don't count.
  */
 export const TRANSIT_BUSINESS_DAYS = { low: 3, high: 6 }
+
+// Weekdays only, from nsw.gov.au/about-nsw/public-holidays (banks-only day left out).
+// shortcut: typed in per year; add 2028 before December 2027.
+const NSW_HOLIDAYS = new Set([
+  "2026-01-01", "2026-01-26", "2026-04-03", "2026-04-06", "2026-04-27", "2026-06-08", "2026-10-05", "2026-12-25", "2026-12-28",
+  "2027-01-01", "2027-01-26", "2027-03-26", "2027-03-29", "2027-04-26", "2027-06-14", "2027-10-04", "2027-12-27", "2027-12-28",
+])
 
 export function addBusinessDays(from: Date, n: number): Date {
   const d = new Date(from)
   let added = 0
   while (added < n) {
     d.setDate(d.getDate() + 1)
-    if (d.getDay() !== 0 && d.getDay() !== 6) added += 1
+    // en-CA prints the local date as YYYY-MM-DD.
+    if (d.getDay() !== 0 && d.getDay() !== 6 && !NSW_HOLIDAYS.has(d.toLocaleDateString("en-CA"))) added += 1
   }
   return d
 }

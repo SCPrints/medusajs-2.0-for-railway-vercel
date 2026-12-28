@@ -98,7 +98,7 @@ describe("rules", () => {
     expect(submitLabels(pos, none).label).toBe("Add to sale")
     expect(submitLabels(shop, { editingCartLine: true, needsQuote: true }).label).toBe("Update cart")
     expect(submitLabels(shop, { ...none, needsQuote: true }).label).toBe("Request a quote")
-    expect(submitLabels(shop, none)).toEqual({})
+    expect(submitLabels(shop, none)).toEqual({ label: "Add to cart", busy: "Adding..." })
   })
 })
 

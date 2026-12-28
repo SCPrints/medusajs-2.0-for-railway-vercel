@@ -16,6 +16,9 @@
  *   block  — block-severity findings return 409 from cart-complete with a
  *            customer-safe message. Flip only after a clean shadow run.
  *
+ * The payment step (paymentSessionPriceGuard) refuses under-charges in both
+ * alert and block mode, because no money has moved yet; "off" disables it too.
+ *
  * Fail-open by design: an exception inside the invariant must never stop a
  * customer from checking out — the middleware catches, logs, and proceeds.
  *
@@ -67,7 +70,7 @@ export type InvariantLine = {
 
 export type InvariantFinding = {
   line_id: string
-  kind: "price_mismatch" | "free_decoration" | "requires_quote" | "below_cost" | "unparseable_price" | "below_minimum"
+  kind: "price_mismatch" | "free_decoration" | "unpriced_decoration" | "requires_quote" | "below_cost" | "unparseable_price" | "below_minimum"
   severity: "alert" | "block"
   /** Per-unit figures. */
   expected?: number
@@ -112,6 +115,13 @@ export function classifyPriceMismatch(
     line_delta: lineDelta,
   }
 }
+
+/**
+ * Whether a finding stops the payment step: the block findings that would take
+ * too little. An over-charge (a sample line, a stale price) is only reported.
+ */
+export const refusesPayment = (f: InvariantFinding): boolean =>
+  f.severity === "block" && !(f.kind === "price_mismatch" && (f.delta ?? 0) > 0)
 
 export type InvariantMode = "off" | "alert" | "block"
 
@@ -199,6 +209,16 @@ export function evaluateCartPricing(
 
     // 2. Structural checks on customizer lines.
     const server = serverBlockOf(line)
+    // A design with no server price block was added by the plain cart route,
+    // which charges the blank garment: the print would be free.
+    if (!server && (line.metadata?.customizerDesign || line.metadata?.printPlacement)) {
+      findings.push({
+        line_id: line.id,
+        kind: "unpriced_decoration",
+        severity: "block",
+        detail: "design on a line that was never priced for printing",
+      })
+    }
     if (server) {
       const printSizeRaw = server.print_size_id
       const printSizeId: ScpPrintSizeId = isScpPrintSizeId(printSizeRaw)

@@ -1,6 +1,8 @@
 import { MedusaRequest } from "@medusajs/framework/http"
 import { Modules } from "@medusajs/framework/utils"
 
+import { storedMimeType } from "./stored-mime"
+
 const MAX_BYTES = 8 * 1024 * 1024 // 8 MB ceiling for thumbnail + print file
 
 const fileService = (req: MedusaRequest) =>
@@ -25,7 +27,7 @@ export async function uploadOrgDesignFile(
   if (buffer.byteLength > MAX_BYTES) throw new Error("File exceeds 8 MB limit")
   const safeName = `${pathPrefix}/${Date.now()}-${upload.filename.replace(/[^a-zA-Z0-9._-]/g, "_")}`
   const uploaded = await fileService(req).createFiles([
-    { filename: safeName, mimeType: upload.mime_type, content: base64 },
+    { filename: safeName, mimeType: storedMimeType(upload.filename, base64), content: base64 },
   ])
   const url = uploaded?.[0]?.url
   if (!url) throw new Error("Upload returned no URL")

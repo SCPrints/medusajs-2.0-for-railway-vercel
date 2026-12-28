@@ -8,7 +8,7 @@ Subscriber-driven and cron-driven nudges to keep customers engaged. **Every send
 
 ### Abandoned cart reminders
 
-**Status (5 Dec 2026): OFF and not working.** The storefront call that records abandoned carts (`fetch("/api/abandoned-cart")` in `cart-engagement`) was removed on 21 Apr 2026 (e62aab9b), so nothing fills `abandoned_cart_followups`; the table does not exist in the production database and no reminder has ever been sent from it. The flag was ON until 5 Dec, logging an error every morning; it is now `ABANDONED_CART_REMINDERS_ENABLED=false` (Fly v559). To bring the feature back, record carts again first (or build candidates from open carts, `findOpenCarts`), then turn the flag on.
+**Status (5 Dec 2026): OFF and not working.** The storefront call that records abandoned carts (`fetch("/api/abandoned-cart")` in `cart-engagement`) was removed on 21 Apr 2026 (e62aab9b), so nothing fills `abandoned_cart_followups`; the table does not exist in the production database and no reminder has ever been sent from it. The flag was ON until 5 Dec, logging an error every morning; it is now `ABANDONED_CART_REMINDERS_ENABLED=false` (Fly v559). To bring the feature back, record carts again first (or build candidates from open carts, `findOpenCarts`), then turn the flag on. The unused public `/abandoned-cart` address (and the storefront relay to it) was removed 28 Dec 2026: it stored whatever anyone sent it.
 Daily cron at `15 23 * * *` UTC scans carts in the 6-72h window and sends a single reminder if consent allows. Marks converted on order placement.
 
 | Component | Path |
@@ -16,7 +16,6 @@ Daily cron at `15 23 * * *` UTC scans carts in the 6-72h window and sends a sing
 | Daily job (`15 23 * * *`) | [backend/src/jobs/send-abandoned-cart-reminders.ts](../../backend/src/jobs/send-abandoned-cart-reminders.ts) |
 | Send + idempotency | [backend/src/services/abandoned-cart-reminders/](../../backend/src/services/abandoned-cart-reminders/) |
 | Mark-converted subscriber | [backend/src/subscribers/abandoned-cart-mark-converted.ts](../../backend/src/subscribers/abandoned-cart-mark-converted.ts) |
-| Backend ingest route | [backend/src/api/abandoned-cart/route.ts](../../backend/src/api/abandoned-cart/route.ts) |
 | Email template | [backend/src/modules/email-notifications/templates/cart-reminder.tsx](../../backend/src/modules/email-notifications/templates/cart-reminder.tsx) |
 
 **Env**: `ABANDONED_CART_REMINDERS_ENABLED=true` required. **Tuning**: `ABANDONED_CART_AGE_MIN_HOURS` (default 6), `ABANDONED_CART_AGE_MAX_HOURS` (default 72), `ABANDONED_CART_MAX_SENDS_PER_RUN` (default 50). **Storage**: `abandoned_cart_followups` table; stamped with `reminder_sent_at` and `converted_at`. **Consent**: skips customers with `marketing_consent_email = false`; guests still messaged.

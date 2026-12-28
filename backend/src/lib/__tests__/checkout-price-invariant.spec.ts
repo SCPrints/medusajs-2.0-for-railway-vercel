@@ -1,4 +1,4 @@
-import { evaluateCartPricing } from "../checkout-price-invariant"
+import { evaluateCartPricing, refusesPayment } from "../checkout-price-invariant"
 
 // Repaired-DNC-style ladder: 1-9 $30.80 … 100+ $23.10 (cost $14 ex-GST).
 const VARIANT_META = {
@@ -154,5 +154,31 @@ describe("evaluateCartPricing", () => {
     }
     expect(evaluateCartPricing([plain]).verdict).toBe("ok")
     expect(evaluateCartPricing([{ ...plain, unit_price: 17.5 }]).verdict).toBe("block")
+  })
+})
+
+describe("refusesPayment (the payment step)", () => {
+  const refused = (line: any) => evaluateCartPricing([line]).findings.some(refusesPayment)
+
+  it("refuses a price lower than the line is worth", () => {
+    expect(refused(embroideredLine(CORRECT_EMB_UNIT - 20))).toBe(true)
+  })
+
+  it("lets an over-charge and a correct price through", () => {
+    expect(refused(embroideredLine(CORRECT_EMB_UNIT + 20))).toBe(false)
+    expect(refused(embroideredLine(CORRECT_EMB_UNIT))).toBe(false)
+  })
+
+  it("refuses a design that was never priced for printing", () => {
+    const line = { ...embroideredLine(30.8), metadata: { printPlacement: { side: "front" } } }
+    expect(evaluateCartPricing([line]).findings.map((f) => f.kind)).toContain("unpriced_decoration")
+    expect(refused(line)).toBe(true)
+    expect(refused({ ...line, metadata: { customizerDesign: { sideLayouts: {} } } })).toBe(true)
+  })
+
+  it("leaves server-locked and plain lines alone", () => {
+    const line = embroideredLine(30.8)
+    expect(refused({ ...line, metadata: { customizerDesign: {}, team_store_locked_price: true } })).toBe(false)
+    expect(refused({ ...line, metadata: { screen_setup_for_order: true } })).toBe(false)
   })
 })

@@ -3,6 +3,7 @@ import { MedusaError, Modules } from "@medusajs/framework/utils"
 import { z } from "zod"
 
 import { getPostHog } from "../../../../lib/posthog"
+import { storedMimeType } from "../../../../lib/stored-mime"
 
 /**
  * POST /store/contact/attachments
@@ -89,7 +90,7 @@ export async function POST(req: MedusaRequest, res: MedusaResponse) {
   }
 
   const safeName = sanitizeFileName(parsed.data.fileName)
-  const mimeType = parsed.data.mimeType?.trim() || "application/octet-stream"
+  const mimeType = storedMimeType(safeName, parsed.data.dataBase64)
 
   let url: string | undefined
   try {

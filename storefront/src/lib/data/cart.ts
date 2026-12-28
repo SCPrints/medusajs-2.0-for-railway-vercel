@@ -2,6 +2,7 @@
 
 import { MEDUSA_BACKEND_URL, sdk } from "@lib/config"
 import medusaError from "@lib/util/medusa-error"
+import { savedLinePrintSize } from "@modules/cart/lib/saved-cart"
 import { leadRelayHeaders } from "@lib/util/lead-relay"
 import {
   SCP_PRINT_PRICING_VERSION,
@@ -1162,7 +1163,11 @@ export async function initiatePaymentSession(
       updateTag("cart")
       return resp
     })
-    .catch(actionError)
+    .catch((error) => {
+      // A refused price is repriced by the backend: show the new total.
+      updateTag("cart")
+      return actionError(error)
+    })
 }
 
 /** null, or { error } with the reason: a thrown message is hidden in production. */
@@ -1332,6 +1337,16 @@ export async function replaceCartWithSavedItems({
   }
 
   for (const item of sanitizedItems) {
+    const printSizeId = savedLinePrintSize(item.metadata)
+    if (printSizeId) {
+      await postJsonMedusa(`/store/carts/${cartId}/scp-line-items`, {
+        variant_id: item.variant_id,
+        quantity: item.quantity,
+        metadata: item.metadata,
+        scp_print: { version: SCP_PRINT_PRICING_VERSION, print_size_id: printSizeId },
+      })
+      continue
+    }
     await sdk.store.cart
       .createLineItem(
         cartId,

@@ -272,6 +272,8 @@ Computes a customer-facing lead-time range (e.g. "4-7 business days") from curre
 
 **Config**: all hard-coded in `compute-eta.ts` (baseline days per stage, daily throughput, congestion multiplier `1.4`, min range `2` days, min ETA `4` days). No env overrides yet — promote to env before multi-shop deployments.
 
+The cart's **Estimated delivery** dates ([delivery-window.ts](../../storefront/src/modules/cart/lib/delivery-window.ts)) skip weekends and NSW public holidays. The holiday list is typed in per year and ends at 2027: add 2028 before December 2027.
+
 ### Best Sellers (live top-N)
 Live top-selling products query for nav + home rails. Computed on each request from non-cancelled order lines in a rolling window (default 30 days).
 

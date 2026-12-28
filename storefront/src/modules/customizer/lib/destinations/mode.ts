@@ -111,15 +111,15 @@ export function overStitchCapAction(
   return state.editingCart ? "cannot_edit" : "request_quote"
 }
 
-/** Main button label and its busy label; undefined = the pricing panel's default ("Add to cart"). */
+/** Main button label and its busy label. Always both: some buttons print them as they are. */
 export function submitLabels(
   d: StudioDestination,
   state: { editingCartLine: boolean; needsQuote: boolean }
-): { label?: string; busy?: string } {
+): { label: string; busy: string } {
   if (attachesToQuoteGroup(d)) return { label: "Save mockup to job", busy: "Saving mockup…" }
   if (d.kind === "quote") return { label: "Add design to job", busy: "Saving to job…" }
   if (d.kind === "pos") return { label: "Add to sale", busy: "Adding…" }
   if (state.editingCartLine) return { label: "Update cart", busy: "Updating..." }
   if (state.needsQuote) return { label: "Request a quote", busy: "Sending…" }
-  return {}
+  return { label: "Add to cart", busy: "Adding..." }
 }
