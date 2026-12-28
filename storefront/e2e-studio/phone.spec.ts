@@ -42,7 +42,8 @@ test("phone: upload, drag and add to cart", async ({ page, context }) => {
   expect(Math.abs(moved.scene.width - placed.scene.width)).toBeLessThan(0.5)
   expect(moved.scene.top).toBeGreaterThan(placed.scene.top + visible.height * 0.2)
 
-  await submitDesign(page)
+  // The bottom bar is what a phone shopper taps (it was blank until 28 Dec 2026).
+  await submitDesign(page, { within: page.getByTestId("studio-phone-bar") })
   const line = await waitForDesignLine(context, ["front"])
   const mockup = await measureArtwork(page, artifactFor(line, "front").mockupUrl)
   expect(mockup.ok && mockup.hits).toBeGreaterThan(0)

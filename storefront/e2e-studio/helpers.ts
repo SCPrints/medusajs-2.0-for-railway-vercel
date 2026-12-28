@@ -1,4 +1,4 @@
-import { expect, type BrowserContext, type Page } from "@playwright/test"
+import { expect, type BrowserContext, type Locator, type Page } from "@playwright/test"
 
 /** Garment every journey uses: in stock, has the size-M mockup scale (the tricky case). */
 export const TEST_HANDLE = process.env.STUDIO_TEST_HANDLE ?? "as-colour-classic-tee-5026"
@@ -236,13 +236,13 @@ export async function fetchCart(id: string): Promise<any> {
 }
 
 /** Open "Quantity & checkout", set one size and press the main button (Add to cart / Update cart). */
-export async function submitDesign(page: Page, opts: { size?: string; qty?: number; button?: RegExp } = {}) {
+export async function submitDesign(page: Page, opts: { size?: string; qty?: number; button?: RegExp; within?: Locator } = {}) {
   const qty = page.getByLabel(`Quantity ${opts.size ?? "L"}`)
   if (!(await qty.isVisible().catch(() => false))) {
     await page.getByRole("button", { name: /Quantity & checkout/ }).click()
   }
   await qty.fill(String(opts.qty ?? 1))
-  await page.getByRole("button", { name: opts.button ?? /^Add to cart$/ }).click()
+  await (opts.within ?? page).getByRole("button", { name: opts.button ?? /^Add to cart$/ }).click()
 }
 
 /**
