@@ -3,11 +3,14 @@
 import type { SVGProps } from "react"
 
 import { iconBase } from "@modules/common/icons/icon-base"
+import LocalizedClientLink from "@modules/common/components/localized-client-link"
 
 type Service = {
   id: string
   title: string
   description: string
+  /** Its page; services without one go to the contact page. */
+  page?: string
   Icon: (props: SVGProps<SVGSVGElement>) => JSX.Element
 }
 
@@ -64,24 +67,28 @@ const SERVICES: Service[] = [
     id: "screen_print",
     title: "Screen Print",
     description: "High-volume, vibrant, durable",
+    page: "/services/screen-printing",
     Icon: ScreenPrintIcon,
   },
   {
     id: "digital_transfer",
     title: "Digital Transfer",
     description: "Photo-quality, low minimums",
+    page: "/services/digital-transfers",
     Icon: DigitalTransferIcon,
   },
   {
     id: "embroidery",
     title: "Embroidery",
     description: "Premium, textured finish",
+    page: "/services/embroidery",
     Icon: EmbroideryIcon,
   },
   {
     id: "uv_printing",
     title: "UV Printing",
     description: "Hard goods & promo items",
+    page: "/services/uv-printing",
     Icon: UvPrintingIcon,
   },
   {
@@ -98,52 +105,29 @@ const SERVICES: Service[] = [
   },
 ]
 
-const COLS_LARGE = 3
-const COLS_TABLET = 3
-const COLS_PHONE = 2
-
 export default function HomeCoreServicesLordicons() {
   return (
-    <div className="mt-8 grid grid-cols-1 phone:grid-cols-2 tablet:grid-cols-3 large:grid-cols-3 border border-ui-border-base rounded-lg overflow-hidden bg-white">
-      {SERVICES.map((service, index) => {
-        const { Icon } = service
-        const isLastRowLarge =
-          index >= SERVICES.length - (SERVICES.length % COLS_LARGE || COLS_LARGE)
-        const isLastColLarge = (index + 1) % COLS_LARGE === 0
-        const isLastRowTablet =
-          index >= SERVICES.length - (SERVICES.length % COLS_TABLET || COLS_TABLET)
-        const isLastColTablet = (index + 1) % COLS_TABLET === 0
-        const isLastRowPhone =
-          index >= SERVICES.length - (SERVICES.length % COLS_PHONE || COLS_PHONE)
-        const isLastColPhone = (index + 1) % COLS_PHONE === 0
-
-        return (
-          <article
-            key={service.id}
-            className={[
-              "group relative p-5 phone:p-6 transition-colors hover:bg-ui-bg-subtle",
-              "border-ui-border-base",
-              index < SERVICES.length - 1 ? "border-b phone:border-b-0" : "",
-              !isLastColPhone ? "phone:border-r tablet:border-r-0" : "",
-              !isLastRowPhone ? "phone:border-b tablet:border-b-0" : "",
-              !isLastColTablet ? "tablet:border-r large:border-r-0" : "",
-              !isLastRowTablet ? "tablet:border-b large:border-b-0" : "",
-              !isLastColLarge ? "large:border-r" : "",
-              !isLastRowLarge ? "large:border-b" : "",
-            ]
-              .filter(Boolean)
-              .join(" ")}
+    // gap-px over the border colour draws the lines between tiles.
+    <ul className="mt-8 grid list-none grid-cols-2 gap-px overflow-hidden rounded-lg border border-ui-border-base bg-ui-border-base p-0 tablet:grid-cols-3">
+      {SERVICES.map(({ id, title, description, page, Icon }) => (
+        <li key={id} className="bg-white">
+          <LocalizedClientLink
+            href={page ?? "/contact"}
+            className="group flex h-full flex-col p-4 transition-colors hover:bg-ui-bg-subtle tablet:p-6"
           >
             <Icon className="text-ui-fg-base transition-colors group-hover:text-brand" />
-            <p className="mt-4 text-sm font-semibold uppercase tracking-wide text-ui-fg-base">
-              {service.title}
-            </p>
-            <p className="mt-1 text-xs text-ui-fg-subtle">
-              {service.description}
-            </p>
-          </article>
-        )
-      })}
-    </div>
+            <span className="mt-4 text-sm font-semibold uppercase tracking-wide text-ui-fg-base">
+              {title}
+            </span>
+            <span className="mt-1 text-xs text-ui-fg-subtle">
+              {description}
+            </span>
+            <span className="mt-auto pt-3 text-xs font-semibold">
+              {page ? "Learn more →" : "Ask us →"}
+            </span>
+          </LocalizedClientLink>
+        </li>
+      ))}
+    </ul>
   )
 }

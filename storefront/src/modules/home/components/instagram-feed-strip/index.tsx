@@ -13,6 +13,9 @@ export default function InstagramFeedStrip({
   profileUrl,
   handleDisplay,
 }: Props) {
+  // No photos (feed off or down): show nothing rather than an empty band.
+  if (items.length === 0) return null
+
   const label = handleDisplay ? `@${handleDisplay}` : "Instagram"
 
   const track = [...items, ...items]
@@ -42,41 +45,27 @@ export default function InstagramFeedStrip({
             "linear-gradient(to right, transparent 0%, black 6%, black 94%, transparent 100%)",
         }}
       >
-        {items.length === 0 ? (
-          <div className="content-container flex justify-center py-10">
+        <div className="instagram-feed-track flex w-max gap-3 py-2 motion-reduce:animate-none!">
+          {track.map((item, index) => (
             <a
-              href={profileUrl}
+              key={`${item.id}-${index}`}
+              href={item.permalink}
               target="_blank"
               rel="noopener noreferrer"
-              className="inline-flex items-center gap-2 rounded-full border border-ui-border-base bg-white px-5 py-2.5 text-sm font-semibold text-ui-fg-base shadow-xs transition"
+              className="group relative h-36 w-36 shrink-0 overflow-hidden rounded-xl border border-ui-border-base bg-ui-bg-base shadow-xs small:h-44 small:w-44"
             >
-              <span className="inline-block h-6 w-6 rounded-sm bg-linear-to-br from-[#f58529] via-[#dd2a7b] to-[#8134af]" aria-hidden />
-              Follow {label} for photos &amp; updates
+              {/* eslint-disable-next-line @next/next/no-img-element -- Instagram CDN hostnames vary */}
+              <img
+                src={item.imageUrl}
+                alt={item.alt}
+                className="h-full w-full object-cover transition duration-300 group-hover:scale-105"
+                loading="lazy"
+                sizes="176px"
+              />
+              <span className="sr-only">Open on Instagram</span>
             </a>
-          </div>
-        ) : (
-          <div className="instagram-feed-track flex w-max gap-3 py-2 motion-reduce:animate-none!">
-            {track.map((item, index) => (
-              <a
-                key={`${item.id}-${index}`}
-                href={item.permalink}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="group relative h-36 w-36 shrink-0 overflow-hidden rounded-xl border border-ui-border-base bg-ui-bg-base shadow-xs small:h-44 small:w-44"
-              >
-                {/* eslint-disable-next-line @next/next/no-img-element -- Instagram CDN hostnames vary */}
-                <img
-                  src={item.imageUrl}
-                  alt={item.alt}
-                  className="h-full w-full object-cover transition duration-300 group-hover:scale-105"
-                  loading="lazy"
-                  sizes="176px"
-                />
-                <span className="sr-only">Open on Instagram</span>
-              </a>
-            ))}
-          </div>
-        )}
+          ))}
+        </div>
       </div>
     </section>
   )

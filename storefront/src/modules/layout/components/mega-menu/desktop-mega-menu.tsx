@@ -128,7 +128,7 @@ const DesktopMegaMenu = ({ audiences }: Props) => {
                   aria-haspopup="true"
                   aria-expanded={isOpen}
                   className={[
-                    "inline-flex items-center px-3 py-3 text-sm font-medium tracking-wide whitespace-nowrap",
+                    "inline-flex items-center px-2 py-3 text-sm font-medium tracking-wide whitespace-nowrap medium:px-3",
                     "transition-colors duration-150",
                     "focus:outline-hidden focus-visible:ring-2 focus-visible:rounded-sm",
                     isOpen

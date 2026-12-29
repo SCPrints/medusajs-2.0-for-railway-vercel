@@ -4,7 +4,7 @@ import { InkDefs, Pumpkin } from "./art"
 import s from "./halloween.module.css"
 import { usePageHidden } from "./use-page-hidden"
 
-/** Pumpkin leaning against the hero's "Shop the range" button. */
+/** Pumpkin leaning against the hero's buttons. */
 export default function HalloweenCtaMascot() {
   const hidden = usePageHidden()
   return (

@@ -32,6 +32,9 @@ const initPostHog = async () => {
   posthog.init(apiKey, {
     api_host: apiHost,
     capture_pageview: false,
+    // Off by default when pageviews are manual; it carries how far down the
+    // page each visitor scrolled.
+    capture_pageleave: true,
     person_profiles: "identified_only",
     autocapture: true,
     capture_exceptions: true,

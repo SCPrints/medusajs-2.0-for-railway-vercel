@@ -28,7 +28,7 @@ const MAX_SWATCHES_DISPLAY = 6
 export type ProductListingCardData = {
   href: string
   title: string
-  /** e.g. `From A$12.00 * inc GST` */
+  /** e.g. `From A$12.00 inc GST` */
   priceFromLine: string
   /** e.g. `100+ A$8.00 inc GST` when bulk_pricing has a tier covering qty 100 */
   priceHundredPlusLine: string | null
@@ -215,7 +215,7 @@ function buildFromListingSummary(
   const priceFromLine = `From ${convertToLocale({
     amount: summary.cheapest_amount,
     currency_code: summary.currency_code,
-  })} * inc GST`
+  })} inc GST`
 
   const priceHundredPlusLine =
     summary.hundred_plus_amount !== null

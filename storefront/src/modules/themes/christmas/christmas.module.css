@@ -52,7 +52,7 @@
   width: 150px;
 }
 
-/* Hangs beside the "Shop the range" button (anchored to its wrapper). */
+/* Hangs beside the hero's last button (anchored to its wrapper). */
 .cta {
   position: absolute;
   right: -82px;
@@ -96,9 +96,12 @@
   .snow {
     display: none;
   }
+  /* The buttons reach the screen edge: perch on the last one's corner. */
   .cta {
-    width: 64px;
-    right: -60px;
+    width: 56px;
+    right: -12px;
+    top: -46px;
+    bottom: auto;
   }
   .night {
     opacity: 0.6;

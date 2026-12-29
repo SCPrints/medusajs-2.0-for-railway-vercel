@@ -17,14 +17,14 @@ import {
 } from "@lib/data/home-sections"
 import { getRegion } from "@lib/data/regions"
 import { getLookbookHomeRail } from "@lib/data/lookbook"
+import { listStoreProductTypes } from "@lib/data/catalog-facets"
 import { getProductPrice } from "@lib/util/get-product-price"
 import { buildAbsoluteUrl, SEO } from "@lib/util/seo"
 import LocalizedClientLink from "@modules/common/components/localized-client-link"
 import HomeHero from "@modules/home/components/home-hero"
-import HomeTurnaroundBanner from "@modules/home/components/home-turnaround-banner"
+import HomeCategoryTiles from "@modules/home/components/home-category-tiles"
 import HomeMovingBanner from "@modules/home/components/home-moving-banner"
 import HomeCoreServicesLordicons from "@modules/home/components/home-core-services-lordicons"
-import HomeTrustStrip from "@modules/home/components/home-trust-strip"
 import HomeToolsRail from "@modules/home/components/home-tools-rail"
 import HomeGuidesRail from "@modules/home/components/home-guides-rail"
 import HomeLookbookRail from "@modules/home/components/home-lookbook-rail"
@@ -38,7 +38,6 @@ import SectionHeader from "@modules/common/components/section-header"
 import ProductListingCard from "@modules/products/components/product-listing-card"
 import { buildProductListingCardData } from "@modules/products/lib/product-listing-card-data"
 import BundleCard from "@modules/bundles/components/bundle-card"
-
 
 export async function generateStaticParams() {
   return [{ countryCode: "au" }]
@@ -84,90 +83,6 @@ export async function generateMetadata({
     },
   }
 }
-
-type StatIconProps = { className?: string }
-
-const ExperienceIcon = ({ className }: StatIconProps) => (
-  <svg
-    width="24"
-    height="24"
-    viewBox="0 0 24 24"
-    fill="none"
-    stroke="currentColor"
-    strokeWidth="1.75"
-    strokeLinecap="round"
-    strokeLinejoin="round"
-    className={className}
-    aria-hidden
-  >
-    <circle cx="12" cy="8" r="6" />
-    <path d="M8.5 13L7 22l5-3 5 3-1.5-9" />
-  </svg>
-)
-
-const LocationIcon = ({ className }: StatIconProps) => (
-  <svg
-    width="24"
-    height="24"
-    viewBox="0 0 24 24"
-    fill="none"
-    stroke="currentColor"
-    strokeWidth="1.75"
-    strokeLinecap="round"
-    strokeLinejoin="round"
-    className={className}
-    aria-hidden
-  >
-    <path d="M12 22s-7-6.5-7-12a7 7 0 1114 0c0 5.5-7 12-7 12z" />
-    <circle cx="12" cy="10" r="2.5" />
-  </svg>
-)
-
-const StackIcon = ({ className }: StatIconProps) => (
-  <svg
-    width="24"
-    height="24"
-    viewBox="0 0 24 24"
-    fill="none"
-    stroke="currentColor"
-    strokeWidth="1.75"
-    strokeLinecap="round"
-    strokeLinejoin="round"
-    className={className}
-    aria-hidden
-  >
-    <path d="M3 7l9-4 9 4-9 4-9-4z" />
-    <path d="M3 12l9 4 9-4" />
-    <path d="M3 17l9 4 9-4" />
-  </svg>
-)
-
-const TruckIcon = ({ className }: StatIconProps) => (
-  <svg
-    width="24"
-    height="24"
-    viewBox="0 0 24 24"
-    fill="none"
-    stroke="currentColor"
-    strokeWidth="1.75"
-    strokeLinecap="round"
-    strokeLinejoin="round"
-    className={className}
-    aria-hidden
-  >
-    <rect x="2" y="7" width="11" height="10" rx="1" />
-    <path d="M13 10h4l4 4v3h-8" />
-    <circle cx="7" cy="18" r="1.6" />
-    <circle cx="17" cy="18" r="1.6" />
-  </svg>
-)
-
-const WHY_STATS = [
-  { value: "10+ yrs", label: "Printing experience", Icon: ExperienceIcon },
-  { value: "NSW, AU", label: "Local studio", Icon: LocationIcon },
-  { value: "Aus-wide", label: "Shipping", Icon: TruckIcon },
-  { value: "From 1", label: "Garment minimum", Icon: StackIcon },
-]
 
 // ————————————————————————————————————————————————————————————————————————
 // Streaming architecture: the page component itself awaits NOTHING but the
@@ -233,8 +148,8 @@ async function HomeFeaturedSections({ countryCode }: { countryCode: string }) {
 
   return (
     <>
-      {featuredSections.map((section, sectionIndex) => (
-        <section key={section.id} className="content-container py-12">
+      {featuredSections.map((section) => (
+        <section key={section.id} className="content-container py-7 tablet:py-12">
           <FeaturedProductsCarousel
             title={section.title}
             subtitle={section.subtitle}
@@ -244,7 +159,7 @@ async function HomeFeaturedSections({ countryCode }: { countryCode: string }) {
               section.handle ? `/collections/${section.handle}` : "/store"
             }
           >
-            {section.items.map((item, itemIndex) => {
+            {section.items.map((item) => {
               if (item.kind === "bundle") {
                 return (
                   <li
@@ -263,13 +178,7 @@ async function HomeFeaturedSections({ countryCode }: { countryCode: string }) {
                   key={product.id}
                   className="w-[280px] shrink-0 snap-start"
                 >
-                  <ProductListingCard
-                    {...data}
-                    // First visible cards of the FIRST rail can be the LCP
-                    // element on viewports where the hero is short — fetch
-                    // them eagerly; everything else stays lazy.
-                    imagePriority={sectionIndex === 0 && itemIndex < 3}
-                  />
+                  <ProductListingCard {...data} />
                 </li>
               )
             })}
@@ -283,7 +192,7 @@ async function HomeFeaturedSections({ countryCode }: { countryCode: string }) {
 /** Height-true fallback for one featured rail (header row + 280px cards). */
 function FeaturedRailFallback() {
   return (
-    <section className="content-container py-12" aria-hidden>
+    <section className="content-container py-7 tablet:py-12" aria-hidden>
       <div className="animate-pulse">
         <div className="h-3 w-32 rounded-sm bg-ui-bg-subtle" />
         <div className="mt-3 h-7 w-72 rounded-sm bg-ui-bg-subtle" />
@@ -312,6 +221,11 @@ function FeaturedRailFallback() {
   )
 }
 
+/** Picture tiles. The fallback is the same tiles, all opening the full shop. */
+async function HomeTilesSection() {
+  return <HomeCategoryTiles types={await listStoreProductTypes()} />
+}
+
 /** "Our recent work" — streams independently; rotates over the cached pool. */
 async function HomeLookbookSection() {
   const lookbookItems = await getLookbookHomeRail(8)
@@ -322,7 +236,7 @@ async function HomeLookbookSection() {
 function LookbookRailFallback() {
   return (
     <section
-      className="border-t border-ui-border-base bg-ui-bg-subtle py-12 small:py-16"
+      className="border-t border-ui-border-base bg-ui-bg-subtle py-7 tablet:py-12 small:py-16"
       aria-hidden
     >
       <div className="content-container animate-pulse">
@@ -330,7 +244,7 @@ function LookbookRailFallback() {
         <div className="mt-3 h-7 w-64 rounded-sm bg-ui-bg-base" />
         <ul className="mt-2 grid list-none grid-cols-2 gap-3 p-0 phone:gap-4 tablet:grid-cols-3 small:grid-cols-4">
           {Array.from({ length: 8 }).map((_, i) => (
-            <li key={i}>
+            <li key={i} className={i < 6 ? "" : "hidden tablet:block"}>
               <div className="overflow-hidden rounded-lg border border-ui-border-base bg-white">
                 <div className="aspect-4/5 bg-ui-bg-base" />
                 <div className="p-3">
@@ -388,25 +302,23 @@ export default async function Home({
           }}
         />
 
-        {/* 1. Hero — benefit headline + single CTA (Shop the range → /store) +
-            value-prop badges. The first real H1 in the home body. Image-free
-            shell for now; a background image/canvas can be dropped in behind the
-            content later (see home-hero.tsx). */}
+        {/* The hero and the picture tiles: what we print, our work, and the two
+            ways in (Shop the range / Get a quote). */}
         <HomeHero />
 
-        {/* 2. Turnaround line — static promise copy (the eta prop is unused
-            by the component, so the page no longer fetches the ETA at all). */}
-        <HomeTurnaroundBanner eta={null} />
+        <Suspense fallback={<HomeCategoryTiles types={[]} />}>
+          <HomeTilesSection />
+        </Suspense>
 
         {/* Floating "we're moving" announcement — dismissible, auto-retires
             after the move date (edit the MOVE block in the component). */}
         <HomeMovingBanner />
 
-        {/* 3. Trust strip — now reinforces below the hero rather than leading.
-            Six signals: heritage, shipping, no minimum, live order tracking,
-            free DPI check, in-house proofs. The last three are unique to SC
-            Prints and not visible anywhere else on the site pre-purchase. */}
-        <HomeTrustStrip />
+        {/* Our recent work — Lookbook social proof, high up on purpose.
+            Self-hides when no tiles are published. */}
+        <Suspense fallback={<LookbookRailFallback />}>
+          <HomeLookbookSection />
+        </Suspense>
 
         {/* Featured products — staff-curated sections (see /app/home-sections),
             rendered top-to-bottom in weight order. Falls back to popular hoodies
@@ -416,25 +328,17 @@ export default async function Home({
           <HomeFeaturedSections countryCode={countryCode} />
         </Suspense>
 
-        {/* Tools rail — surfaces the built-but-buried Design Studio, DTF
-            builder, BYO and Bundles, which had no home entry point before. */}
+        {/* Tools rail — Design Studio, DTF builder, BYO and Bundles. */}
         <HomeToolsRail />
-
-        {/* Our recent work — Lookbook social proof. Self-hides when no tiles
-            are published. */}
-        <Suspense fallback={<LookbookRailFallback />}>
-          <HomeLookbookSection />
-        </Suspense>
 
         {/* Shop by industry — routes segmented B2B buyers to the existing
             /industries landing pages. */}
         <HomeIndustryGrid />
 
-        {/* 4. Brand carousel — contextualises the products above */}
+        {/* Brand carousel */}
         <ScrollingPictureBar />
 
-        {/* 5. Services — shown while customer is in discovery mode */}
-        <section className="content-container py-14">
+        <section className="content-container py-7 tablet:py-14">
           <SectionHeader
             eyebrow="Decoration & finishing"
             title="Services we offer on your order"
@@ -446,53 +350,23 @@ export default async function Home({
             services they explain. */}
         <HomeGuidesRail />
 
-        {/* 6. How to order — once the customer has seen what's available */}
         <HowOrderWorksSection />
 
-        {/* Risk-reversal — reframes our real proof/DPI/local/pricing
-            capabilities as promises right before the closing CTA. */}
+        {/* Risk-reversal — our proof/DPI/local/pricing capabilities as
+            promises right before the closing box. */}
         <HomeGuaranteeBlock />
 
-        {/* 7. Why SC Prints + single closing CTA */}
-        <section className="content-container py-16">
-          <SectionHeader
-            eyebrow="Why SC Prints"
-            title="Built for teams that need it right."
-            align="center"
-          />
-
-          <ul className="mt-8 grid list-none grid-cols-2 gap-3 p-0 phone:gap-4 tablet:grid-cols-4 small:grid-cols-4">
-            {WHY_STATS.map((stat) => {
-              const { Icon } = stat
-              return (
-                <li
-                  key={stat.label}
-                  className="group flex flex-col items-center rounded-lg border border-ui-border-base bg-white p-6 text-center transition hover:-translate-y-0.5 hover:shadow-xs"
-                >
-                  <Icon className="transition-colors group-hover:text-brand"/>
-                  <p className="mt-3 text-2xl font-semibold text-ui-fg-base small:text-3xl small:leading-8">
-                    {stat.value}
-                  </p>
-                  <p className="mt-2 text-xs font-semibold uppercase tracking-[0.12em] text-ui-fg-subtle">
-                    {stat.label}
-                  </p>
-                </li>
-              )
-            })}
-          </ul>
-
-          <div className="mt-10 rounded-2xl border border-ui-border-base bg-ui-bg-subtle p-8 text-center small:p-10">
-            <h3 className="text-2xl font-semibold text-ui-fg-base small:text-3xl small:leading-8">
+        {/* Closing box: assisted help for larger team/club/corporate runs. */}
+        <section className="content-container py-7 tablet:py-14">
+          <div className="rounded-2xl border border-ui-border-base bg-ui-bg-subtle p-8 text-center small:p-10">
+            <h2 className="text-2xl font-semibold text-ui-fg-base small:text-3xl small:leading-8">
               Talk to our team about your run.
-            </h3>
+            </h2>
             <p className="mx-auto mt-3 max-w-xl text-ui-fg-subtle">
               Pricing, garment selection, artwork &mdash; we&apos;ll come back
               within one business day.
             </p>
             <div className="mt-7 flex justify-center">
-              {/* Assisted-help path for larger team/club/corporate runs →
-                  /contact. Not a quote flow: SC Prints sells direct off the
-                  catalogue, so this is "talk to us", not "get a quote". */}
               <LocalizedClientLink
                 href="/contact"
                 className="group inline-flex min-h-12 items-center gap-2 rounded-lg bg-brand px-6 py-3 text-sm font-semibold text-white shadow-xs transition hover:brightness-110"
@@ -517,7 +391,7 @@ export default async function Home({
           </div>
         </section>
 
-        {/* 8. Instagram — social proof near the bottom-of-funnel moment.
+        {/* Instagram — social proof near the bottom-of-funnel moment.
             Last section above the footer; null fallback is fine (any shift on
             stream-in only moves the footer, and only on slow connections). */}
         <Suspense fallback={null}>

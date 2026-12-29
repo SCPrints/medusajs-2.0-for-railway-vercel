@@ -49,7 +49,7 @@ export default function HomeLookbookRail({
   }
 
   return (
-    <section className="border-t border-ui-border-base bg-ui-bg-subtle py-12 small:py-16">
+    <section className="border-t border-ui-border-base bg-ui-bg-subtle py-7 tablet:py-12 small:py-16">
       <div className="content-container">
         <SectionHeader
           eyebrow="Real jobs, real teams"
@@ -58,8 +58,9 @@ export default function HomeLookbookRail({
         />
 
         <ul className="mt-2 grid list-none grid-cols-2 gap-3 p-0 phone:gap-4 tablet:grid-cols-3 small:grid-cols-4">
-          {tiles.map((item) => (
-            <li key={item.id}>
+          {tiles.map((item, index) => (
+            // Six on a phone (three rows); all eight from tablet up.
+            <li key={item.id} className={index < 6 ? "" : "hidden tablet:block"}>
               <LocalizedClientLink
                 href="/lookbook-sphere"
                 className="group block overflow-hidden rounded-lg border border-ui-border-base bg-white"
@@ -73,6 +74,7 @@ export default function HomeLookbookRail({
                     src={item.image_url}
                     alt={item.title}
                     fill
+                    quality={50}
                     sizes="(min-width: 1024px) 25vw, (min-width: 768px) 33vw, 50vw"
                     className="object-cover transition-transform duration-300 group-hover:scale-[1.03]"
                   />

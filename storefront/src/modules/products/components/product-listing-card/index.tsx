@@ -210,6 +210,10 @@ function ListingCardContent({
           {priceHundredPlusLine ? (
             <p className="mt-0.5 text-xs text-ui-fg-muted">{priceHundredPlusLine}</p>
           ) : null}
+          {/* Every listed product is a blank: decoration is priced on top. */}
+          {priceFromLine.startsWith("From") ? (
+            <p className="mt-0.5 text-xs font-semibold text-brand">+ printing</p>
+          ) : null}
         </div>
       </LocalizedClientLink>
 

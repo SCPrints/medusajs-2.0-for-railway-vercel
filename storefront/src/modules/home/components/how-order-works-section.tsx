@@ -78,14 +78,10 @@ const STEPS: Step[] = [
   },
 ]
 
-const COLS_LARGE = 4
-const COLS_TABLET = 4
-const COLS_PHONE = 2
-
 export default function HowOrderWorksSection() {
   return (
     <section
-      className="border-t border-ui-border-base bg-ui-bg-subtle py-12 small:py-16"
+      className="border-t border-ui-border-base bg-ui-bg-subtle py-7 tablet:py-12 small:py-16"
       aria-labelledby="how-order-works-heading"
     >
       <div className="content-container">
@@ -95,51 +91,28 @@ export default function HowOrderWorksSection() {
           id="how-order-works-heading"
         />
 
-        <ol className="mt-8 grid list-none grid-cols-1 overflow-hidden rounded-lg border border-ui-border-base bg-white p-0 phone:grid-cols-2 tablet:grid-cols-4 large:grid-cols-4">
-          {STEPS.map((step, index) => {
-            const { Icon } = step
-            const isLastColLarge = (index + 1) % COLS_LARGE === 0
-            const isLastRowLarge =
-              index >= STEPS.length - (STEPS.length % COLS_LARGE || COLS_LARGE)
-            const isLastColTablet = (index + 1) % COLS_TABLET === 0
-            const isLastRowTablet =
-              index >= STEPS.length - (STEPS.length % COLS_TABLET || COLS_TABLET)
-            const isLastColPhone = (index + 1) % COLS_PHONE === 0
-            const isLastRowPhone =
-              index >= STEPS.length - (STEPS.length % COLS_PHONE || COLS_PHONE)
-            return (
-              <li
-                key={step.id}
-                className={[
-                  "group relative overflow-hidden p-5 phone:p-6 transition-colors",
-                  "border-ui-border-base",
-                  index < STEPS.length - 1 ? "border-b phone:border-b-0" : "",
-                  !isLastColPhone ? "phone:border-r tablet:border-r-0" : "",
-                  !isLastRowPhone ? "phone:border-b tablet:border-b-0" : "",
-                  !isLastColTablet ? "tablet:border-r large:border-r-0" : "",
-                  !isLastRowTablet ? "tablet:border-b large:border-b-0" : "",
-                  !isLastColLarge ? "large:border-r" : "",
-                  !isLastRowLarge ? "large:border-b" : "",
-                ]
-                  .filter(Boolean)
-                  .join(" ")}
+        {/* gap-px over the border colour draws the lines between steps. */}
+        <ol className="mt-8 grid list-none grid-cols-2 gap-px overflow-hidden rounded-lg border border-ui-border-base bg-ui-border-base p-0 tablet:grid-cols-4">
+          {STEPS.map(({ id, number, title, description, Icon }) => (
+            <li
+              key={id}
+              className="group relative overflow-hidden bg-white p-4 tablet:p-6"
+            >
+              <span
+                aria-hidden
+                className="pointer-events-none absolute right-3.5 top-2.5 select-none text-5xl font-semibold leading-none tracking-tighter text-(--brand-primary)/10 tablet:text-[5rem]"
               >
-                <span
-                  aria-hidden
-                  className="pointer-events-none absolute -right-1 -top-3 select-none text-[5rem] font-semibold leading-none tracking-tighter transition-colors"
-                >
-                  {step.number}
-                </span>
-                <Icon className="relative text-ui-fg-base transition-colors group-hover:text-brand" />
-                <p className="relative mt-4 text-sm font-semibold uppercase tracking-wide text-ui-fg-base">
-                  {step.title}
-                </p>
-                <p className="relative mt-2 text-xs text-ui-fg-subtle">
-                  {step.description}
-                </p>
-              </li>
-            )
-          })}
+                {number}
+              </span>
+              <Icon className="relative text-ui-fg-base transition-colors group-hover:text-brand" />
+              <p className="relative mt-4 text-sm font-semibold uppercase tracking-wide text-ui-fg-base">
+                {title}
+              </p>
+              <p className="relative mt-2 text-xs text-ui-fg-subtle">
+                {description}
+              </p>
+            </li>
+          ))}
         </ol>
       </div>
     </section>

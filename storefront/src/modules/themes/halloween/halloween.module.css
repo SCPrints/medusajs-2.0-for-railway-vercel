@@ -86,7 +86,7 @@
   width: 62px;
 }
 
-/* Leans against the "Shop the range" button (anchored to its wrapper). */
+/* Leans against the hero's last button (anchored to its wrapper). */
 .cta {
   position: absolute;
   right: -52px;
@@ -173,9 +173,12 @@
   .ground {
     display: none;
   }
+  /* The buttons reach the screen edge: perch on the last one's corner. */
   .cta {
-    width: 52px;
-    right: -40px;
+    width: 46px;
+    right: -10px;
+    top: -34px;
+    bottom: auto;
   }
   .dusk {
     opacity: 0.6;

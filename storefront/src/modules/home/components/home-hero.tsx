@@ -6,20 +6,41 @@ import {
   SeasonalHeroArt,
 } from "@modules/themes/components/seasonal-decorations"
 
-// Home hero (Phase 1). Full-bleed product photo (a rack of blank garments)
-// behind the content, with a left-to-right white scrim so the dark headline +
-// CTA stay readable on the left while the garments show through on the
-// right. The image is the LCP element (priority load).
-// Single CTA: "Shop the range" → /store (browse-and-buy). The old "Start
-// designing" → /customizer CTA was removed — the standalone /customizer is the
-// retired legacy tool; designing now happens on the per-product PDP (Studio).
-// No quote CTA — SC Prints sells direct off the catalogue.
+// Home hero (Dec 2026 redesign): headline, two buttons and ticks beside three
+// real jobs from the studio. On phones and tablets the photos come first.
+// The photos are copies in /public/images/home (not the lookbook, which rotates
+// and can be edited away); swap a file and its caption to change one.
 
-const BADGES = [
-  "No minimums — from 1 garment",
-  "Aussie-made · NSW studio",
-  "Free design proof + DPI check",
-  "10+ years printing",
+const PHOTOS = [
+  {
+    src: "/images/home/work-snip-society.jpg",
+    caption: "Snip Society",
+    alt: "Snip Society crest embroidered on a black jacket",
+    frame: "small:row-span-2",
+    sizes: "(min-width: 1440px) 380px, (min-width: 1024px) 27vw, 50vw",
+  },
+  {
+    src: "/images/home/work-buota-lodge.jpg",
+    caption: "Buota Lodge",
+    alt: "Buota Lodge tees printed in four colours",
+    frame: "order-first col-span-2 small:order-none small:col-span-1",
+    sizes: "(min-width: 1440px) 380px, (min-width: 1024px) 27vw, 100vw",
+  },
+  {
+    src: "/images/home/work-mag-boxing.jpg",
+    caption: "M.A.G Boxing",
+    alt: "M.A.G Boxing tees with a printed flag design",
+    frame: "",
+    sizes: "(min-width: 1440px) 380px, (min-width: 1024px) 27vw, 50vw",
+  },
+]
+
+// Turnarounds match TURNAROUNDS in modules/decoration/lib/rush.
+const TICKS = [
+  "No minimum order",
+  "Free design proof before we print",
+  "DTF ships in 3–5 business days, embroidery and screen in 7–10",
+  "10+ years printing in Sydney",
 ]
 
 const CheckIcon = () => (
@@ -32,7 +53,7 @@ const CheckIcon = () => (
     strokeWidth="2.5"
     strokeLinecap="round"
     strokeLinejoin="round"
-    className="text-brand"
+    className="mt-[3px] shrink-0 text-brand"
     aria-hidden
   >
     <path d="M20 6L9 17l-5-5" />
@@ -48,55 +69,16 @@ const CHRISTMAS_ORDER_BY = getSeasonalTheme("christmas")?.orderBy
 // !important because globals.css colours every rounded-full + text-xs chip
 // with --brand-secondary (red on the dark pill at Christmas).
 const SEASONAL_LINE_CLASS =
-  "theme-seasonal mb-5 w-fit items-center gap-2 rounded-full bg-[rgb(var(--header-bg))] px-3.5 py-1.5 text-xs font-semibold text-[rgb(var(--seasonal-glow))]! phone:text-sm"
+  "theme-seasonal mb-4 w-fit items-center gap-2 rounded-full bg-[rgb(var(--header-bg))] px-3.5 py-1.5 text-xs font-semibold text-[rgb(var(--seasonal-glow))]! phone:text-sm"
 
-const ArrowIcon = ({ className }: { className?: string }) => (
-  <svg
-    width="16"
-    height="16"
-    viewBox="0 0 16 16"
-    fill="none"
-    stroke="currentColor"
-    strokeWidth="2"
-    strokeLinecap="round"
-    strokeLinejoin="round"
-    className={className}
-    aria-hidden
-  >
-    <path d="M3 8h10M9 4l4 4-4 4" />
-  </svg>
-)
+const BUTTON_CLASS =
+  "inline-flex min-h-12 w-full items-center justify-center gap-2 whitespace-nowrap rounded-lg border-2 px-2 text-[15px] font-semibold transition tablet:min-h-[52px] tablet:w-auto tablet:px-7 tablet:text-base"
 
 export default function HomeHero() {
   return (
-    <section className="relative overflow-hidden border-b border-ui-border-base bg-ui-bg-subtle">
-      {/* Full-bleed product photo — the LCP element, sits behind the content. */}
-      <Image
-        src="/images/home/hero-rack.jpg"
-        alt="A rack of blank hoodies and sweatshirts ready for custom printing"
-        fill
-        priority
-        sizes="100vw"
-        className="object-cover object-center"
-      />
-
-      {/* White scrim — strong on the left for text contrast, fading to clear on
-          the right so the garments stay visible. A subtle bottom fade keeps the
-          badges legible on mobile where the rack fills more of the frame. */}
-      <div
-        aria-hidden
-        className="pointer-events-none absolute inset-0 bg-[linear-gradient(to_right,rgb(var(--hero-overlay))_0%,rgb(var(--hero-overlay))_28%,rgb(var(--hero-overlay)/0.55)_45%,transparent_62%)]"
-      />
-      <div
-        aria-hidden
-        className="pointer-events-none absolute inset-0 bg-linear-to-t from-hero-overlay/80 via-hero-overlay/20 to-transparent tablet:hidden"
-      />
-
-      {/* Seasonal decorations (lazy, theme-gated; renders nothing for classic). */}
-      <SeasonalHeroArt />
-
-      <div className="content-container relative py-16 small:py-28">
-        <div className="max-w-3xl">
+    <section className="relative overflow-hidden">
+      <div className="relative mx-auto flex max-w-[1440px] flex-col-reverse gap-4 pb-6 tablet:gap-8 tablet:pb-10 small:grid small:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] small:items-center small:gap-12 small:px-10 small:py-9">
+        <div className="px-[18px] tablet:px-6 small:px-0">
           {HALLOWEEN_ORDER_BY ? (
             <p className={SEASONAL_LINE_CLASS} data-season-show="halloween">
               Halloween merch? Order by {formatMonthDay(HALLOWEEN_ORDER_BY)} for
@@ -116,47 +98,79 @@ export default function HomeHero() {
             Merry Christmas from the SC Prints studio.
           </p>
 
-          <p className="text-xs font-semibold uppercase tracking-[0.16em]">
+          <p className="text-[11px] font-semibold uppercase tracking-[0.1em] tablet:text-xs tablet:tracking-[0.16em]">
             Custom apparel &amp; branded merch · Villawood, Sydney
           </p>
 
-          <h1 className="page-title-marketing mt-4">
+          <h1 className="mt-2 text-[28px] font-bold leading-[1.1] tracking-[-0.02em] text-(--brand-primary) tablet:text-4xl tablet:leading-[1.1] small:mt-3.5 small:text-[44px] small:leading-[1.08]">
             Custom printed gear for Sydney teams, clubs and brands.
           </h1>
 
-          <p className="mt-5 max-w-2xl text-base text-ui-fg-subtle small:text-lg">
-            From one garment to a thousand — design it online, printed in-house
-            at our Sydney studio and shipped Australia-wide. Screen print, DTF
-            transfer, embroidery and UV, all under one roof.
+          <p className="mt-4 hidden max-w-[46ch] text-[17px] leading-[1.55] text-ui-fg-subtle tablet:block">
+            Screen print, DTF, embroidery and UV, done in our Villawood studio
+            and shipped Australia-wide.
           </p>
 
-          <div className="mt-8 flex flex-col gap-3 phone:flex-row phone:flex-wrap">
-            {/* `relative` wrapper anchors the seasonal mascot to the button. */}
-            <span className="relative inline-flex w-fit">
+          <div className="mt-4 grid grid-cols-2 gap-2.5 tablet:mt-6 tablet:flex tablet:gap-3">
+            <LocalizedClientLink
+              href="/store"
+              className={`${BUTTON_CLASS} border-brand bg-brand text-white hover:brightness-110`}
+            >
+              Shop the range
+              <span aria-hidden>→</span>
+            </LocalizedClientLink>
+            {/* `relative` wrapper anchors the seasonal mascot to the last button. */}
+            <span className="relative flex">
               <LocalizedClientLink
-                href="/store"
-                className="group inline-flex min-h-12 items-center justify-center gap-2 rounded-lg bg-brand px-6 py-3 text-sm font-semibold text-white shadow-xs transition hover:brightness-110"
+                href="/contact"
+                className={`${BUTTON_CLASS} border-(--brand-primary) bg-white text-(--brand-primary)! hover:bg-ui-bg-subtle`}
               >
-                Shop the range
-                <ArrowIcon className="transition-transform group-hover:translate-x-0.5" />
+                Get a quote
               </LocalizedClientLink>
               <SeasonalCtaMascot />
             </span>
           </div>
 
-          <ul className="mt-8 flex list-none flex-wrap gap-x-5 gap-y-2 p-0">
-            {BADGES.map((badge) => (
+          <ul className="mt-3.5 flex list-none flex-col gap-1.5 p-0 tablet:mt-6 tablet:gap-2">
+            {TICKS.map((tick) => (
               <li
-                key={badge}
-                className="flex items-center gap-1.5 text-xs font-medium text-ui-fg-subtle phone:text-sm"
+                key={tick}
+                className="flex items-start gap-2 text-[13px] text-ui-fg-base tablet:text-sm"
               >
                 <CheckIcon />
-                {badge}
+                {tick}
               </li>
             ))}
           </ul>
         </div>
+
+        <div className="grid grid-cols-2 grid-rows-[196px_134px] gap-1 tablet:grid-rows-[280px_200px] small:grid-rows-[266px_266px] small:gap-3">
+          {PHOTOS.map((photo) => (
+            <figure
+              key={photo.src}
+              className={`relative overflow-hidden bg-ui-bg-subtle small:rounded-[14px] ${photo.frame}`}
+            >
+              <Image
+                src={photo.src}
+                alt={photo.alt}
+                fill
+                // The photos are the page's largest paint.
+                priority
+                quality={50}
+                sizes={photo.sizes}
+                className="object-cover"
+              />
+              <figcaption className="absolute bottom-1.5 left-1.5 rounded-md bg-white/95 px-2 py-0.5 text-[11px] font-semibold text-(--brand-primary) small:bottom-2.5 small:left-2.5 small:px-2.5 small:py-1 small:text-xs">
+                {photo.caption}
+              </figcaption>
+            </figure>
+          ))}
+        </div>
       </div>
+
+      {/* Seasonal decorations (lazy, theme-gated; renders nothing for classic).
+          After the content so the corner pieces sit over the photos. */}
+      <SeasonalHeroArt />
     </section>
   )
 }

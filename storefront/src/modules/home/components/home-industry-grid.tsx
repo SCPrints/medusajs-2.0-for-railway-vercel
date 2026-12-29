@@ -37,18 +37,18 @@ const ArrowIcon = () => (
 
 export default function HomeIndustryGrid() {
   return (
-    <section className="content-container py-14">
+    <section className="content-container py-7 tablet:py-14">
       <SectionHeader
         eyebrow="Built for your team"
         title="Shop by industry"
       />
 
-      <ul className="mt-8 grid list-none grid-cols-1 gap-3 p-0 phone:grid-cols-2 phone:gap-4 small:grid-cols-3">
+      <ul className="mt-8 grid list-none grid-cols-2 gap-2 p-0 tablet:gap-4 small:grid-cols-3">
         {industries.map((industry) => (
           <li key={industry.slug}>
             <LocalizedClientLink
               href={`/industries/${industry.slug}`}
-              className="group flex h-full min-h-12 items-center justify-between gap-4 rounded-lg border border-ui-border-base bg-white p-6 transition hover:-translate-y-0.5 hover:shadow-xs"
+              className="group flex h-full min-h-12 items-center justify-between gap-4 rounded-lg border border-ui-border-base bg-white p-3.5 transition tablet:p-6 hover:-translate-y-0.5 hover:shadow-xs"
             >
               <div className="min-w-0">
                 <p className="text-sm font-semibold text-ui-fg-base">
@@ -58,7 +58,7 @@ export default function HomeIndustryGrid() {
                   {BLURBS[industry.slug] ?? ""}
                 </p>
               </div>
-              <span className="shrink-0 text-ui-fg-muted transition-colors group-hover:text-brand">
+              <span className="hidden shrink-0 text-ui-fg-muted transition-colors group-hover:text-brand tablet:block">
                 <ArrowIcon />
               </span>
             </LocalizedClientLink>

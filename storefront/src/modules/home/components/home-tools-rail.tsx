@@ -68,20 +68,20 @@ const ArrowIcon = () => (
 
 export default function HomeToolsRail() {
   return (
-    <section className="content-container py-14">
+    <section className="content-container py-7 tablet:py-14">
       <SectionHeader
         eyebrow="Design &amp; order your way"
         title="Tools to get you started"
       />
 
-      <ul className="mt-8 grid list-none grid-cols-1 gap-3 p-0 phone:grid-cols-2 phone:gap-4">
+      <ul className="mt-8 grid list-none grid-cols-2 gap-2 p-0 tablet:gap-4">
         {TOOLS.map((tool) => {
           const { Icon } = tool
           return (
             <li key={tool.id}>
               <LocalizedClientLink
                 href={tool.href}
-                className="group flex h-full min-h-12 flex-col rounded-lg border border-ui-border-base bg-white p-6 transition hover:-translate-y-0.5 hover:shadow-xs"
+                className="group flex h-full min-h-12 flex-col rounded-lg border border-ui-border-base bg-white p-3.5 transition tablet:p-6 hover:-translate-y-0.5 hover:shadow-xs"
               >
                 <Icon className="text-ui-fg-base transition-colors group-hover:text-brand" />
                 <p className="mt-4 flex items-center gap-1.5 text-sm font-semibold uppercase tracking-wide text-ui-fg-base">

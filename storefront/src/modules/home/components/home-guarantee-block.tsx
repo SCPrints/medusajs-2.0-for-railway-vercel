@@ -79,7 +79,7 @@ const PROMISES: Promise[] = [
 
 export default function HomeGuaranteeBlock() {
   return (
-    <section className="border-t border-ui-border-base bg-ui-bg-subtle py-12 small:py-16">
+    <section className="border-t border-ui-border-base bg-ui-bg-subtle py-7 tablet:py-12 small:py-16">
       <div className="content-container">
         <SectionHeader
           eyebrow="Our promise"
@@ -87,13 +87,13 @@ export default function HomeGuaranteeBlock() {
           align="center"
         />
 
-        <ul className="mt-8 grid list-none grid-cols-1 gap-3 p-0 phone:grid-cols-2 phone:gap-4 small:grid-cols-4">
+        <ul className="mt-8 grid list-none grid-cols-2 gap-2 p-0 tablet:gap-4 small:grid-cols-4">
           {PROMISES.map((promise) => {
             const { Icon } = promise
             return (
               <li
                 key={promise.id}
-                className="flex flex-col rounded-lg border border-ui-border-base bg-white p-6"
+                className="flex flex-col rounded-lg border border-ui-border-base bg-white p-3.5 tablet:p-6"
               >
                 <Icon className="text-brand" />
                 <p className="mt-4 text-sm font-semibold text-ui-fg-base">
