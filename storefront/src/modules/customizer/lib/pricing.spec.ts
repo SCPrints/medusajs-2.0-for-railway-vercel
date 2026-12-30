@@ -300,4 +300,34 @@ describe("calculatePricing", () => {
     expect(pricing.embroideryPerUnitCents).toBe(0)
     expect(pricing.embroideryRows?.[0]?.requiresQuote).toBe(true)
   })
+
+  it("adds one-off setup fees to the checkout total", () => {
+    // 25 shirts, 2 colours + underbase front and back = 6 screens (30 Dec 2026 cart).
+    const screen = calculatePricing({
+      basePriceCents: 20,
+      decoratedSidesCount: 2,
+      decoratedSides: ["front", "back"],
+      totalQuantity: 25,
+      screen: [
+        { side: "front", colours: 2, darkGarment: true },
+        { side: "back", colours: 2, darkGarment: true },
+      ],
+    })
+    expect(screen.setupTotalCents).toBe(594)
+    expect(screen.checkoutTotalCents).toBeCloseTo(screen.totalPriceCents + 594, 2)
+
+    const supacolour = calculatePricing({
+      basePriceCents: 20,
+      decoratedSidesCount: 2,
+      decoratedSides: ["front", "back"],
+      totalQuantity: 25,
+      scpPrint: { printSizeId: "up_to_a6" },
+      fullColourCard: "supacolour",
+    })
+    expect(supacolour.setupTotalCents).toBe(138)
+
+    const dtf = calculatePricing({ basePriceCents: 20, decoratedSidesCount: 1, totalQuantity: 25 })
+    expect(dtf.setupFees).toBeUndefined()
+    expect(dtf.checkoutTotalCents).toBe(dtf.totalPriceCents)
+  })
 })

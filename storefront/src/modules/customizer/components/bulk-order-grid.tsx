@@ -29,6 +29,8 @@ export type BulkCellEntry = {
 export type BulkPricingEstimate = {
   unitPriceMajor: number
   totalPriceMajor: number
+  /** One-off setup fees already inside totalPriceMajor. */
+  setupMajor?: number
   activeTierLabel?: string
 }
 
@@ -667,6 +669,13 @@ function BulkOrderGrid({
                 {pricingEstimate.activeTierLabel ? (
                   <p className="text-xs text-ui-fg-subtle">
                     {pricingEstimate.activeTierLabel} pricing band
+                  </p>
+                ) : null}
+                {pricingEstimate.setupMajor ? (
+                  <p className="text-xs text-ui-fg-subtle">
+                    Includes{" "}
+                    {convertToLocale({ amount: pricingEstimate.setupMajor, currency_code: currencyCode })}{" "}
+                    one-off setup
                   </p>
                 ) : null}
               </div>

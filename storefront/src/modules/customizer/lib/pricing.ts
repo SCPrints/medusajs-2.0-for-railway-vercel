@@ -6,10 +6,15 @@ import {
   scpPrintUnitMajorForTier,
 } from "./scp-dtf-print-pricing"
 import { calculatePrice as calculateEmbroideryPrice } from "@modules/embroidery/lib/pricing"
-import { SCREEN_MIN_QUANTITY, screenUnitMajor } from "./scp-screen-print-pricing"
+import {
+  SCREEN_MIN_QUANTITY,
+  SCREEN_SETUP_PER_SCREEN_MAJOR,
+  screenUnitMajor,
+} from "./scp-screen-print-pricing"
 import {
   SUPACOLOUR_MIN_QUANTITY_PER_DESIGN,
   SUPACOLOUR_QUOTE_ONLY_SIZES,
+  SUPACOLOUR_SETUP_MAJOR,
   supacolourUnitMajorForTier,
 } from "./scp-supacolour-pricing"
 import { BulkPricingTier, PricingBreakdown, PricingInput } from "./types"
@@ -286,8 +291,8 @@ export const calculatePricing = ({
   }
 
   // Screen-print add-on: colour-tier unit per screen side, added AFTER the
-  // quantity discount like embroidery. Setup fees are deliberately excluded —
-  // they're a separate cart line (one per screen), not a per-unit charge.
+  // quantity discount like embroidery. Setup fees aren't a per-unit charge:
+  // they're summed into checkoutTotalCents below.
   let screenPerUnit = 0
   const screenRows: NonNullable<PricingBreakdown["screenRows"]> = []
   for (const spec of screen ?? []) {
@@ -315,6 +320,23 @@ export const calculatePricing = ({
   // panel against $1,169.00 in the cart (review 1-9).
   const totalPriceCents = round2(discountedUnitPriceCents * safeQuantity)
 
+  // One-off setup fees, added to the cart as their own lines: one per screen,
+  // and one per Supacolour print position. A total without them told a customer
+  // $1,078 and the cart then asked $1,672 (30 Dec 2026).
+  const screens = screenRows.reduce((sum, row) => sum + row.effectiveColours, 0)
+  const transfers = supacolour ? decoratedSidesResolved : 0
+  const setupFees = [
+    {
+      label: `Screen setup (${screens} screen${screens === 1 ? "" : "s"})`,
+      amountCents: screens * SCREEN_SETUP_PER_SCREEN_MAJOR,
+    },
+    {
+      label: `Transfer setup (${transfers} print${transfers === 1 ? "" : "s"})`,
+      amountCents: transfers * SUPACOLOUR_SETUP_MAJOR,
+    },
+  ].filter((fee) => fee.amountCents > 0)
+  const setupTotalCents = setupFees.reduce((sum, fee) => sum + fee.amountCents, 0)
+
   return {
     baseUnitPriceCents: baseUnit,
     sideSurchargePerUnitCents: sideSurchargePerUnit,
@@ -325,6 +347,9 @@ export const calculatePricing = ({
     bulkPricingTiers: normalizedTiers.length ? normalizedTiers : undefined,
     discountedUnitPriceCents,
     totalPriceCents,
+    setupFees: setupFees.length ? setupFees : undefined,
+    setupTotalCents,
+    checkoutTotalCents: round2(totalPriceCents + setupTotalCents),
     tierPriceApplied: tierActive,
     embroideryPerUnitCents: embroideryPerUnit,
     embroideryRows: embroideryRows.length ? embroideryRows : undefined,

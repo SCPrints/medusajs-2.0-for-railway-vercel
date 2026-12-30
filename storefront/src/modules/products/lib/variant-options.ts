@@ -951,6 +951,11 @@ export function getDefaultProductOptions(
       const c = getVariantOptionValue(v, colorTitle, product)
       return typeof c === "string" && isBlackGarmentColor(c)
     })
+    // Plain Black ahead of "Black Marle" and friends: list order was putting
+    // customers who wanted black into the marle (Staple Tee, 30 Dec 2026).
+    const isPlain = (v: HttpTypes.StoreProductVariant) =>
+      toTitleSlug(getVariantOptionValue(v, colorTitle, product) ?? "") === "black"
+    blackVariants.sort((a, b) => Number(isPlain(b)) - Number(isPlain(a)))
     chosen =
       blackVariants.find(variantIsPurchasable) ??
       blackVariants[0] ??

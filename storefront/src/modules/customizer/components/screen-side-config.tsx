@@ -25,6 +25,8 @@ type Props = {
   estimate?: ScreenColourEstimate | null
   /** Resolver for the side's composed artwork — AI estimate + preview. */
   getArtworkDataUrl?: () => { dataUrl: string; mediaType: string } | null
+  /** Black garment: black in the artwork isn't printed, so it isn't an ink. */
+  blackGarment?: boolean
 }
 
 /**
@@ -41,6 +43,7 @@ const ScreenSideConfig: React.FC<Props> = ({
   heavyGarment,
   estimate,
   getArtworkDataUrl,
+  blackGarment = false,
 }) => {
   const colours = Math.max(1, Math.min(SCREEN_MAX_COLOURS, value?.colours ?? 1))
   const darkGarment = value?.darkGarment === true
@@ -86,7 +89,7 @@ const ScreenSideConfig: React.FC<Props> = ({
       const res = await fetch("/api/screen/estimate-colours", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ imageBase64: artwork.dataUrl, mediaType: artwork.mediaType }),
+        body: JSON.stringify({ imageBase64: artwork.dataUrl, mediaType: artwork.mediaType, blackGarment }),
       })
       const json = (await res.json()) as {
         spotColours?: number
@@ -118,7 +121,7 @@ const ScreenSideConfig: React.FC<Props> = ({
     }
     setPreviewBusy(true)
     try {
-      const result = await quantisePreviewFromDataUrl(artwork.dataUrl, colours)
+      const result = await quantisePreviewFromDataUrl(artwork.dataUrl, colours, blackGarment)
       if (result) setPreview({ url: result.previewUrl, palette: result.palette, colours })
     } finally {
       setPreviewBusy(false)
@@ -126,7 +129,10 @@ const ScreenSideConfig: React.FC<Props> = ({
   }
 
   return (
-    <div className="flex flex-col gap-2 rounded-lg border border-ui-border-base bg-ui-bg-subtle p-3">
+    <div
+      data-screen-colours
+      className="flex flex-col gap-2 rounded-lg border border-ui-border-base bg-ui-bg-subtle p-3"
+    >
       <label className="flex flex-col gap-1 text-sm">
         <span className="text-ui-fg-subtle">
           Ink colours in your design (max {maxSelectable}
@@ -192,6 +198,12 @@ const ScreenSideConfig: React.FC<Props> = ({
         </div>
       ) : null}
 
+      {blackGarment ? (
+        <p className="text-[11px] text-ui-fg-subtle">
+          Black parts of your design are left unprinted, so the black shirt shows through.
+        </p>
+      ) : null}
+
       <label className="flex items-center gap-2 text-sm">
         <input
           type="checkbox"
@@ -253,7 +265,7 @@ const ScreenSideConfig: React.FC<Props> = ({
 
       <div className="text-xs text-ui-fg-subtle">
         ${unitMajor.toFixed(2)} per print at this quantity · {screens} screen
-        {screens > 1 ? "s" : ""} × ${SCREEN_SETUP_PER_SCREEN_MAJOR} setup added at checkout
+        {screens > 1 ? "s" : ""} × ${SCREEN_SETUP_PER_SCREEN_MAJOR} one-off setup, included in your total
         {heavyGarment ? " · incl. $1.00 heavy-garment surcharge" : ""}
       </div>
       <div className="text-[11px] text-ui-fg-subtle">

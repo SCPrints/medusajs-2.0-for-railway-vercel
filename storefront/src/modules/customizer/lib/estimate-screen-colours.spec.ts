@@ -1,4 +1,6 @@
 import {
+  inksForGarment,
+  canvasPngForColourCount,
   estimateScreenColoursFromImageData,
   isDarkGarmentColourName,
   quantiseImageDataToColours,
@@ -136,5 +138,42 @@ describe("isDarkGarmentColourName", () => {
   it("defaults to not-dark when unknown", () => {
     expect(isDarkGarmentColourName("Fiesta")).toBe(false)
     expect(isDarkGarmentColourName(null)).toBe(false)
+  })
+})
+
+describe("canvasPngForColourCount", () => {
+  it("exports at a fixed width with image smoothing off, then puts it back", () => {
+    const art = { imageSmoothing: true }
+    let during: unknown = null
+    const url = canvasPngForColourCount({
+      getWidth: () => 150,
+      getObjects: () => [art],
+      toDataURL: ({ multiplier }) => {
+        during = [art.imageSmoothing, multiplier]
+        return "data:image/png;base64,x"
+      },
+    })
+    expect([url, during, art.imageSmoothing]).toEqual(["data:image/png;base64,x", [false, 4], true])
+  })
+})
+
+describe("inksForGarment", () => {
+  const estimate = {
+    colours: 3,
+    rawClusters: 3,
+    printable: true,
+    palette: ["#f4f4f4", "#000000", "#b07a3c"],
+  }
+
+  it("leaves black unprinted on a black garment only", () => {
+    expect(inksForGarment(estimate, true)).toMatchObject({ colours: 2, palette: ["#f4f4f4", "#b07a3c"] })
+    expect(inksForGarment(estimate, false)).toBe(estimate)
+  })
+
+  it("keeps dark navy, and keeps the one ink of all-black artwork", () => {
+    const navy = { ...estimate, palette: ["#0a0a30", "#f4f4f4", "#b07a3c"] }
+    expect(inksForGarment(navy, true)).toBe(navy)
+    const black = { colours: 1, rawClusters: 1, printable: true, palette: ["#231f20"] }
+    expect(inksForGarment(black, true)).toBe(black)
   })
 })

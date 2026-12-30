@@ -207,10 +207,21 @@ function CanvasStage({
       />
 
       {(outOfBoundsWarning || dpiWarning || sizeWarning) && (
-        <div className="pointer-events-none absolute bottom-1 left-1 right-1 space-y-1 rounded-md p-1 text-[10px] leading-tight shadow-sm small:bottom-3 small:left-3 small:right-3 small:p-2 small:text-xs small:leading-4">
-          {outOfBoundsWarning && <p className="text-rose-600">{outOfBoundsWarning}</p>}
-          {dpiWarning && <p className="text-amber-700">{dpiWarning}</p>}
-          {sizeWarning && <p className="text-amber-700">{sizeWarning}</p>}
+        <div className="pointer-events-none absolute bottom-1 left-1 right-1 space-y-1 rounded-md bg-white/95 p-1 text-[10px] leading-tight shadow-sm small:bottom-3 small:left-3 small:right-3 small:p-2 small:text-xs small:leading-4">
+          {/* The phone canvas is ~140 px wide: the full sentences spilled out of
+              the frame and over its controls, so phones get a few words. */}
+          {[
+            { text: outOfBoundsWarning, short: "Moved back onto garment", colour: "text-rose-600" },
+            { text: dpiWarning, short: "May print blurry", colour: "text-amber-700" },
+            { text: sizeWarning, short: "Oversize: we'll quote it", colour: "text-amber-700" },
+          ].map(({ text, short, colour }) =>
+            text ? (
+              <p key={short} className={colour}>
+                <span className="small:hidden">{short}</span>
+                <span className="hidden small:inline">{text}</span>
+              </p>
+            ) : null
+          )}
         </div>
       )}
     </div>

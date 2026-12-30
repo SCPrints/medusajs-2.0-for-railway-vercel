@@ -225,7 +225,7 @@ function PricingPanel({
 
   const estimatedPrintJobMajor = printPerGarmentMajor * safeEstimatorQuantity
 
-  const checkoutTotalCents = pricing.totalPriceCents
+  const checkoutTotalCents = pricing.checkoutTotalCents ?? pricing.totalPriceCents
   const checkoutUnitCents = pricing.discountedUnitPriceCents
 
   const printSizeSelect = (
@@ -487,6 +487,16 @@ function PricingPanel({
           <span className="text-ui-fg-subtle">Unit</span>
           <span className="font-medium text-ui-fg-base">{formatMoney(checkoutUnitCents, currencyCode)}</span>
         </p>
+        {quantity > 0
+          ? pricing.setupFees?.map((fee) => (
+              <p key={fee.label} className="mt-1.5 flex justify-between text-xs">
+                <span className="text-ui-fg-subtle">{fee.label}, one-off</span>
+                <span className="font-medium text-ui-fg-base">
+                  {formatMoney(fee.amountCents, currencyCode)}
+                </span>
+              </p>
+            ))
+          : null}
         {quantity > 0 ? (
           <p className="mt-1.5 flex justify-between text-sm font-semibold">
             <span className="text-ui-fg-base">Checkout total ({quantity})</span>
@@ -708,9 +718,6 @@ function PricingPanel({
                   </li>
                 ))}
               </ul>
-              <p className="text-[11px] text-ui-fg-subtle">
-                + screen setup added as its own cart line ($99 per screen, one screen per colour).
-              </p>
               {pricing.screenBelowMinimum ? (
                 <p className="text-[11px] font-medium text-ui-fg-error">
                   Screen printing needs 25+ pieces — increase quantity or switch to Print (DTF).
@@ -731,9 +738,15 @@ function PricingPanel({
             <span>Unit after discount</span>
             <span>{formatMoney(pricing.discountedUnitPriceCents, currencyCode)}</span>
           </p>
+          {pricing.setupFees?.map((fee) => (
+            <p key={fee.label} className="flex justify-between">
+              <span>{fee.label}, one-off</span>
+              <span>{formatMoney(fee.amountCents, currencyCode)}</span>
+            </p>
+          ))}
           <p className="flex justify-between font-semibold text-sm">
             <span>Total ({quantity})</span>
-            <span>{formatMoney(pricing.totalPriceCents, currencyCode)}</span>
+            <span>{formatMoney(checkoutTotalCents, currencyCode)}</span>
           </p>
         </div>
       </details>

@@ -57,7 +57,8 @@ export type PricingInput = {
    * Sides decorated with SCREEN PRINT. Priced by colour count × quantity band
    * (scp-screen-print-pricing matrix), never the DTF matrix — excluded from
    * `prints`/`decoratedSides` like embroidery. Setup fees are NOT part of the
-   * unit price; they land as a separate cart line (one per screen).
+   * unit price; they land as a separate cart line (one per screen), and are
+   * counted in the breakdown's checkoutTotalCents.
    */
   screen?: ScreenPricingSpec[]
   /** Product-level metadata.screen_heavy — hoodies/fleece/poly add $1/print on screen sides. */
@@ -116,7 +117,13 @@ export type PricingBreakdown = {
   activeBulkTier?: BulkPricingTier
   bulkPricingTiers?: BulkPricingTier[]
   discountedUnitPriceCents: number
+  /** Unit × quantity, without setup fees. */
   totalPriceCents: number
+  /** One-off setup fees (screens, Supacolour), billed as their own cart lines. */
+  setupFees?: Array<{ label: string; amountCents: number }>
+  setupTotalCents?: number
+  /** What the cart will total: totalPriceCents plus setup fees. */
+  checkoutTotalCents?: number
   /** True when the flat customer-tier garment price replaced the bulk ladder. */
   tierPriceApplied?: boolean
   /** Per-garment embroidery add-on (stitch price + digitizing/qty), major units. */

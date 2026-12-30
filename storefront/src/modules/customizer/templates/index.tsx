@@ -132,7 +132,9 @@ import {
   SCREEN_MIN_QUANTITY,
 } from "@modules/customizer/lib/scp-screen-print-pricing"
 import {
+  canvasPngForColourCount,
   estimateScreenColoursFromDataUrl,
+  inksForGarment,
   isDarkGarmentColourName,
   type ScreenColourEstimate,
 } from "@modules/customizer/lib/estimate-screen-colours"
@@ -536,7 +538,9 @@ export default function CustomizerTemplate({
     if (!canvas || typeof canvas.toDataURL !== "function") return null
     try {
       if (!canvas.getObjects?.()?.length) return null
-      const dataUrl = canvas.toDataURL({ format: "png", multiplier: 1 }) as string
+      // About 1000 px wide: a phone canvas is ~144 px, too small for the AI check or the preview to read.
+      const multiplier = Math.max(1, 1000 / (canvas.getWidth?.() || 1000))
+      const dataUrl = canvas.toDataURL({ format: "png", multiplier }) as string
       return dataUrl ? { dataUrl, mediaType: "image/png" } : null
     } catch {
       return null
@@ -552,9 +556,13 @@ export default function CustomizerTemplate({
    * readable image sources instead.
    */
   const countSideColours = async (side: GarmentSide): Promise<ScreenColourEstimate | null> => {
-    if (side === currentSideRef.current) {
-      const live = getCurrentSideFullArtworkDataUrl()
-      if (live) return estimateScreenColoursFromDataUrl(live.dataUrl)
+    const liveCanvas = fabricCanvasRef.current
+    if (side === currentSideRef.current && liveCanvas?.getObjects?.()?.length) {
+      try {
+        return await estimateScreenColoursFromDataUrl(canvasPngForColourCount(liveCanvas))
+      } catch {
+        // Unreadable canvas (tray artwork): fall through to the off-screen copy.
+      }
     }
     const objects = sideLayoutsRef.current[side] ?? []
     // Same size as the live canvas, so the saved layout lands where it was drawn.
@@ -567,7 +575,7 @@ export default function CustomizerTemplate({
         { version: "7.0.0", objects: toPixelSafeObjects(objects) },
         fitImageToSource
       )
-      const dataUrl = staticCanvas.toDataURL({ format: "png", multiplier: 1 }) as string
+      const dataUrl = canvasPngForColourCount(staticCanvas)
       staticCanvas.dispose()
       return dataUrl ? estimateScreenColoursFromDataUrl(dataUrl) : null
     } catch {
@@ -773,6 +781,8 @@ export default function CustomizerTemplate({
   >({})
   /** Latest live count per side, so a slow older count never overwrites a newer one. */
   const estimateSeqRef = useRef<Partial<Record<GarmentSide, number>>>({})
+  /** layoutVersion each side was last counted at. */
+  const countedAtRef = useRef<Partial<Record<GarmentSide, number>>>({})
   /** Off-screen sides being counted right now (stops the effect starting the same count twice). */
   const backgroundCountingRef = useRef<Set<GarmentSide>>(new Set())
   /** Oversize notice for screen sides (artwork bigger than the 40×40cm standard area). */
@@ -1331,6 +1341,24 @@ export default function CustomizerTemplate({
     }
   }, [availableMethodsForCurrentSide, currentSide, sideDecorationMethods])
 
+  const selectedVariant = useMemo(
+    () =>
+      selectedProduct?.variants?.find((variant) => variant.id === activeVariantId) ??
+      selectedProduct?.variants?.[0],
+    [activeVariantId, selectedProduct]
+  )
+
+  const garmentColourName = useMemo(() => {
+    if (!selectedProduct || !selectedVariant) return null
+    const colorOption = selectedProduct.options?.find((o) => isColorOptionTitle(o.title))
+    if (!colorOption?.title) return null
+    return getVariantOptionValue(selectedVariant, colorOption.title, selectedProduct) || null
+  }, [selectedProduct, selectedVariant])
+  /** Plain black only: on marles and near-blacks the black ink still shows. */
+  const garmentIsBlack = /^(jet )?black$/i.test(garmentColourName?.trim() ?? "")
+  /** A saved ink count is trusted while the garment is as black as when the page opened. */
+  const openedBlackRef = useRef(garmentIsBlack)
+
   /**
    * Screen colour detection: re-analyse the current side's composed artwork
    * whenever it changes (layoutVersion bumps on every canvas edit) while the
@@ -1382,6 +1410,7 @@ export default function CustomizerTemplate({
     setScreenSizeWarning(sizeWarn)
 
     if (!fabricCanvasRef.current?.getObjects?.()?.length) {
+      delete countedAtRef.current[currentSide]
       setSideScreenEstimates((prev) => {
         if (!(currentSide in prev)) return prev
         const next = { ...prev }
@@ -1393,10 +1422,13 @@ export default function CustomizerTemplate({
     // Switching side must not throw this count away (that left a side on the
     // 1-colour placeholder): only a newer count of the SAME side replaces it.
     const side = currentSide
+    // A resize alone can't change the count, and phones resize the canvas as they scroll.
+    if (countedAtRef.current[side] === layoutVersion) return
     const seq = (estimateSeqRef.current[side] ?? 0) + 1
     estimateSeqRef.current[side] = seq
     void countSideColours(side).then((est) => {
       if (!est || estimateSeqRef.current[side] !== seq) return
+      countedAtRef.current[side] = layoutVersion
       setSideScreenEstimates((prev) => ({ ...prev, [side]: est }))
     })
     // getCurrentSideFullArtworkDataUrl reads refs; layoutVersion is the change signal.
@@ -1413,7 +1445,7 @@ export default function CustomizerTemplate({
     setSideScreenConfigs((prev) => {
       let next = prev
       for (const side of Object.keys(sideScreenEstimates) as GarmentSide[]) {
-        const est = sideScreenEstimates[side]
+        const est = inksForGarment(sideScreenEstimates[side], garmentIsBlack)
         const cfg = next[side]
         if (!est || !cfg || sideDecorationMethods[side] !== "screen") continue
         const detectionChanged = cfg.detectedColours !== est.colours
@@ -1432,7 +1464,7 @@ export default function CustomizerTemplate({
       }
       return next
     })
-  }, [sideScreenEstimates, sideDecorationMethods])
+  }, [sideScreenEstimates, sideDecorationMethods, garmentIsBlack])
 
   /**
    * Count screen sides that aren't on screen. A side switched to screen
@@ -1444,7 +1476,8 @@ export default function CustomizerTemplate({
     for (const side of DESIGN_SIDES) {
       if (side === currentSide || sideDecorationMethods[side] !== "screen") continue
       const cfg = sideScreenConfigs[side]
-      if (!cfg || cfg.detectedColours != null || sideScreenEstimates[side]) continue
+      const trustSaved = cfg?.detectedColours != null && garmentIsBlack === openedBlackRef.current
+      if (!cfg || trustSaved || sideScreenEstimates[side]) continue
       if (backgroundCountingRef.current.has(side)) continue
       backgroundCountingRef.current.add(side)
       void countSideColours(side).then((est) => {
@@ -1454,7 +1487,7 @@ export default function CustomizerTemplate({
     }
     // countSideColours reads refs; layoutVersion is the change signal.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [currentSide, sideDecorationMethods, sideScreenConfigs, sideScreenEstimates, layoutVersion])
+  }, [currentSide, sideDecorationMethods, sideScreenConfigs, sideScreenEstimates, layoutVersion, garmentIsBlack])
   const showPdpLabeledOptionsStep = Boolean(integratedPdpSlots) && pdpHasVariantOptions
   const embedPdpQuantityStepNumber = showPdpLabeledOptionsStep ? 3 : 2
 
@@ -1479,13 +1512,6 @@ export default function CustomizerTemplate({
   useEffect(() => {
     customizeModeCtx?.setIsCustomizing(isCustomizing)
   }, [isCustomizing, customizeModeCtx])
-  const selectedVariant = useMemo(
-    () =>
-      selectedProduct?.variants?.find((variant) => variant.id === activeVariantId) ??
-      selectedProduct?.variants?.[0],
-    [activeVariantId, selectedProduct]
-  )
-
   // Stable resolver passed to <DesignPreviewPopover/>. Memoised so the popover's
   // thumbnail-generation effect doesn't re-run (and flicker "Rendering…") on
   // every parent re-render — it previously received an inline arrow recreated
@@ -1530,14 +1556,10 @@ export default function CustomizerTemplate({
 
   // Resolve the variant's garment colour from the colour option label using the
   // same swatch table as the PDP. This avoids CORS issues with image sampling.
-  const variantTintHex = useMemo(() => {
-    if (!selectedProduct || !selectedVariant) return null
-    const colorOption = selectedProduct.options?.find((o) => isColorOptionTitle(o.title))
-    if (!colorOption?.title) return null
-    const label = getVariantOptionValue(selectedVariant, colorOption.title, selectedProduct)
-    if (!label) return null
-    return resolveGarmentSwatchColor(label)
-  }, [selectedProduct, selectedVariant])
+  const variantTintHex = useMemo(
+    () => (garmentColourName ? resolveGarmentSwatchColor(garmentColourName) : null),
+    [garmentColourName]
+  )
 
   // resolveGarmentSwatchColor may return hsl(...) for unknown colours (valid CSS for
   // the PDP swatch, but the backend render endpoint requires a strict #RRGGBB hex).
@@ -4965,6 +4987,25 @@ export default function CustomizerTemplate({
       ? sides.filter((side) => (sideDecorationMethods[side] ?? "print") === "print").length
       : 0
 
+  /**
+   * The colour-count block names a box that sits inside a collapsed section,
+   * on a side the customer may not be looking at: open it and scroll there.
+   */
+  const showScreenColourSettings = async (side: GarmentSide) => {
+    setBulkMode(false)
+    await switchSide(side)
+    setPdpStep2Done(true)
+    setAssemblyArtworkOpen(false)
+    setAssemblyExpanded(2)
+    setPdpStep(assemblyLayout ? 2 : 3)
+    // After the section has opened.
+    window.setTimeout(() => {
+      document
+        .querySelector("[data-screen-colours]")
+        ?.scrollIntoView({ behavior: "smooth", block: "start" })
+    }, 400)
+  }
+
   const addCustomizedToCart = async (
     bulkCells?: Array<{
       variant: HttpTypes.StoreProductVariant
@@ -5138,14 +5179,16 @@ export default function CustomizerTemplate({
         const sideLabel = side.replace(/_/g, " ")
         if (cfg?.detectedColours == null) {
           // Never counted: count it now rather than price the placeholder.
-          const est = await countSideColours(side)
-          if (est) {
-            setSideScreenEstimates((prev) => ({ ...prev, [side]: est }))
+          const counted = await countSideColours(side)
+          const est = inksForGarment(counted, garmentIsBlack)
+          if (counted && est) {
+            setSideScreenEstimates((prev) => ({ ...prev, [side]: counted }))
             detected = est.colours
             if (detected > declared && cfg?.coloursAuto !== false && est.printable) {
               setUploadError(
                 `We've counted the ${sideLabel} artwork: about ${detected} colours, not ${declared}. The ink colour count is updated. Check the price, then add again.`
               )
+              void showScreenColourSettings(side)
               return
             }
           }
@@ -5154,8 +5197,11 @@ export default function CustomizerTemplate({
           setUploadError(
             `Your ${sideLabel} artwork looks like ~${detected} colours but ${declared} ${
               declared > 1 ? "are" : "is"
-            } selected. Update the ink colour count in the Screen Print settings, or tick "print it anyway" there to confirm.`
+            } selected. Change the ink colour count, or tick "Print it in ${declared} colour${
+              declared > 1 ? "s" : ""
+            } anyway".`
           )
+          void showScreenColourSettings(side)
           return
         }
       }
@@ -6112,7 +6158,8 @@ export default function CustomizerTemplate({
       // price.amount in major units (dollars), so these are already dollars.
       return {
         unitPriceMajor: breakdown.discountedUnitPriceCents,
-        totalPriceMajor: breakdown.totalPriceCents,
+        totalPriceMajor: breakdown.checkoutTotalCents ?? breakdown.totalPriceCents,
+        setupMajor: breakdown.setupTotalCents,
         activeTierLabel: activeTier
           ? `${activeTier.minQuantity}${activeTier.maxQuantity ? `–${activeTier.maxQuantity}` : "+"}`
           : undefined,
@@ -6440,12 +6487,18 @@ export default function CustomizerTemplate({
                 </button>
               </div>
             )}
+            {/* The Studio also shows these in a popup; on a phone the second copy
+                under the canvas squeezed the garment to a thumbnail. */}
             {uploadError && (
-              <p className="text-sm text-rose-600" role="alert">
+              <p className={`text-sm text-rose-600 ${assemblyLayout ? "hidden small:block" : ""}`} role="alert">
                 {uploadError}
               </p>
             )}
-            {statusMessage && <p className="text-sm text-emerald-700">{statusMessage}</p>}
+            {statusMessage && (
+              <p className={`text-sm text-emerald-700 ${assemblyLayout ? "hidden small:block" : ""}`}>
+                {statusMessage}
+              </p>
+            )}
             {/* Reorder / saved-design re-edit: when an original upload can't be
                 reloaded from storage (GC'd R2 object), warn the customer right
                 under the canvas so they don't re-order with the print missing.
@@ -6804,7 +6857,8 @@ export default function CustomizerTemplate({
               }}
               totalQuantity={totalQty}
               heavyGarment={screenHeavyGarment}
-              estimate={sideScreenEstimates[currentSide] ?? null}
+              estimate={inksForGarment(sideScreenEstimates[currentSide] ?? null, garmentIsBlack)}
+              blackGarment={garmentIsBlack}
               getArtworkDataUrl={getCurrentSideFullArtworkDataUrl}
             />
           ) : allowedSizesForCurrentSide.length === 1 &&
@@ -6971,7 +7025,7 @@ export default function CustomizerTemplate({
         mode={quoteModalMode}
         summary={
           quoteModalMode === "quote" && totalQty > 0
-            ? `${convertToLocale({ amount: pricing.totalPriceCents, currency_code: currencyCode })} · ${totalQty} item${totalQty === 1 ? "" : "s"}`
+            ? `${convertToLocale({ amount: pricing.checkoutTotalCents ?? pricing.totalPriceCents, currency_code: currencyCode })} · ${totalQty} item${totalQty === 1 ? "" : "s"}`
             : null
         }
         initialEmail={customerContact?.email}
@@ -8318,7 +8372,7 @@ export default function CustomizerTemplate({
               convertToLocale({ amount, currency_code: currencyCode })
             const priceLine =
               totalQty > 0
-                ? `${money(pricing.totalPriceCents)} · ${totalQty} item${totalQty === 1 ? "" : "s"}`
+                ? `${money(pricing.checkoutTotalCents ?? pricing.totalPriceCents)} · ${totalQty} item${totalQty === 1 ? "" : "s"}`
                 : hasArt
                 ? `${money(pricing.discountedUnitPriceCents)} each`
                 : null
@@ -8364,7 +8418,9 @@ export default function CustomizerTemplate({
                     {!hasArt
                       ? "Upload a logo or add text"
                       : totalQty > 0
-                      ? "inc GST · bulk discounts applied"
+                      ? pricing.setupTotalCents
+                        ? `inc GST · incl. ${money(pricing.setupTotalCents)} setup`
+                        : "inc GST · bulk discounts applied"
                       : "inc GST · cheaper per garment in bulk"}
                   </p>
                 </div>

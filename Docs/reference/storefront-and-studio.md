@@ -160,6 +160,16 @@ pdpStep  done flag       Step
 2. Customer picks a print size → `setScpPrintSizeBySide` records it for the current side and `setScpPrintSizeChosen(true)` marks the choice as made.
 3. "Add to cart" → `buildCustomizerMetadataBase()` serialises all sides from `sideLayoutsRef` + the per-side print size + `activeSide` into a `CustomizerMetadata` v2 object, which is stored on the cart line's `metadata`.
 
+### Screen print in the Studio: counting and totals (30 Dec 2026)
+
+A phone customer was refused Add to cart four times, then saw $1,078 become $1,672 in the cart.
+
+- **Ink count** is taken from a fixed 600 px export with smoothing off (`canvasPngForColourCount`), never the on-screen canvas: a shrunken phone canvas read a 3-colour logo as 4–6.
+- **Black on a black garment is not an ink** (`inksForGarment`, plain "Black"/"Jet Black" only; all-black art keeps its one). Marles and near-blacks still count it.
+- **Every design total includes setup** (`checkoutTotalCents`: $99 a screen, Supacolour $69 a print). `totalPriceCents` is still the garment lines only.
+- A colour-count block opens the Screen Print settings and scrolls to them (`showScreenColourSettings`).
+- Phone canvas warnings are a few words; the full sentence shows from `small` up.
+
 ### Big designs: layouts kept in R2 (Dec 2026)
 
 Vector designs carry big `sideLayouts` (real cart lines reach 3.9 MB, order lines 5.6 MB). Any over 256 KB go to R2 (`backend/src/lib/side-layouts-archive.ts`). The cart line keeps a **light copy** (every object with its box, `src` and `text`, no vector paths), flagged `sideLayouts_light: true` with `sideLayouts_archived_url`. It prices exactly the same, because cart lines are re-priced on every change.

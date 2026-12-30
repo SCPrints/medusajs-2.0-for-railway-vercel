@@ -121,6 +121,29 @@ export function estimateScreenColoursFromImageData(
   }
 }
 
+const isBlackInk = (hex: string): boolean => {
+  const channels = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16))
+  // Up to #282828, which takes in print "rich black" (#231f20) but not dark greys or navies.
+  return Math.max(...channels) <= 40 && Math.max(...channels) - Math.min(...channels) <= 20
+}
+
+/**
+ * On a black garment the black parts of a design aren't printed (the shirt
+ * shows through), so black isn't an ink there. All-black artwork keeps its one:
+ * that's a tone-on-tone print.
+ */
+export function inksForGarment<T extends ScreenColourEstimate | null | undefined>(
+  estimate: T,
+  blackGarment: boolean
+): T {
+  if (!estimate || !blackGarment) return estimate
+  const palette = estimate.palette.filter((hex) => !isBlackInk(hex))
+  if (!palette.length || palette.length === estimate.palette.length) return estimate
+  const rawClusters = estimate.rawClusters - (estimate.palette.length - palette.length)
+  const colours = Math.max(1, Math.min(SCREEN_MAX_COLOURS, rawClusters))
+  return { ...estimate, palette, rawClusters, colours }
+}
+
 /**
  * Recolour the artwork to its top-N cluster palette — the "what screen
  * printing in N colours actually looks like" preview. Transparent pixels
@@ -128,11 +151,15 @@ export function estimateScreenColoursFromImageData(
  */
 export function quantiseImageDataToColours(
   img: ImageDataLike,
-  colourCount: number
+  colourCount: number,
+  blackGarment = false
 ): { data: Uint8ClampedArray; palette: string[] } {
   const n = Math.max(1, Math.min(SCREEN_MAX_COLOURS, Math.round(colourCount)))
   const estimate = estimateScreenColoursFromImageData(img)
-  const palette = estimate.palette.slice(0, n).map((hex) => ({
+  const inks = inksForGarment(estimate, blackGarment).palette.slice(0, n)
+  // Black left to the shirt still shows as black, rather than snapping to an ink.
+  const unprinted = blackGarment ? estimate.palette.filter((h) => isBlackInk(h) && !inks.includes(h)) : []
+  const palette = [...inks, ...unprinted].map((hex) => ({
     r: parseInt(hex.slice(1, 3), 16),
     g: parseInt(hex.slice(3, 5), 16),
     b: parseInt(hex.slice(5, 7), 16),
@@ -162,16 +189,12 @@ export function quantiseImageDataToColours(
     out[i + 2] = best.b
     out[i + 3] = 255
   }
-  return {
-    data: out,
-    palette: palette.map((p) =>
-      `#${[p.r, p.g, p.b].map((v) => v.toString(16).padStart(2, "0")).join("")}`
-    ),
-  }
+  return { data: out, palette: inks }
 }
 
-/** Max dimension the browser wrappers downscale to before analysis. */
-const ANALYSIS_SIZE = 160
+/** Max dimension the browser wrappers downscale to before analysis. 160 read thin outlines as extra greys. */
+const ANALYSIS_SIZE = 640
+const COUNT_EXPORT_WIDTH = 600
 
 const loadImage = (dataUrl: string): Promise<HTMLImageElement> =>
   new Promise((resolve, reject) => {
@@ -181,9 +204,32 @@ const loadImage = (dataUrl: string): Promise<HTMLImageElement> =>
     img.src = dataUrl
   })
 
+/**
+ * A fabric canvas as a PNG made of real artwork pixels, for counting inks.
+ * Smoothing blends edges into extra "colours": on a phone canvas a 3-colour
+ * logo read as 4–6, changed with every resize and so wiped the customer's
+ * "print it anyway" tick (30 Dec 2026).
+ */
+export function canvasPngForColourCount(canvas: {
+  getWidth: () => number
+  getObjects: () => any[]
+  toDataURL: (options: { format: "png"; multiplier: number }) => string
+}): string {
+  const objects = canvas.getObjects()
+  const before = objects.map((o) => o.imageSmoothing)
+  objects.forEach((o) => (o.imageSmoothing = false))
+  try {
+    // Always the same export width, so the count can't change with the screen size.
+    return canvas.toDataURL({ format: "png", multiplier: COUNT_EXPORT_WIDTH / canvas.getWidth() })
+  } finally {
+    objects.forEach((o, i) => (o.imageSmoothing = before[i]))
+  }
+}
+
 const drawToImageData = (
   img: HTMLImageElement,
-  maxDim: number
+  maxDim: number,
+  smooth = true
 ): ImageData | null => {
   const scale = Math.min(1, maxDim / Math.max(img.width || 1, img.height || 1))
   const w = Math.max(1, Math.round((img.width || 1) * scale))
@@ -193,6 +239,7 @@ const drawToImageData = (
   canvas.height = h
   const ctx = canvas.getContext("2d", { willReadFrequently: true })
   if (!ctx) return null
+  ctx.imageSmoothingEnabled = smooth
   ctx.drawImage(img, 0, 0, w, h)
   return ctx.getImageData(0, 0, w, h)
 }
@@ -203,7 +250,7 @@ export async function estimateScreenColoursFromDataUrl(
 ): Promise<ScreenColourEstimate | null> {
   try {
     const img = await loadImage(dataUrl)
-    const imageData = drawToImageData(img, ANALYSIS_SIZE)
+    const imageData = drawToImageData(img, ANALYSIS_SIZE, false)
     if (!imageData) return null
     return estimateScreenColoursFromImageData(imageData)
   } catch {
@@ -215,13 +262,14 @@ export async function estimateScreenColoursFromDataUrl(
 export async function quantisePreviewFromDataUrl(
   dataUrl: string,
   colourCount: number,
+  blackGarment = false,
   maxDim = 600
 ): Promise<{ previewUrl: string; palette: string[] } | null> {
   try {
     const img = await loadImage(dataUrl)
     const imageData = drawToImageData(img, maxDim)
     if (!imageData) return null
-    const { data, palette } = quantiseImageDataToColours(imageData, colourCount)
+    const { data, palette } = quantiseImageDataToColours(imageData, colourCount, blackGarment)
     const canvas = document.createElement("canvas")
     canvas.width = imageData.width
     canvas.height = imageData.height

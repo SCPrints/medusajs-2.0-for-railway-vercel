@@ -2,6 +2,7 @@ import { HttpTypes } from "@medusajs/types"
 
 import {
   garmentUrlViewRank,
+  getDefaultProductOptions,
   getColourGarmentImageUrls,
   getGarmentImageUrlForPrintSide,
   isGenericGarmentBackUrl,
@@ -546,5 +547,25 @@ describe("brand photos named by colour CODE stay out of every colour's gallery (
     for (const colour of ["Black", "White"]) {
       expect(urlMatchesColorAmongSiblings(url, colour, ["Black", "White"])).toBe(false)
     }
+  })
+})
+
+describe("getDefaultProductOptions", () => {
+  const product = (colours: string[]) =>
+    ({
+      options: [{ id: "opt_c", title: "Colour" }],
+      variants: colours.map((value, i) => ({
+        id: `v${i}`,
+        manage_inventory: false,
+        options: [{ option_id: "opt_c", value }],
+      })),
+    }) as unknown as HttpTypes.StoreProduct
+
+  it("opens on plain Black even when Black Marle is listed first", () => {
+    expect(getDefaultProductOptions(product(["BLACK MARLE", "BLACK"]))).toEqual({ Colour: "BLACK" })
+  })
+
+  it("still opens on a black shade when there is no plain Black", () => {
+    expect(getDefaultProductOptions(product(["WHITE", "BLACK MARLE"]))).toEqual({ Colour: "BLACK MARLE" })
   })
 })

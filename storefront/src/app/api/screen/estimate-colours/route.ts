@@ -41,6 +41,7 @@ Keep notes under 200 characters.`
 type EstimateBody = {
   imageBase64?: unknown
   mediaType?: unknown
+  blackGarment?: unknown
 }
 
 const stripDataUrl = (raw: string): { mediaType: string | null; base64: string } => {
@@ -128,7 +129,11 @@ export async function POST(req: NextRequest) {
               },
               {
                 type: "text",
-                text: "How many spot colours does screen printing this artwork need? Return JSON only.",
+                text:
+                  "How many spot colours does screen printing this artwork need? Return JSON only." +
+                  (body.blackGarment === true
+                    ? " The garment is black, so black parts of the artwork are not printed: do not count black unless it is the only colour."
+                    : ""),
               },
             ],
           },
