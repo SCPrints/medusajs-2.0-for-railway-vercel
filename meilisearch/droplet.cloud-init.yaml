@@ -1,0 +1,29 @@
+#cloud-config
+# Search server on a DigitalOcean Droplet (SYD1), replacing the Fly app in fly.toml.
+# Passed as --user-data when the Droplet is created; it runs once, on first boot.
+# The master key is made on the server and stays there: `cat /etc/meili.env` over SSH.
+# Caddy gets the TLS certificate itself once search.scprints.com.au points here.
+# Ubuntu installs its own security updates; Meilisearch and Caddy are bumped by hand
+# (never upgrade Meilisearch's files in place: build a new server beside it, see CLAUDE.md).
+package_update: true
+packages: [docker.io]
+write_files:
+  - path: /etc/caddy/Caddyfile
+    content: |
+      search.scprints.com.au {
+        reverse_proxy 127.0.0.1:7700
+      }
+runcmd:
+  # Meilisearch can spike while indexing; 2 GB of swap keeps a spike from killing it.
+  - fallocate -l 2G /swapfile && chmod 600 /swapfile && mkswap /swapfile && swapon /swapfile && echo '/swapfile none swap sw 0 0' >> /etc/fstab
+  - umask 077 && echo "MEILI_MASTER_KEY=$(openssl rand -hex 32)" > /etc/meili.env
+  - >-
+    docker run -d --name meili --restart always --network host --env-file /etc/meili.env
+    -e MEILI_ENV=production -e MEILI_NO_ANALYTICS=true -e MEILI_HTTP_ADDR=127.0.0.1:7700
+    -e MEILI_DB_PATH=/meili_data/data.ms -e MEILI_DUMP_DIR=/meili_data/dumps -e MEILI_SNAPSHOT_DIR=/meili_data/snapshots
+    -v /var/lib/meili:/meili_data --log-opt max-size=20m --log-opt max-file=3
+    getmeili/meilisearch:v1.60.2
+  - >-
+    docker run -d --name caddy --restart always --network host
+    -v /etc/caddy:/etc/caddy:ro -v /var/lib/caddy:/data --log-opt max-size=20m --log-opt max-file=3
+    caddy:2
