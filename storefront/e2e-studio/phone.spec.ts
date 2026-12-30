@@ -2,8 +2,11 @@ import { devices, expect, test } from "@playwright/test"
 
 import {
   artifactFor,
+  cartId,
+  chooseScreen,
   dragObjectTo,
   emptyCart,
+  fetchCart,
   makeImage,
   measureArtwork,
   openStudio,
@@ -47,6 +50,68 @@ test("phone: upload, drag and add to cart", async ({ page, context }) => {
   const line = await waitForDesignLine(context, ["front"])
   const mockup = await measureArtwork(page, artifactFor(line, "front").mockupUrl)
   expect(mockup.ok && mockup.hits).toBeGreaterThan(0)
+})
+
+// A phone customer was refused four times over the colour count, never found
+// the tick box, then saw the cart ask $594 more than the Studio (30 Dec 2026).
+test("phone: a screen job totals what the cart will, and a colour block opens the tick box", async ({ page, context }) => {
+  test.skip(!PUBLISHABLE_KEY, "needs STUDIO_PUBLISHABLE_KEY to read the cart back")
+  await openStudio(page)
+  // White and tan on a black box: on the default black tee the black isn't an ink, so two.
+  const logo: number[] = await page.evaluate(async () => {
+    const c = document.createElement("canvas")
+    c.width = 2400
+    c.height = 1200
+    const x = c.getContext("2d")!
+    for (const [colour, box] of [
+      ["#000000", [100, 100, 2200, 1000]],
+      ["#ffffff", [200, 200, 1000, 800]],
+      ["#b07a3c", [1300, 200, 900, 800]],
+    ] as const) {
+      x.fillStyle = colour
+      x.fillRect(...(box as [number, number, number, number]))
+    }
+    const blob: Blob = await new Promise((r) => c.toBlob((b) => r(b!), "image/png"))
+    return Array.from(new Uint8Array(await blob.arrayBuffer()))
+  })
+  await uploadArtwork(page, { name: "logo.png", mimeType: "image/png", buffer: Buffer.from(logo) })
+  await chooseScreen(page)
+  await expect(page.getByText(/Artwork looks like ~2 colours/)).toBeAttached()
+  await page.getByLabel(/Ink colours in your design/).selectOption("1")
+
+  const bar = page.getByTestId("studio-phone-bar")
+  const openQuantity = async () => {
+    const qty = page.getByLabel("Quantity L")
+    if (!(await qty.isVisible().catch(() => false))) {
+      await page.getByRole("button", { name: /Quantity & checkout/ }).click()
+    }
+    await qty.fill("25")
+  }
+  await openQuantity()
+  // One ink plus the white base: two screens.
+  await expect(bar).toContainText("incl. $198.00 setup")
+  const shown = Number((await bar.innerText()).match(/\$([\d,]+\.\d\d)/)![1].replace(/,/g, ""))
+
+  await bar.getByRole("button", { name: "Add to cart" }).click()
+  const tick = page.getByRole("checkbox", { name: /Print it in 1 colour anyway/ })
+  await expect(tick).toBeInViewport()
+  await page.screenshot({ path: test.info().outputPath("blocked.png") })
+  // Fails if the error popup covers the box.
+  await tick.check()
+  await expect(page.getByRole("button", { name: "Dismiss message" })).toHaveCount(0)
+
+  await openQuantity()
+  await bar.getByRole("button", { name: "Add to cart" }).click()
+  await waitForDesignLine(context, ["front"])
+  await expect
+    .poll(
+      async () => {
+        const cart = await fetchCart((await cartId(context))!)
+        return cart.items.reduce((sum: number, i: any) => sum + i.unit_price * i.quantity, 0)
+      },
+      { timeout: 60_000 }
+    )
+    .toBeCloseTo(shown, 2)
 })
 
 // Small, common and large phones, as the browser leaves them (URL bar showing).

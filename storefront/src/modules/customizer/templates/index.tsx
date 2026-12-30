@@ -6854,6 +6854,8 @@ export default function CustomizerTemplate({
               value={sideScreenConfigs[currentSide]}
               onChange={(side, next) => {
                 setSideScreenConfigs((prev) => ({ ...prev, [side]: next }))
+                // They've answered the colour-count block: drop its message.
+                setUploadError(null)
               }}
               totalQuantity={totalQty}
               heavyGarment={screenHeavyGarment}
@@ -7102,9 +7104,9 @@ export default function CustomizerTemplate({
         */}
         {assemblyLayout && (uploadError || statusMessage) ? (
           <div
-            // Phones/tablets: sit above the pinned price + Next bar.
-            className="pointer-events-none fixed inset-x-3 bottom-24 z-210 flex justify-center small:bottom-3"
-            style={{ paddingBottom: "env(safe-area-inset-bottom)" }}
+            // Phones/tablets: over the garment at the top. At the bottom it covered
+            // the steps, including the tick box the message asks for.
+            className="pointer-events-none fixed inset-x-3 top-20 z-210 flex justify-center small:bottom-3 small:top-auto"
           >
             <div
               role="alert"

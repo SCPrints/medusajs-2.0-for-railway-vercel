@@ -1,6 +1,7 @@
 import { expect, test, type BrowserContext, type Page } from "@playwright/test"
 
 import {
+  chooseScreen,
   emptyCart,
   makeImage,
   openArtworkStep,
@@ -55,20 +56,6 @@ async function cartScreenConfigs(context: BrowserContext): Promise<any> {
     )
     .toBe(true)
   return found
-}
-
-/** Choose Screen Print for the side on screen (the method sits in "Print location & size"). */
-async function chooseScreen(page: Page) {
-  const screen = page.getByRole("button", { name: /Screen Print/ })
-  if (!(await screen.isVisible().catch(() => false))) {
-    await page.getByRole("button", { name: /Print location & size/ }).click()
-  }
-  if (!(await screen.isVisible().catch(() => false))) {
-    // The technique shows once a location is picked.
-    const side = (await studioSide(page)) === "back" ? "Back" : "Front"
-    await page.getByRole("tab", { name: new RegExp(`^✓?\\s*${side}$`) }).click()
-  }
-  await screen.click()
 }
 
 test("typing a print width resizes the artwork to it", async ({ page }) => {
