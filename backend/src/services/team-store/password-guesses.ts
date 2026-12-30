@@ -19,9 +19,13 @@ const header = (req: any, name: string): string => {
   return typeof s === "string" ? s.trim().slice(0, 100) : ""
 }
 
-/** The shopper's IP: forwarded by our storefront relay, else Fly's own header (x-forwarded-for is caller-written). */
+/**
+ * The shopper's IP: forwarded by our storefront relay, else the header our host writes (x-forwarded-for is
+ * caller-written). Only the current host's header is read: a caller could write the other one.
+ */
 function visitor(req: any): string {
-  return (readLeadRelay(req).ok && header(req, "x-scp-client-ip")) || header(req, "fly-client-ip") || req?.ip || "unknown"
+  const hostHeader = process.env.FLY_APP_NAME ? "fly-client-ip" : "do-connecting-ip"
+  return (readLeadRelay(req).ok && header(req, "x-scp-client-ip")) || header(req, hostHeader) || req?.ip || "unknown"
 }
 
 export type PasswordCheck = "ok" | "missing" | "wrong" | "locked"

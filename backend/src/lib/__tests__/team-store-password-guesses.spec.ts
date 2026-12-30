@@ -24,16 +24,25 @@ describe("team store password guesses", () => {
     expect(checkStorePassword({ id: "open", password_hash: null }, "anything", from("4.4.4.4"), t)).toBe("ok")
   })
 
-  it("ignores a caller-written x-forwarded-for: Fly's own header picks the visitor", () => {
-    const prev = process.env.REVALIDATE_SECRET
+  it.each([
+    ["Fly", "sc-prints-backend", "fly-client-ip", "do-connecting-ip"],
+    ["DigitalOcean", undefined, "do-connecting-ip", "fly-client-ip"],
+  ])("on %s, only the host's own header picks the visitor, not one the caller wrote", (host, flyApp, hostHeader, otherHeader) => {
+    const prev = { ...process.env }
     process.env.REVALIDATE_SECRET = "relay-secret"
+    if (flyApp) process.env.FLY_APP_NAME = flyApp
+    else delete process.env.FLY_APP_NAME
     try {
       const t = 9_000_000
-      const direct = (spoof: string) => ({ headers: { "x-forwarded-for": spoof, "x-scp-client-ip": spoof, "fly-client-ip": "6.6.6.6" } })
-      for (let i = 0; i < PASSWORD_GUESS_LIMIT; i++) checkStorePassword(store, "nope", direct(`9.9.9.${i}`), t)
-      expect(checkStorePassword(store, "wings2027", direct("9.9.9.99"), t)).toBe("locked")
+      const s = { ...store, id: `tstore_${host}` }
+      const direct = (spoof: string, ip = "6.6.6.6") => ({
+        headers: { "x-forwarded-for": spoof, "x-scp-client-ip": spoof, [otherHeader]: spoof, [hostHeader]: ip },
+      })
+      for (let i = 0; i < PASSWORD_GUESS_LIMIT; i++) checkStorePassword(s, "nope", direct(`9.9.9.${i}`), t)
+      expect(checkStorePassword(s, "wings2027", direct("9.9.9.99"), t)).toBe("locked")
+      expect(checkStorePassword(s, "wings2027", direct("9.9.9.99", "7.7.7.7"), t)).toBe("ok") // other buyers unaffected
     } finally {
-      process.env.REVALIDATE_SECRET = prev
+      process.env = prev
     }
   })
 })
