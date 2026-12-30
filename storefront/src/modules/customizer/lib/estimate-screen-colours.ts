@@ -285,7 +285,8 @@ export async function quantisePreviewFromDataUrl(
 
 /**
  * Dark-garment heuristic from the selected colour's name — dark garments
- * need a white underbase screen. Advisory default; the customer can untick.
+ * need a white underbase screen. The server adds it for these names whatever the
+ * Studio says, so the box is locked on for them.
  */
 const DARK_COLOUR_RE =
   /\b(black|navy|charcoal|graphite|coal|ink|midnight|dark|forest|bottle|emerald|kelly|army|olive|khaki green|maroon|burgundy|wine|plum|purple|royal|cobalt|denim|indigo|brown|chocolate|espresso|red|green|blue|teal|petrol|slate|steel|gunmetal|storm|granite)\b/i
@@ -306,12 +307,17 @@ type ScreenConfigs = Partial<Record<GarmentSide, ScreenConfig>>
 
 /**
  * The white base follows the shirt colour. The customer's own tick (or untick)
- * lasts until the colour changes between light and dark.
+ * lasts until the colour changes between light and dark. `locked` (a colour the
+ * server charges the base for anyway) keeps it on.
  */
-export function followGarmentDarkness(configs: ScreenConfigs, dark: boolean): ScreenConfigs {
+export function followGarmentDarkness(
+  configs: ScreenConfigs,
+  dark: boolean,
+  locked = false
+): ScreenConfigs {
   let next = configs
   for (const [side, cfg] of Object.entries(configs) as [GarmentSide, ScreenConfig][]) {
-    if (cfg.darkFor === dark) continue
+    if (cfg.darkFor === dark && (cfg.darkGarment || !locked)) continue
     const colours = dark ? Math.min(cfg.colours, SCREEN_MAX_COLOURS - 1) : cfg.colours
     next = { ...next, [side]: { ...cfg, colours, darkFor: dark, darkGarment: dark } }
   }

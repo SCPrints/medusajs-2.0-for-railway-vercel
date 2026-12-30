@@ -194,6 +194,12 @@ describe("followGarmentDarkness", () => {
     expect(followGarmentDarkness(ticked, false)).toBe(ticked)
   })
 
+  it("stays on for a colour the server charges it on, even if it was unticked", () => {
+    const unticked = { front: { ...front, darkGarment: false, darkFor: true } }
+    expect(followGarmentDarkness(unticked, true)).toBe(unticked)
+    expect(followGarmentDarkness(unticked, true, true).front?.darkGarment).toBe(true)
+  })
+
   it("corrects a saved design from before the colour was remembered", () => {
     expect(followGarmentDarkness({ front: { ...front, darkGarment: true } }, false).front?.darkGarment).toBe(false)
   })

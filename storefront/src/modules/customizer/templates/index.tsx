@@ -1571,7 +1571,8 @@ export default function CustomizerTemplate({
   /**
    * Dark-garment default for screen printing (white underbase needed).
    * Name-based heuristic first, hex luminance as backup. Advisory — seeds the
-   * checkbox on method switch; the customer can untick and staff verify at
+   * checkbox on method switch. Colours dark by name are locked on (darkLocked);
+   * for a swatch that only looks dark the customer can untick and staff verify at
    * art review.
    */
   const garmentIsDark = useMemo(() => {
@@ -1590,11 +1591,14 @@ export default function CustomizerTemplate({
     return false
   }, [selectedProduct, selectedVariant, variantTintHexForRender])
 
+  // Unticking on these showed a price $99 and the per-shirt base under the cart's.
+  const darkLocked = isDarkGarmentColourName(garmentColourName)
+
   useEffect(() => {
     // Not before the shirt is known, or a saved design's tick is lost to a false "light".
     if (!selectedVariant) return
-    setSideScreenConfigs((prev) => followGarmentDarkness(prev, garmentIsDark))
-  }, [garmentIsDark, selectedVariant, sideScreenConfigs])
+    setSideScreenConfigs((prev) => followGarmentDarkness(prev, garmentIsDark, darkLocked))
+  }, [garmentIsDark, darkLocked, selectedVariant, sideScreenConfigs])
 
   const currencyCode =
     (selectedVariant as any)?.calculated_price?.currency_code ??
@@ -6922,6 +6926,7 @@ export default function CustomizerTemplate({
               heavyGarment={screenHeavyGarment}
               estimate={inksForGarment(sideScreenEstimates[currentSide] ?? null, garmentIsBlack)}
               blackGarment={garmentIsBlack}
+              darkLocked={darkLocked}
               getArtworkDataUrl={getCurrentSideFullArtworkDataUrl}
             />
           ) : allowedSizesForCurrentSide.length === 1 &&

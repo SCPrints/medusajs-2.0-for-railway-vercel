@@ -152,6 +152,8 @@ test("the white base follows the shirt colour, on one shirt and in a mixed order
   const expectBase = async (checked: boolean) => {
     if (!(await base.count())) await page.getByRole("button", { name: /Print location & size/ }).click()
     await expect(base).toBeChecked({ checked })
+    // Locked on for a dark shirt: unticking showed less than the cart charged.
+    await expect(base).toBeEnabled({ enabled: !checked })
   }
   await expectBase(false)
   await shirt("Black")

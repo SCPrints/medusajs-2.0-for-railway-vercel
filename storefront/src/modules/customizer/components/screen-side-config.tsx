@@ -27,6 +27,8 @@ type Props = {
   getArtworkDataUrl?: () => { dataUrl: string; mediaType: string } | null
   /** Black garment: black in the artwork isn't printed, so it isn't an ink. */
   blackGarment?: boolean
+  /** The cart charges the white base on this colour whatever is ticked, so it stays on. */
+  darkLocked?: boolean
 }
 
 /**
@@ -44,9 +46,10 @@ const ScreenSideConfig: React.FC<Props> = ({
   estimate,
   getArtworkDataUrl,
   blackGarment = false,
+  darkLocked = false,
 }) => {
   const colours = Math.max(1, Math.min(SCREEN_MAX_COLOURS, value?.colours ?? 1))
-  const darkGarment = value?.darkGarment === true
+  const darkGarment = darkLocked || value?.darkGarment === true
   const detected = value?.detectedColours ?? null
   const mismatch = detected !== null && detected > colours
   const mismatchConfirmed = value?.mismatchConfirmed === true
@@ -208,13 +211,19 @@ const ScreenSideConfig: React.FC<Props> = ({
         <input
           type="checkbox"
           checked={darkGarment}
+          disabled={darkLocked}
           onChange={(e) => {
             const next = e.target.checked
             const clamped = Math.min(colours, next ? SCREEN_MAX_COLOURS - 1 : SCREEN_MAX_COLOURS)
             commit({ darkGarment: next, colours: clamped })
           }}
         />
-        <span>Dark garment (needs a white underbase screen)</span>
+        <span>
+          Dark garment (needs a white underbase screen)
+          {darkLocked ? (
+            <span className="block text-xs text-ui-fg-muted">Always on for this shirt colour.</span>
+          ) : null}
+        </span>
       </label>
 
       <div className="flex flex-wrap gap-2">
