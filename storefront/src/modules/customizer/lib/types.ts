@@ -207,6 +207,8 @@ export type ScreenConfig = {
   colours: number
   /** Dark garment needs a white underbase — one extra screen + colour slot. */
   darkGarment?: boolean
+  /** Whether the shirt was dark when `darkGarment` was last set from its colour. */
+  darkFor?: boolean
   /**
    * True while `colours` tracks the automatic artwork estimate; flips false
    * the moment the customer picks a count manually (their choice then wins).

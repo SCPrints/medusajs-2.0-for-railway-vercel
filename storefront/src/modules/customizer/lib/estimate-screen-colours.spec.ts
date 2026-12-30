@@ -1,5 +1,7 @@
 import {
   inksForGarment,
+  followGarmentDarkness,
+  screenConfigsForColours,
   canvasPngForColourCount,
   estimateScreenColoursFromImageData,
   isDarkGarmentColourName,
@@ -175,5 +177,57 @@ describe("inksForGarment", () => {
     expect(inksForGarment(navy, true)).toBe(navy)
     const black = { colours: 1, rawClusters: 1, printable: true, palette: ["#231f20"] }
     expect(inksForGarment(black, true)).toBe(black)
+  })
+})
+
+describe("followGarmentDarkness", () => {
+  const front = { side: "front" as const, colours: 3 }
+
+  it("ticks the white base on a dark shirt and unticks it on a light one", () => {
+    const dark = followGarmentDarkness({ front: { ...front, darkGarment: false, darkFor: false } }, true)
+    expect(dark.front).toMatchObject({ darkGarment: true, colours: 3 })
+    expect(followGarmentDarkness(dark, false).front).toMatchObject({ darkGarment: false })
+  })
+
+  it("keeps the customer's own tick until the shirt goes light to dark or back", () => {
+    const ticked = { front: { ...front, darkGarment: true, darkFor: false } }
+    expect(followGarmentDarkness(ticked, false)).toBe(ticked)
+  })
+
+  it("corrects a saved design from before the colour was remembered", () => {
+    expect(followGarmentDarkness({ front: { ...front, darkGarment: true } }, false).front?.darkGarment).toBe(false)
+  })
+
+  it("leaves a slot free for the white base", () => {
+    expect(followGarmentDarkness({ front: { ...front, colours: 6 } }, true).front?.colours).toBe(5)
+  })
+})
+
+describe("screenConfigsForColours", () => {
+  // White, black and brown artwork.
+  const estimates = {
+    front: { colours: 3, rawClusters: 3, printable: true, palette: ["#f4f4f4", "#000000", "#b07a3c"] },
+  }
+  const onWhite = { front: { side: "front" as const, colours: 3, darkGarment: false } }
+  const onBlack = { front: { side: "front" as const, colours: 2, darkGarment: true } }
+  const pick = (configs: ReturnType<typeof screenConfigsForColours>) => [
+    configs.front?.colours,
+    configs.front?.darkGarment,
+  ]
+
+  it("adds the white base when black shirts join a white design", () => {
+    expect(pick(screenConfigsForColours(onWhite, estimates, "White", ["White", "Black"]))).toEqual([3, true])
+    expect(pick(screenConfigsForColours(onWhite, estimates, "White", ["Black"]))).toEqual([2, true])
+    expect(pick(screenConfigsForColours(onWhite, estimates, "White", ["White"]))).toEqual([3, false])
+  })
+
+  it("counts black ink again when white shirts join a black design", () => {
+    expect(pick(screenConfigsForColours(onBlack, estimates, "Black", ["Black", "White"]))).toEqual([3, true])
+    expect(pick(screenConfigsForColours(onBlack, estimates, "Black", ["White"]))).toEqual([3, false])
+  })
+
+  it("keeps a colour count the customer picked", () => {
+    const picked = { front: { ...onBlack.front, coloursAuto: false } }
+    expect(pick(screenConfigsForColours(picked, estimates, "Black", ["White"]))).toEqual([2, false])
   })
 })

@@ -12,6 +12,7 @@
  */
 
 import { SCREEN_MAX_COLOURS } from "./scp-screen-print-pricing"
+import type { GarmentSide, ScreenConfig } from "./types"
 
 export type ImageDataLike = {
   width: number
@@ -295,4 +296,63 @@ export function isDarkGarmentColourName(name: string | null | undefined): boolea
   if (!name) return false
   if (LIGHT_COLOUR_RE.test(name)) return false
   return DARK_COLOUR_RE.test(name)
+}
+
+/** Black artwork is left unprinted on a plain black garment only. */
+export const isPlainBlack = (colour: string | null | undefined): boolean =>
+  /^(jet )?black$/i.test(colour?.trim() ?? "")
+
+type ScreenConfigs = Partial<Record<GarmentSide, ScreenConfig>>
+
+/**
+ * The white base follows the shirt colour. The customer's own tick (or untick)
+ * lasts until the colour changes between light and dark.
+ */
+export function followGarmentDarkness(configs: ScreenConfigs, dark: boolean): ScreenConfigs {
+  let next = configs
+  for (const [side, cfg] of Object.entries(configs) as [GarmentSide, ScreenConfig][]) {
+    if (cfg.darkFor === dark) continue
+    const colours = dark ? Math.min(cfg.colours, SCREEN_MAX_COLOURS - 1) : cfg.colours
+    next = { ...next, [side]: { ...cfg, colours, darkFor: dark, darkGarment: dark } }
+  }
+  return next
+}
+
+/**
+ * Screen settings for the shirt colours being ordered: the most inks any of
+ * them takes, and a white base if any is dark. The design's own colour keeps
+ * what the customer sees; the others go by their name. One colour gives that
+ * cart line's settings; all of them give the screens the job needs.
+ */
+export function screenConfigsForColours(
+  configs: ScreenConfigs,
+  estimates: Partial<Record<GarmentSide, ScreenColourEstimate | null>>,
+  designColour: string | null,
+  colours: Array<string | null>
+): ScreenConfigs {
+  if (!colours.length) return configs
+  return Object.fromEntries(
+    (Object.entries(configs) as [GarmentSide, ScreenConfig][]).map(([side, cfg]) => {
+      const each = colours.map((colour) => {
+        if (colour === designColour) return { inks: cfg.colours, dark: cfg.darkGarment === true }
+        // A count the customer picked themselves stands on every colour.
+        const auto =
+          cfg.coloursAuto !== false
+            ? inksForGarment(estimates[side] ?? null, isPlainBlack(colour))
+            : null
+        return {
+          inks: auto?.printable ? auto.colours : cfg.colours,
+          dark: isDarkGarmentColourName(colour),
+        }
+      })
+      return [
+        side,
+        {
+          ...cfg,
+          colours: Math.max(...each.map((e) => e.inks)),
+          darkGarment: each.some((e) => e.dark),
+        },
+      ]
+    })
+  )
 }

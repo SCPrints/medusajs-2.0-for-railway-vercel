@@ -136,6 +136,9 @@ import {
   estimateScreenColoursFromDataUrl,
   inksForGarment,
   isDarkGarmentColourName,
+  followGarmentDarkness,
+  isPlainBlack,
+  screenConfigsForColours,
   type ScreenColourEstimate,
 } from "@modules/customizer/lib/estimate-screen-colours"
 import {
@@ -1348,14 +1351,13 @@ export default function CustomizerTemplate({
     [activeVariantId, selectedProduct]
   )
 
-  const garmentColourName = useMemo(() => {
-    if (!selectedProduct || !selectedVariant) return null
-    const colorOption = selectedProduct.options?.find((o) => isColorOptionTitle(o.title))
-    if (!colorOption?.title) return null
-    return getVariantOptionValue(selectedVariant, colorOption.title, selectedProduct) || null
-  }, [selectedProduct, selectedVariant])
+  const colourNameOf = (variant: HttpTypes.StoreProductVariant | null | undefined) => {
+    const title = selectedProduct?.options?.find((o) => isColorOptionTitle(o.title))?.title
+    return title && variant ? getVariantOptionValue(variant, title, selectedProduct!) || null : null
+  }
+  const garmentColourName = colourNameOf(selectedVariant)
   /** Plain black only: on marles and near-blacks the black ink still shows. */
-  const garmentIsBlack = /^(jet )?black$/i.test(garmentColourName?.trim() ?? "")
+  const garmentIsBlack = isPlainBlack(garmentColourName)
   /** A saved ink count is trusted while the garment is as black as when the page opened. */
   const openedBlackRef = useRef(garmentIsBlack)
 
@@ -1587,6 +1589,12 @@ export default function CustomizerTemplate({
     }
     return false
   }, [selectedProduct, selectedVariant, variantTintHexForRender])
+
+  useEffect(() => {
+    // Not before the shirt is known, or a saved design's tick is lost to a false "light".
+    if (!selectedVariant) return
+    setSideScreenConfigs((prev) => followGarmentDarkness(prev, garmentIsDark))
+  }, [garmentIsDark, selectedVariant, sideScreenConfigs])
 
   const currencyCode =
     (selectedVariant as any)?.calculated_price?.currency_code ??
@@ -4923,11 +4931,19 @@ export default function CustomizerTemplate({
     }
   }
 
-  /** Screens needed for the current design: colours (+ underbase) per screen side. */
-  const countScreensForSides = (sides: GarmentSide[]): number =>
-    sides.reduce((sum, side) => {
+  /** Screen settings across these shirt colours (see screenConfigsForColours). */
+  const screenConfigsFor = (colours: Array<string | null>) =>
+    screenConfigsForColours(sideScreenConfigs, sideScreenEstimates, garmentColourName, colours)
+
+  /** Screens the order needs: colours (+ underbase) per screen side, across every shirt colour. */
+  const countScreensForSides = (
+    sides: GarmentSide[],
+    cells: Array<{ variant: HttpTypes.StoreProductVariant }>
+  ): number => {
+    const configs = screenConfigsFor(cells.map((cell) => colourNameOf(cell.variant)))
+    return sides.reduce((sum, side) => {
       if (sideDecorationMethods[side] !== "screen") return sum
-      const cfg = sideScreenConfigs[side]
+      const cfg = configs[side]
       const colours = Math.max(
         1,
         Math.min(SCREEN_MAX_COLOURS, Math.round(cfg?.colours ?? 1))
@@ -4936,6 +4952,7 @@ export default function CustomizerTemplate({
         sum + Math.min(SCREEN_MAX_COLOURS, colours + (cfg?.darkGarment ? 1 : 0))
       )
     }, 0)
+  }
 
   /**
    * Supacolour setup-fee line — same group-keyed pattern as the screen setup.
@@ -5522,8 +5539,22 @@ export default function CustomizerTemplate({
         // Build the same shape `addScpLineItemToCartSafe` writes — minus
         // variantId (that stays on each line). The backend route validates
         // and rebuilds the pricing.server block per line.
+        // One design for every line: with mixed colours, leave the white base to
+        // the server, which adds it line by line from each shirt's colour.
+        const groupColours = editGroupCells.map((cell) => colourNameOf(cell.variant))
         const sharedDesignMetadata: Omit<CustomizerMetadata, "variantId"> =
-          metadataBase
+          metadataBase.sideScreenConfigs &&
+          groupColours.some((colour) => colour !== garmentColourName)
+            ? {
+                ...metadataBase,
+                sideScreenConfigs: Object.fromEntries(
+                  Object.entries(screenConfigsFor(groupColours)).map(([side, cfg]) => [
+                    side,
+                    { ...cfg, darkGarment: false },
+                  ])
+                ),
+              }
+            : metadataBase
         // A big vector design goes to the backend direct (over Vercel's limit).
         const sanitizedDesign = await offloadBigLayouts(
           sanitizeCustomizerDesignForCart(
@@ -5575,7 +5606,7 @@ export default function CustomizerTemplate({
 
         // Screen-setup fee: re-sync on every design edit (colour count may
         // have changed, or screen sides removed entirely — 0 clears the line).
-        const editScreens = countScreensForSides(decoratedSides)
+        const editScreens = countScreensForSides(decoratedSides, editGroupCells)
         const editSetupOk = await syncScreenSetupLine(groupIdForThisAdd, editScreens)
         if (!editSetupOk) {
           setStatusMessage(
@@ -5833,7 +5864,13 @@ export default function CustomizerTemplate({
       // carrying the full design, sent in one request.
       await addCartBatch(
         buildCartBatchItems({
-          cells: resolvedQuantities,
+          // Each line carries the screen settings for its own shirt colour.
+          cells: Object.keys(sideScreenConfigs).length
+            ? resolvedQuantities.map((cell) => ({
+                ...cell,
+                sideScreenConfigs: screenConfigsFor([colourNameOf(cell.variant)]),
+              }))
+            : resolvedQuantities,
           metadataBase,
           hostedByDataUrl: dataUrlToHostedUrl,
           printSizeId: scpPrintSizeId,
@@ -5969,7 +6006,7 @@ export default function CustomizerTemplate({
       // A failed setup line must stay on screen, not be replaced by "added".
       let setupFailed = false
       // Screen-setup fee line (one per design group, qty = screens needed).
-      const screensNeeded = countScreensForSides(decoratedSides)
+      const screensNeeded = countScreensForSides(decoratedSides, resolvedQuantities)
       if (screensNeeded > 0) {
         const setupOk = await syncScreenSetupLine(groupIdForThisAdd, screensNeeded)
         if (!setupOk) {
@@ -6141,9 +6178,15 @@ export default function CustomizerTemplate({
   )
   const bulkPrintArtifactForThumb = bulkPrintThumbSources[0] ?? null
   const latestBulkHandlers = {
-    estimate: (qty: number): BulkPricingEstimate | null => {
+    estimate: (
+      qty: number,
+      byColour: Record<string, number>
+    ): BulkPricingEstimate | null => {
       if (!qty || !basePriceCents) return null
-      const breakdown = calculatePricing({
+      const ordered = Object.entries(byColour).filter(([, quantity]) => quantity > 0)
+      const priceFor = (colours: string[]) => {
+        const configs = screenConfigsFor(colours)
+        return calculatePricing({
         basePriceCents,
         decoratedSidesCount,
         decoratedSides,
@@ -6153,16 +6196,29 @@ export default function CustomizerTemplate({
         prints: printSpecs.length > 0 ? printSpecsToPricingSpecs(printSpecs) : undefined,
         tierUnitCents,
         embroidery: embroiderySpecs,
-        screen: screenSpecs,
+        screen: screenSpecs.map((spec) => ({
+          side: spec.side,
+          colours: configs[spec.side]?.colours ?? spec.colours,
+          darkGarment: configs[spec.side]?.darkGarment === true,
+        })),
         screenHeavyGarment,
         fullColourCard: isSupacolourGarment ? "supacolour" : undefined,
-      })
+        })
+      }
+      // Setup covers every screen the order needs; each colour pays its own per-shirt price.
+      const breakdown = priceFor(ordered.map(([colour]) => colour))
+      const garmentsMajor = ordered.reduce(
+        (sum, [colour, quantity]) =>
+          sum + priceFor([colour]).discountedUnitPriceCents * quantity,
+        0
+      )
       const activeTier = breakdown.activeBulkTier
       // calculatePricing's `*Cents` fields are misnamed — Medusa 2.x stores
       // price.amount in major units (dollars), so these are already dollars.
       return {
-        unitPriceMajor: breakdown.discountedUnitPriceCents,
-        totalPriceMajor: breakdown.checkoutTotalCents ?? breakdown.totalPriceCents,
+        unitPriceMajor: Math.round((garmentsMajor / qty) * 100) / 100,
+        totalPriceMajor:
+          Math.round((garmentsMajor + (breakdown.setupTotalCents ?? 0)) * 100) / 100,
         setupMajor: breakdown.setupTotalCents,
         activeTierLabel: activeTier
           ? `${activeTier.minQuantity}${activeTier.maxQuantity ? `–${activeTier.maxQuantity}` : "+"}`
@@ -6186,7 +6242,8 @@ export default function CustomizerTemplate({
   const bulkHandlersRef = useRef(latestBulkHandlers)
   bulkHandlersRef.current = latestBulkHandlers
   const stableEstimatePricingForTotal = useCallback(
-    (qty: number) => bulkHandlersRef.current.estimate(qty),
+    (qty: number, byColour: Record<string, number>) =>
+      bulkHandlersRef.current.estimate(qty, byColour),
     []
   )
   const stableHandleBulkSubmit = useCallback(

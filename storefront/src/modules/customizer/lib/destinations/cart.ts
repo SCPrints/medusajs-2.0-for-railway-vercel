@@ -17,6 +17,8 @@ export type CartCell = {
   mockupDataUrl?: string | null
   /** Bulk-grid colour mockups per side; sides without one keep the base mockup. */
   mockupDataUrlsBySide?: Partial<Record<GarmentSide, string>>
+  /** Screen settings for this line's shirt colour; replaces the design's. */
+  sideScreenConfigs?: CustomizerMetadata["sideScreenConfigs"]
 }
 
 export type CartBatchItem = {
@@ -51,7 +53,12 @@ export function buildCartBatchItems(input: {
         : input.metadataBase.artifacts
     // Keep sideLayouts: ?reorder= replays them onto the canvas (emptying them
     // once broke re-order). The sanitizer already strips big data: images.
-    const design: CustomizerMetadata = { ...input.metadataBase, variantId: cell.variant.id, artifacts }
+    const design: CustomizerMetadata = {
+      ...input.metadataBase,
+      ...(cell.sideScreenConfigs && { sideScreenConfigs: cell.sideScreenConfigs }),
+      variantId: cell.variant.id,
+      artifacts,
+    }
     // Identity entries keep the per-cell mockup data URLs through the sanitizer.
     const keep: Record<string, string> = { ...input.hostedByDataUrl }
     for (const value of Object.values(overrides ?? {})) {

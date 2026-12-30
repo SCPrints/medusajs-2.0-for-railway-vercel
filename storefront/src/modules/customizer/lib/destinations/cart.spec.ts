@@ -49,6 +49,24 @@ describe("buildCartBatchItems", () => {
     })
   })
 
+  it("gives each line the screen settings for its own shirt colour", () => {
+    const front = (darkGarment: boolean) => ({ front: { side: "front" as const, colours: 2, darkGarment } })
+    const lines = buildCartBatchItems({
+      cells: [
+        { variant: { id: "var_white" }, quantity: 1, sideScreenConfigs: front(false) },
+        { variant: { id: "var_black" }, quantity: 1, sideScreenConfigs: front(true) },
+      ],
+      metadataBase: { ...metadataBase, sideScreenConfigs: front(true) },
+      hostedByDataUrl: {},
+      printSizeId: "up_to_a4",
+      product: {},
+    })
+    expect(lines.map((l) => (l.metadata.customizerDesign as any).sideScreenConfigs)).toEqual([
+      front(false),
+      front(true),
+    ])
+  })
+
   it("swaps in bulk-grid colour mockups only for the sides that have one", () => {
     const [line] = buildCartBatchItems({
       cells: [{ variant: { id: "var_red" }, quantity: 1, mockupDataUrlsBySide: { back: "data:image/jpeg;base64,BBBB" } }],

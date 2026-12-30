@@ -126,3 +126,48 @@ test("artwork placed from the saved-artwork tray is counted", async ({ page, con
   const front = (await cartScreenConfigs(context)).front
   expect({ colours: front.colours, counted: front.detectedColours }).toEqual({ colours: 2, counted: 2 })
 })
+
+// The white base was set once, when screen print was picked: switching to a black
+// shirt, or adding black ones in the colour grid, lost its screen (30 Dec 2026).
+test("the white base follows the shirt colour, on one shirt and in a mixed order", async ({ page, context }) => {
+  test.skip(!PUBLISHABLE_KEY, "needs STUDIO_PUBLISHABLE_KEY to read the cart back")
+  await openStudio(page)
+  const shirt = (colour: string) => page.getByRole("button", { name: `Select Colour ${colour}`, exact: true }).first().click()
+  await shirt("White")
+  await uploadArtwork(page, { name: "logo.png", mimeType: "image/png", buffer: await twoInkLogo(page) })
+  await chooseScreen(page)
+  const base = page.getByLabel(/Dark garment \(needs a white underbase screen\)/)
+  await expect(base).not.toBeChecked()
+  await shirt("Black")
+  await expect(base).toBeChecked()
+  await shirt("White")
+  await expect(base).not.toBeChecked()
+
+  await page.getByRole("button", { name: /Quantity & checkout/ }).click()
+  await page.getByRole("button", { name: /Order multiple colours/ }).click()
+  await page.getByRole("button", { name: "+ Add colours" }).click()
+  const picker = page.getByRole("dialog").filter({ hasText: "Add colours" })
+  await picker.getByPlaceholder("Search colours…").fill("Black")
+  await picker.locator("button", { has: page.getByText("Black", { exact: true }) }).click()
+  await picker.getByRole("button", { name: "Close colour picker" }).click()
+  await page.getByLabel("White size L quantity").first().fill("15")
+  await page.getByLabel("Black size L quantity").first().fill("10")
+  // Two inks and the white base: three screens at $99.
+  await expect(page.getByText(/Includes \$297\.00 one-off setup/)).toBeVisible()
+  await page.getByRole("button", { name: "Add 25 items to cart" }).click()
+
+  // Each line carries its own shirt's setting: only the black one has the base.
+  await expect
+    .poll(
+      async () => {
+        const id = await cartId(context)
+        const cart = id ? await fetchCart(id).catch(() => null) : null
+        return (cart?.items ?? [])
+          .map((i: any) => i.metadata?.customizerDesign?.sideScreenConfigs?.front?.darkGarment)
+          .filter((dark: unknown) => dark !== undefined)
+          .sort()
+      },
+      { timeout: 120_000, intervals: [2_000] }
+    )
+    .toEqual([false, true])
+})

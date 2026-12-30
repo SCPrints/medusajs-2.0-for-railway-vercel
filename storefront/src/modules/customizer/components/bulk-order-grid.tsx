@@ -64,7 +64,10 @@ export type BulkOrderGridProps = {
    * with that total. Parent owns pricing — this keeps tier math consistent
    * with the wizard's existing breakdown.
    */
-  estimatePricingForTotal: (totalQty: number) => BulkPricingEstimate | null
+  estimatePricingForTotal: (
+    totalQty: number,
+    quantityByColour: Record<string, number>
+  ) => BulkPricingEstimate | null
   onClose: () => void
   /** Exit the customizer entirely — drops the customer back at the PDP gallery. */
   onBackToProduct?: () => void
@@ -293,7 +296,10 @@ function BulkOrderGrid({
     setQuantities((prev) => ({ ...prev, [`${colour}::${size}`]: clamped }))
   }
 
-  const pricingEstimate = estimatePricingForTotal(totalQuantity)
+  const pricingEstimate = estimatePricingForTotal(
+    totalQuantity,
+    Object.fromEntries(pickedColours.map((colour) => [colour, colourQuantity(colour)]))
+  )
 
   const handleSubmit = async () => {
     if (totalQuantity === 0) {
