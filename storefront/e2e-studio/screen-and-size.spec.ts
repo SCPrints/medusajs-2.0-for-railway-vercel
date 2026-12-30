@@ -170,6 +170,8 @@ test("the white base follows the shirt colour, on one shirt and in a mixed order
   await page.getByLabel(/^black size L quantity$/i).first().fill("10")
   // Two inks and the white base: three screens at $99.
   await expect(page.getByText(/Includes \$297\.00 one-off setup/)).toBeVisible()
+  const totals = await page.getByText(/Includes \$297\.00 one-off setup/).locator("xpath=../..").innerText()
+  const shown = Number(totals.match(/\$[\d,]+\.\d\d/g)!.pop()!.replace(/[$,]/g, ""))
   await page.getByRole("button", { name: "Add 25 items to cart" }).click()
 
   // Each line carries its own shirt's setting: only the black one has the base.
@@ -186,4 +188,15 @@ test("the white base follows the shirt colour, on one shirt and in a mixed order
       { timeout: 120_000, intervals: [2_000] }
     )
     .toEqual([false, true])
+  // And the cart charges what the grid showed, all three screens included.
+  await expect
+    .poll(
+      async () => {
+        const cart = await fetchCart((await cartId(context))!)
+        return cart.items.reduce((sum: number, i: any) => sum + i.unit_price * i.quantity, 0)
+      },
+      { timeout: 60_000 }
+    )
+    // Preview sites have no setup-fee product, so only the live site's cart can hold it.
+    .toBeCloseTo(new URL(page.url()).hostname.endsWith("scprints.com.au") ? shown : shown - 297, 2)
 })
