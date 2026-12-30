@@ -5966,11 +5966,14 @@ export default function CustomizerTemplate({
         }
       }
 
+      // A failed setup line must stay on screen, not be replaced by "added".
+      let setupFailed = false
       // Screen-setup fee line (one per design group, qty = screens needed).
       const screensNeeded = countScreensForSides(decoratedSides)
       if (screensNeeded > 0) {
         const setupOk = await syncScreenSetupLine(groupIdForThisAdd, screensNeeded)
         if (!setupOk) {
+          setupFailed = true
           setStatusMessage(
             "Items were added, but the screen setup fee couldn't be added automatically — our team will add it during artwork review."
           )
@@ -5982,6 +5985,7 @@ export default function CustomizerTemplate({
       if (supaDesignsNeeded > 0) {
         const supaOk = await syncSupacolourSetupLine(groupIdForThisAdd, supaDesignsNeeded)
         if (!supaOk) {
+          setupFailed = true
           setStatusMessage(
             "Items were added, but the transfer setup fee couldn't be added automatically — our team will add it during artwork review."
           )
@@ -6038,7 +6042,7 @@ export default function CustomizerTemplate({
         return
       }
 
-      setStatusMessage("Customized items were added to your cart.")
+      if (!setupFailed) setStatusMessage("Customized items were added to your cart.")
       // Refresh the cross-cart aggregate so the tier highlight reflects the
       // newly-added line on the next interaction.
       void refreshAggregatedCartQuantity()

@@ -111,7 +111,8 @@ test("phone: a screen job totals what the cart will, and a colour block opens th
       },
       { timeout: 60_000 }
     )
-    .toBeCloseTo(shown, 2)
+    // Preview sites have no setup-fee product, so only the live site's cart can hold the $198.
+    .toBeCloseTo(new URL(page.url()).hostname.endsWith("scprints.com.au") ? shown : shown - 198, 2)
 })
 
 // Small, common and large phones, as the browser leaves them (URL bar showing).
