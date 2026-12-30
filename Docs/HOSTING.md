@@ -1,5 +1,7 @@
 # SC Prints — hosting (Fly / DigitalOcean / Cloudflare / Vercel)
 
+> **Out of date since 30 Dec 2026.** The backend, Redis and search now run on DigitalOcean Sydney. For the current hosts, deploy steps and settings, read "Hosting (production)" in [CLAUDE.md](../CLAUDE.md). Anything below that says Fly describes the old setup, kept as a standby until 30 Jan 2027.
+
 Railway was retired after the May 2026 outage. Production now runs on the stack below.
 
 ## Architecture

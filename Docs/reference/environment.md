@@ -126,7 +126,7 @@ The MinIO module name is historical — we run against Cloudflare R2 in producti
 
 | Variable | Purpose | Default |
 | --- | --- | --- |
-| `MEILISEARCH_HOST` | Base URL of the Meilisearch instance. Production: self-hosted on Fly at `https://sc-prints-meili-v160.fly.dev` (v1.60.2 since 2026-12-18). Staging: `https://sc-prints-search-staging.fly.dev`. | unset — Search Module not registered, search bar broken |
+| `MEILISEARCH_HOST` | Base URL of the Meilisearch instance. Production: `https://search.scprints.com.au`, a DigitalOcean Droplet (v1.60.2, since 2026-12-30). Staging: `https://sc-prints-search-staging.fly.dev`. | unset — Search Module not registered, search bar broken |
 | `MEILISEARCH_ADMIN_KEY` | Master key (or scoped admin key). Required for the Search Module to write the index. | unset |
 
 **How indexing works (since Medusa 2.21.2, 2026-10):** Medusa's **Search Module** owns the index; `@rokmohar/medusa-plugin-meilisearch` 2.5.x is its Meilisearch provider (registered in `modules` in [backend/medusa-config.js](../../backend/medusa-config.js)). The index is declared in [backend/src/search/products.ts](../../backend/src/search/products.ts) and the document is built by `toProductSearchDocument` in [backend/src/lib/search-product-document.ts](../../backend/src/lib/search-product-document.ts) (unit-tested). `db:migrate` creates/migrates the index, boot seeds it when its declaration changed or it's empty, and events keep it fresh — product/variant/category/tag/type events from the plugin, plus price, inventory-item, inventory-level and reservation events routed in `products.ts` so `min_price_aud` and `in_stock` stay current. **No custom freshness job.**

@@ -9,6 +9,7 @@
  *   node scripts/do-app.mjs rehearsal shared  the same plus scheduled jobs and events, without file storage
  *   node scripts/do-app.mjs live server       live database, answers requests, runs no jobs (cut-over step C1)
  *   node scripts/do-app.mjs live shared       the same plus scheduled jobs and events (step C4)
+ *   node scripts/do-app.mjs deploy            puts the latest master live, settings untouched. Doesn't need Fly
  *
  * Needs `doctl auth init` and a signed-in `fly`. Plan: Docs/FLY_SYDNEY_CLOSURE_PLAN_2026_12.md
  */
@@ -18,6 +19,9 @@ import { readFileSync } from "node:fs"
 
 const FLY_APP = "sc-prints-backend"
 const LIVE_URL = "https://api.scprints.com.au"
+// DigitalOcean only issues a certificate once a name points at it, ~2 minutes with no working address (timed
+// 30 Dec 2026). So the shop moves to api-new, whose certificate is ready beforehand, before api is switched.
+const LIVE_DOMAINS = [{ domain: "api.scprints.com.au", type: "PRIMARY" }, { domain: "api-new.scprints.com.au", type: "ALIAS" }]
 const APP = { rehearsal: "sc-prints-rehearsal", live: "sc-prints-backend" }
 const DB = { rehearsal: "sc-prints-db-rehearsal", live: "sc-prints-db" }
 const VALKEY = "sc-prints-valkey"
@@ -71,6 +75,7 @@ export function buildSpec({ mode, worker, flyEnv, pgUri, redisUri, vpcId, url })
     name: APP[mode],
     region: "syd",
     vpc: { id: vpcId },
+    ...(live ? { domains: LIVE_DOMAINS } : {}), // an update without them would disconnect the names
     envs,
     alerts: [{ rule: "DEPLOYMENT_FAILED" }, { rule: "DOMAIN_FAILED" }],
     services: [{
@@ -135,6 +140,7 @@ function check() {
   assert.equal(env(specs.rehearsal).REDIS_URL, "rediss://default:pw@kv.example:25061/1")
   assert.equal(env(specs.live).STRIPE_API_KEY, "fly-STRIPE_API_KEY")
   assert.equal(env(specs.live).BACKEND_PUBLIC_URL, LIVE_URL)
+  assert(specs.live.domains.length === 2 && !specs.rehearsal.domains, "the live names belong to the live app only")
   console.log("check passed")
 }
 
@@ -142,7 +148,10 @@ function deploy(mode, worker) {
   const clusters = doctl("databases", "list")
   const cluster = (name) => clusters.find((c) => c.name === name) ?? assert.fail(`No DigitalOcean database called ${name}`)
   const pg = cluster(DB[mode])
-  const existing = doctl("apps", "list").find((a) => a.spec.name === APP[mode])
+  const apps = doctl("apps", "list")
+  const named = (name) => apps.find((a) => a.spec.name === name)
+  // The first live run turns the tested rehearsal app into the live one: api-new and its certificate come with it.
+  const existing = named(APP[mode]) ?? (mode === "live" ? named(APP.rehearsal) : undefined)
   const spec = buildSpec({
     mode, worker,
     flyEnv: readFlyEnv(),
@@ -152,12 +161,20 @@ function deploy(mode, worker) {
     // A rehearsal only learns its address once it exists: run this twice for a working admin page.
     url: mode === "live" ? LIVE_URL : existing?.default_ingress ?? "https://not-yet.invalid",
   })
-  console.log(`${existing ? "Updating" : "Creating"} ${spec.name} (${worker}) with ${spec.envs.length} settings:\n  ${spec.envs.map((e) => e.key).join(", ")}`)
+  console.log(`${existing ? `Updating ${existing.spec.name} to` : "Creating"} ${spec.name} (${worker}) with ${spec.envs.length} settings:\n  ${spec.envs.map((e) => e.key).join(", ")}`)
   const verb = existing ? ["update", existing.id, "--update-sources"] : ["create"] // without the flag an update rebuilds the old commit
   console.log(run("doctl", ["apps", ...verb, "--spec", "-", "--format", "ID,DefaultIngress", "--no-header"], { input: JSON.stringify(spec) }))
 }
 
+function release() {
+  const app = doctl("apps", "list").find((a) => a.spec.name === APP.live) ?? assert.fail(`No app called ${APP.live}`)
+  const spec = run("doctl", ["apps", "spec", "get", app.id, "--format", "json"]) // secrets come back encrypted and go back as they are
+  run("doctl", ["apps", "update", app.id, "--update-sources", "--spec", "-"], { input: spec })
+  console.log(`Deploying master. Follow it with: doctl apps list-deployments ${app.id}`)
+}
+
 const [mode, worker = "server"] = process.argv.slice(2)
 if (mode === "--check") check()
+else if (mode === "deploy") release()
 else if (["server", "shared"].includes(worker) && (mode === "rehearsal" || (mode === "live" && process.argv[3]))) deploy(mode, worker)
-else { console.error("Usage: do-app.mjs --check | rehearsal [shared] | live server | live shared"); process.exit(1) }
+else { console.error("Usage: do-app.mjs --check | deploy | rehearsal [shared] | live server | live shared"); process.exit(1) }
