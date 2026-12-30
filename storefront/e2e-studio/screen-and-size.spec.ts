@@ -132,26 +132,42 @@ test("artwork placed from the saved-artwork tray is counted", async ({ page, con
 test("the white base follows the shirt colour, on one shirt and in a mixed order", async ({ page, context }) => {
   test.skip(!PUBLISHABLE_KEY, "needs STUDIO_PUBLISHABLE_KEY to read the cart back")
   await openStudio(page)
-  const shirt = (colour: string) => page.getByRole("button", { name: `Select Colour ${colour}`, exact: true }).first().click()
+  const shirt = async (colour: string) => {
+    // The page behind the Studio holds an inert copy of the swatches.
+    const swatch = page.locator(`button[aria-label="Select Colour ${colour}" i]:not([inert] *)`).first()
+    if (!(await swatch.isVisible().catch(() => false))) {
+      await page.getByRole("button", { name: /Product options/ }).click()
+    }
+    // Long colour lists show ten and hide the rest behind "+N".
+    if (!(await swatch.count())) {
+      await page.locator('[data-testid="option-swatch-show-more"]:not([inert] *)').first().click()
+    }
+    await swatch.click()
+  }
   await shirt("White")
   await uploadArtwork(page, { name: "logo.png", mimeType: "image/png", buffer: await twoInkLogo(page) })
   await chooseScreen(page)
   const base = page.getByLabel(/Dark garment \(needs a white underbase screen\)/)
-  await expect(base).not.toBeChecked()
+  // Only one step is open at a time, so reopen the print settings to read the box.
+  const expectBase = async (checked: boolean) => {
+    if (!(await base.count())) await page.getByRole("button", { name: /Print location & size/ }).click()
+    await expect(base).toBeChecked({ checked })
+  }
+  await expectBase(false)
   await shirt("Black")
-  await expect(base).toBeChecked()
+  await expectBase(true)
   await shirt("White")
-  await expect(base).not.toBeChecked()
+  await expectBase(false)
 
   await page.getByRole("button", { name: /Quantity & checkout/ }).click()
   await page.getByRole("button", { name: /Order multiple colours/ }).click()
   await page.getByRole("button", { name: "+ Add colours" }).click()
   const picker = page.getByRole("dialog").filter({ hasText: "Add colours" })
   await picker.getByPlaceholder("Search colours…").fill("Black")
-  await picker.locator("button", { has: page.getByText("Black", { exact: true }) }).click()
+  await picker.locator("button", { has: page.getByText(/^black$/i) }).click()
   await picker.getByRole("button", { name: "Close colour picker" }).click()
-  await page.getByLabel("White size L quantity").first().fill("15")
-  await page.getByLabel("Black size L quantity").first().fill("10")
+  await page.getByLabel(/^white size L quantity$/i).first().fill("15")
+  await page.getByLabel(/^black size L quantity$/i).first().fill("10")
   // Two inks and the white base: three screens at $99.
   await expect(page.getByText(/Includes \$297\.00 one-off setup/)).toBeVisible()
   await page.getByRole("button", { name: "Add 25 items to cart" }).click()
